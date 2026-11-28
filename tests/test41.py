@@ -138,7 +138,7 @@ la.execute('''C_TooltipInfo={GetHyperlink=function(l) if l:find("15003") then re
 print("Schild-Werte:", dict(la.eval('CBAS.Tank.ItemStats("|Hitem:15003:0:0:0|h")').items()))
 print("Ausrüstung:", run('CBAS.Suite:Toggle("tankgear")'), [ev(G+'.rows[%d].gain:GetText()'%i) for i in (2,12,16)])
 # 2.32.0: Ausrichtung + Overlay
-for f in ("surv","bal","threat"):
+for f in ("surv","bal","threat","wowhead"):
     la.execute('CBAS.Tank.db().focus="%s" CBAS.Tank.Dirty()'%f)
     pl=la.eval('CBAS.Tank.UpgradePlan()')
     print("Fokus", f, ":", [(r.slot, r.cand[3], r.gain and round(r.gain,1)) for r in list(pl.ups.values())[:4]], "| Proj:", round(pl.proj["def"],1), "/", pl.proj.defCap, round(pl.proj.hit,2), "/", pl.proj.hitCap)

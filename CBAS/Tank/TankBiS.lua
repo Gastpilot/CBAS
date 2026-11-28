@@ -262,7 +262,7 @@ function TK.ListFor(key)
     return out
 end
 
--- Ausrichtung: "bal" ausgewogen (Standard), "surv" Ueberleben, "threat" Bedrohung (= Wowhead-Reihenfolge)
+-- Ausrichtung: "bal" ausgewogen (Standard), "surv" Ueberleben, "threat" Bedrohung, "wowhead" = Original-Reihenfolge
 -- Gewichte je Einheit, wie GetItemStats/Tooltip sie liefert (Treffer/Waffenkunde in %, siehe TK.HIT_UNIT).
 -- Verteidigung, Treffer und Waffenkunde zaehlen bis zum Cap voll, darueber nur noch wenig.
 TK.FOCUS = {
@@ -270,9 +270,11 @@ TK.FOCUS = {
              sta = 1.2, dodge = 1.0, parry = 0.9, block = 0.6, bv = 0.3, armor = 0.05, str = 0.6, agi = 0.7, crit = 0.5 },
     surv = { name = "Überleben", def = 2.5, defOver = 1.0, hit = 3, hitOver = 0, exp = 1, expOver = 0.5,
              sta = 1.5, dodge = 1.3, parry = 1.2, block = 0.8, bv = 0.4, armor = 0.08, str = 0.3, agi = 0.6, crit = 0.1 },
-    threat = { name = "Bedrohung" },
+    threat = { name = "Bedrohung", def = 1.2, defOver = 0.2, hit = 15, hitOver = 0, exp = 6, expOver = 0,
+             sta = 0.5, dodge = 0.4, parry = 0.4, block = 0.3, bv = 0.4, armor = 0.02, str = 1.0, agi = 0.8, crit = 1.0 },
+    wowhead = { name = "Wowhead" },
 }
-TK.FOCUS_ORDER = { "surv", "bal", "threat" }
+TK.FOCUS_ORDER = { "surv", "bal", "threat", "wowhead" }
 TK.HIT_UNIT = 1     -- 1 Punkt "hit" auf dem Teil = 1 % (Forever: Treffer auf Ausruestung ist ein Prozentwert)
 function TK.Focus()
     local f = TK.db().focus
@@ -301,8 +303,8 @@ local function HasStats(st) return st and next(st) ~= nil end
 
 -- je Platz:
 --   rank   Rang des getragenen Teils in der Wowhead-Liste (-1 leer, 0 nicht gelistet)
---   cand   Ziel. Bedrohung: naechstbesseres Teil der Wowhead-Reihenfolge.
---          Ausgewogen/Ueberleben: das Listen-Teil mit dem groessten Gewinn bis zu deinen Caps.
+--   cand   Ziel. Wowhead: naechstbesseres Teil der Wowhead-Reihenfolge.
+--          Ueberleben/Ausgewogen/Bedrohung: das Listen-Teil mit dem groessten Gewinn bis zu deinen Caps.
 --   gain   Gewinn (Tank-Punkte der Ausrichtung) – nur aus echten Werten, sonst nil
 --   jump   Rang-Sprung (Sortierung, solange Werte fehlen)
 function TK.Upgrades(focus)
@@ -312,7 +314,7 @@ function TK.Upgrades(focus)
     local L = TK.TargetLevel(s)
     local o = TK.Offense(L, s.level)
     local base = { def = s.def, defCap = 5 * L + 125, hit = s.hit, hitCap = o.miss, exp = s.exp,
-        expCap = (focus == "surv" or focus == "bal") and o.dodge or o.parry }
+        expCap = (focus == "threat") and o.parry or o.dodge }
     local res = {}
     local worn = {}
     for sid in pairs(TK.SLOT_LIST) do
@@ -335,7 +337,7 @@ function TK.Upgrades(focus)
             local id = e[2]
             return not ((partner and worn[partner].id == id) or taken[key .. id]) and id ~= w.id
         end
-        if focus == "threat" then
+        if focus == "wowhead" then
             for _, e in ipairs(list) do
                 if free(e) and e[1] > r.rank then r.cand = e; break end
             end

@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.32.2 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.32.3 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -371,10 +371,13 @@ WARRI (neu in 2.31.0, /crap warri)
     und Vermeidung.
   · Überleben: Verteidigung, Ausdauer, Ausweichen, Parieren, Blocken zuerst;
     Treffer nur bis zum Cap.
-  · Bedrohung: genau die Wowhead-Reihenfolge (z. B. Lionheart Helm wegen
-    2 % Treffer).
-  Ausgewogen und Überleben wählen nur aus Teilen, die Wowhead für den Platz
-  listet. "Mit allen Zielen" zeigt, wo Verteidigung und Treffer landen, wenn
+  · Bedrohung (seit 2.32.3): Treffer bis zum Cap und Waffenkunde bis keine
+    Paraden mehr zählen am meisten, dazu Stärke und Krit; Verteidigung bis
+    krit-immun zählt weiter.
+  · Wowhead: genau die Original-Reihenfolge der Wowhead-Liste (z. B.
+    Lionheart Helm wegen 2 % Treffer).
+  Überleben, Ausgewogen und Bedrohung wählen nur aus Teilen, die Wowhead für
+  den Platz listet. "Mit allen Zielen" zeigt, wo Verteidigung und Treffer landen, wenn
   du alle Ziele holst.
 - Tank-Overlay (2.32.0, /crap hud an/aus): kleines Fenster mit Schildblock
   (läuft noch X s · Ladungen / bereit / bereit in X s), Rache ("jetzt!",

@@ -41,7 +41,8 @@ function TK.FocusButtons(parent, x, y, w)
             TK.Dirty()
             if TK.UI and TK.UI.Changed then TK.UI.Changed() end
         end)
-        local tip = (key == "threat") and "Genau die Wowhead-Liste (eher Bedrohung: Treffer, Krit, Stärke – z. B. Lionheart Helm)."
+        local tip = (key == "wowhead") and "Genau die Reihenfolge der Wowhead-Liste, ohne CBAS-Bewertung (eher Bedrohung, z. B. Lionheart Helm)."
+            or (key == "threat") and "Treffer bis zum Cap und Waffenkunde bis keine Paraden mehr zählen am meisten, dazu Stärke und Krit. Verteidigung bis krit-immun zählt weiter. Nur Teile aus der Wowhead-Liste."
             or (key == "bal") and "Erst die Caps: Verteidigung bis krit-immun und Treffer bis zum Cap zählen voll, darüber kaum. Danach Ausdauer und Vermeidung. Nur Teile aus der Wowhead-Liste."
             or "Verteidigung, Ausdauer, Ausweichen, Parieren, Blocken zählen am meisten; Treffer nur bis zum Cap. Nur Teile aus der Wowhead-Liste."
         T.Tip(b, TK.FOCUS[key].name, tip)
@@ -393,7 +394,7 @@ function D:Create(p)
     -- Upgrade-Kacheln
     local uc = Cap(p, "Nächste große Upgrades")
     uc:SetPoint("TOPLEFT", 16, -272)
-    self.focusBtns = TK.FocusButtons(p, 16 + LEFT_W - 3 * 74 - 8, -266, 70)
+    self.focusBtns = TK.FocusButtons(p, 16 + LEFT_W - 4 * 70 + 4, -266, 66)
     local proj = FS(p, "GameFontHighlightSmall")
     proj:SetPoint("TOPLEFT", 16, -378)
     proj:SetWidth(LEFT_W)

@@ -411,8 +411,8 @@ function G:Create(p)
     local C = T.C
     local top = Small(p, "GameFontHighlightSmall", C.dim[1], C.dim[2], C.dim[3])
     top:SetPoint("TOPLEFT", 16, -38)
-    top:SetPoint("RIGHT", -270, 0)
-    self.focusBtns = TK.FocusButtons(p, 828 + 16 - 3 * 80 - 8, -34, 76)
+    top:SetPoint("RIGHT", -330, 0)
+    self.focusBtns = TK.FocusButtons(p, 828 + 16 - 4 * 78 + 4, -34, 74)
     top:SetText("Rang = wo dein Teil in der Pre-BiS-Liste steht (– = nicht drin). Ziel = bestes Teil der Liste, das dir noch fehlt. Gewinn = Tank-Punkte mehr als jetzt. Quelle: " .. TK.BIS_SOURCE .. ".")
     top:SetWordWrap(true)
     self.heads, self.grips = {}, {}
@@ -534,7 +534,7 @@ function G:Create(p)
                     GameTooltip:AddLine(" ")
                     if u.exact then
                         GameTooltip:AddLine(string.format("Ziel (%s): %s – %+d Punkte.", TK.FOCUS[u.focus].name, TK.NameOf(u.cand), math.floor(u.gain + 0.5)), C.accentHi[1], C.accentHi[2], C.accentHi[3], true)
-                        if u.focus ~= "threat" then GameTooltip:AddLine("Bewertet bis zu deinen Caps (Verteidigung krit-immun, Treffer-Cap).", C.dim[1], C.dim[2], C.dim[3], true) end
+                        if u.focus ~= "wowhead" then GameTooltip:AddLine("Bewertet bis zu deinen Caps (Verteidigung krit-immun, Treffer-Cap).", C.dim[1], C.dim[2], C.dim[3], true) end
                     elseif u.pending then
                         GameTooltip:AddLine("Ziel vorerst nach Wowhead-Reihenfolge – das Spiel lädt noch Werte der Listen-Teile.", C.dim[1], C.dim[2], C.dim[3], true)
                     elseif u.odd then
