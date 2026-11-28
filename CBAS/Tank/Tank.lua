@@ -422,7 +422,7 @@ function TK.Ready(s)
     end
     if #miss > 0 then add("dim", "fehlt: " .. table.concat(miss, ", "), "Fläschchen, Elixier und Essen nimmst du selbst; Seelenstärke, Wildnis, Könige und Schlachtruf kommen aus der Gruppe.") end
     local _, _, missE, missO, repair = TK.Gear()
-    if missE > 0 then add("warn", missE .. (missE == 1 and " Verzauberung fehlt" or " Verzauberungen fehlen"), "Details unter Tank › Ausrüstung.")
+    if missE > 0 then add("warn", missE .. (missE == 1 and " Verzauberung fehlt" or " Verzauberungen fehlen"), "Details unter Warri › Tank-Ausrüstung.")
     else add("ok", "Alle Pflicht-Verzauberungen drauf") end
     if repair and repair < 0.3 then add(repair < 0.1 and "bad" or "warn", "Reparieren! (" .. math.floor(repair * 100 + 0.5) .. " %)", "Mindestens ein Teil ist fast kaputt.") end
     local tal = TK.Talents()
@@ -444,13 +444,15 @@ local cache, cacheT = nil, 0
 function TK.HomeRow()
     if not TK.db().home then return nil end
     if not (TK.IsWarrior() or TK.HasShield()) then return nil end
+    -- nur in Tank-Skillung (Talente nicht lesbar: mit Schild)
+    if TK.SpecRole and TK.SpecRole() ~= "tank" then return nil end
     local now = GetTime and GetTime() or 0
     if cache and now - cacheT < 10 then return cache end
     local s = TK.Stats()
     local L = TK.TargetLevel(s)
     local bps, t0, t1 = TK.Breakpoints(s, L)
     local Hx = ns.T.HEX
-    local r = { cat = "Tank", target = "tank" }
+    local r = { cat = "Warri · Tank", target = "tank" }
     local defGoal = 5 * L + 125
     local _, _, missE, _, repair = TK.Gear()
     local extra = {}

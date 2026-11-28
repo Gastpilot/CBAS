@@ -75,7 +75,48 @@ G=TK+'.UI.G'
 for i in (1,3,5,6,15,16):
     print("  ", ev(G+'.rows[%d].slot:GetText()'%i), "|", ev(G+'.rows[%d].item:GetText()'%i), "|", ev(G+'.rows[%d].stats:GetText()'%i), "|", ev(G+'.rows[%d].ench:GetText()'%i), "|", ev(G+'.rows[%d].dur:GetText()'%i))
 print(" Summe:", ev(G+'.sum:GetText()'))
-print("Slash:", run('SlashCmdList["CBAS"]("tank gear")') if ev('SlashCmdList and SlashCmdList["CBAS"]') else "kein Slash", ev('CBAS.Suite.titleText:GetText()'))
+print("Slash:", run('SlashCmdList["CBAS"]("warri")') if ev('SlashCmdList and SlashCmdList["CBAS"]') else "kein Slash", ev('CBAS.Suite.titleText:GetText()'))
 print("Einstellungen:", run('CBAS.Suite:Select("settings")'))
 la.execute(TK+'.db().home=false '+TK+'.Dirty()'); print("Lage aus:", ev(TK+'.HomeRow()'))
 la.execute('UnitClass=function() return "Magier","MAGE" end INV[17]=nil '+TK+'.db().home=true '+TK+'.Dirty()'); print("Magier ohne Schild:", ev(TK+'.HomeRow()'))
+# 2.31.0: Warri-Dashboard, Skillung, Pre-BiS/Upgrades
+la.execute('''
+UnitClass=function() return "Krieger","WARRIOR" end
+INV[17]="|cff0070dd|Hitem:15003:0:0:0|h[Turmschild]|h|r"
+INV[1]="|cffa335ee|Hitem:12640:0:0:0|h[Löwenherzhelm]|h|r"
+INV[11]="|cffa335ee|Hitem:19325:0:0:0|h[Don Julios Band]|h|r"
+INV[12]="|cffa335ee|Hitem:13373:0:0:0|h[Band des Fleisches]|h|r"
+TABS={{"Waffen",5},{"Furor",15},{"Schutz",31}}
+GetNumTalentTabs=function() return 3 end
+GetTalentTabInfo=function(i) return i*100, TABS[i][1], "beschr", 12345, TABS[i][2] end
+GetActiveTalentGroup=function() return 1 end
+GetInventoryItemTexture=function(u,s) return INV[s] and "Interface\\\\Icons\\\\x" or nil end
+GetItemIcon=function(id) return "Interface\\\\Icons\\\\y" end
+STATS["13498"]={ITEM_MOD_STAMINA_SHORT=25,ITEM_MOD_DEFENSE_SKILL_RATING_SHORT=12,RESISTANCE0_NAME=700}
+''')
+la.execute(TK+'.SpecDirty() '+TK+'.Dirty()')
+sp=la.eval(TK+'.Spec(true)')
+print("Skillung:", sp.main, sp.points, sp.role)
+plan=la.eval('function() return '+TK+'.UpgradePlan() end')()
+print("Pre-BiS:", plan.bis, "/", plan.all, "gut+", plan.good)
+for r in list(plan.ups.values())[:5]: print("  Upgrade:", r.slot, r.cand[3], "|", r.cand[4], "|", la.eval(TK+'.Where')(r.cand[4]), round(r.gain,1), bool(r.exact))
+print(" Ring2:", la.eval('function() local p='+TK+'.UpgradePlan() return p.res[12].rank, p.res[12].cand and p.res[12].cand[3] end')())
+print(" Kopf:", la.eval('function() local p='+TK+'.UpgradePlan() return p.res[1].rank, p.res[1].cand end')())
+for p in list(plan.places.values())[:4]: print("  Wohin:", p.name, p.n, round(p.gain,1))
+print("Dashboard:", run('CBAS.Suite:Toggle("warri")'), ev('CBAS.Suite.titleText:GetText()'))
+D=TK+'.Dash'
+for k in ['who','spec','role','roleSub','bisCap','pill','big','bigSub','tblLb','mid','leg','fury']:
+    print("  ",k,":", ev(D+'.'+k+':GetText()'))
+print("   Kachel1:", ev(D+'.tiles[1].slot:GetText()'), "|", ev(D+'.tiles[1].name:GetText()'), "|", ev(D+'.tiles[1].gain:GetText()'), "|", ev(D+'.tiles[1].where:GetText()'))
+print("   Wohin1:", ev(D+'.places[1].name:GetText()'), ev(D+'.places[1].info:GetText()'))
+print("   Ansicht tank sichtbar:", ev(D+'.tankView:IsShown()'), ev(D+'.furyView:IsShown()'))
+print("Fury von Hand:", run(D+':SetMode("fury")'), ev(D+'.tankView:IsShown()'), ev(D+'.furyView:IsShown()'), ev(D+'.roleSub:GetText()'))
+la.execute('TABS={{"Waffen",5},{"Furor",31},{"Schutz",15}} INV[17]="|cff0070dd|Hitem:15010:0:0:0|h[Klinge]|h|r" '+TK+'.SpecDirty() '+TK+'.Dirty()')
+print("Skillung Furor:", run(D+':Refresh()'), ev(D+'.spec:GetText()'), "| Ansicht:", ev(D+'.furyView:IsShown()'), "| Lage-Tank:", ev(TK+'.HomeRow()'))
+la.execute('TABS={{"Waffen",5},{"Furor",15},{"Schutz",31}} INV[17]="|cff0070dd|Hitem:15003:0:0:0|h[Turmschild]|h|r" '+TK+'.SpecDirty() '+TK+'.Dirty()')
+print("zurück Schutz:", run(D+':Refresh()'), ev(D+'.tankView:IsShown()'), ev(D+'.role:GetText()'), ev(D+'.roleSub:GetText()'))
+print("Tank-Ausrüstung:", run('CBAS.Suite:Toggle("tankgear")'), ev('CBAS.Suite.titleText:GetText()'))
+for i in (1,9,11,12,16):
+    print("  ", ev(G+'.rows[%d].slot:GetText()'%i), "|", ev(G+'.rows[%d].bis:GetText()'%i))
+print(" Summe:", ev(G+'.sum:GetText()'))
+print("Tank-Ansicht:", run('CBAS.Suite:Toggle("tank")'), ev('CBAS.Suite.titleText:GetText()'))

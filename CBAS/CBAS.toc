@@ -5,7 +5,7 @@
 ## X-Website: https://github.com/Gastpilot/CBAS
 ## Category: Craphunt
 ## Author: Craphunt
-## Version: 2.30.0
+## Version: 2.31.0
 ## OptionalDeps: Auctionator, TradeSkillMaster
 ## SavedVariables: CBASDB, GildenScoutDB
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
@@ -46,5 +46,7 @@ Chat\LFGInfo.lua
 Mage\Mage.lua
 Mage\MageUI.lua
 Tank\Tank.lua
+Tank\TankBiS.lua
+Tank\WarriUI.lua
 Tank\TankUI.lua
 UI\Standards.lua

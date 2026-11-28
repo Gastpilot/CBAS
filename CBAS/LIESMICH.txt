@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.30.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.31.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -323,7 +323,31 @@ GRUPPENSUCHE (Blizzard und LFGForever)
   An/aus: Einstellungen > Chat & Flaggen > "Warn-Symbole in der Ergebnisliste"
   oder Rechtsklick auf das Einhorn.
 
-TANK (neu in 2.30.0, /crap tank)
+WARRI (neu in 2.31.0, /crap warri)
+  Reiter für Krieger mit Dashboard als Startseite und den Unteransichten
+  Tank und Tank-Ausrüstung (Fury folgt).
+- Die aktive Skillung entscheidet: meiste Punkte in Schutz = Tank, sonst DD/
+  Fury (bei Doppelskillung die aktive). Danach richten sich Dashboard, BiS-
+  Liste und Lage-Zeile. Oben warnt CBAS, wenn die Ausrüstung nicht passt (z. B.
+  Schutz-Skillung ohne Schild). Mit Tank | Fury kannst du kurz in die andere
+  Rolle schauen – beim nächsten Skillungswechsel gilt wieder die Skillung.
+- Dashboard Tank: Charakter-Streifen mit Skillung, Rolle und Pre-BiS-
+  Fortschritt (17 Felder, Farbe = Rang); Tank-Karte mit Verteidigung bis
+  krit-immun, Kampftafel, effektivem Leben, unschmetterbar, Trefferchance;
+  "Nächste große Upgrades" (3 Kacheln: Teil, Rang, Gewinn, Fundort);
+  "Wohin?" = Fundorte (Dungeon, Händler, Ruf, Beruf ...) nach Gewinn sortiert;
+  Ausrüstungs-Puppe mit Symbolen, Rahmen in Rang-Farbe.
+- Pre-BiS-Liste: Wowhead (Riyani), Phase 1 Pre-Raid, Stand 22.11.2026.
+  Ränge: BiS (gold), sehr gut (grün), gut (blau), Option (grau), nicht in der
+  Liste (gelb). Gewinn in Tank-Punkten = gewichtete Werte (Verteidigung 1,5,
+  Ausweichen 1,2, Parieren 1,1, Ausdauer 1, Beweglichkeit/Blocken 0,6, Stärke/
+  Treffer 0,5, Blockwert 0,3, Rüstung 0,06). "~" = geschätzt, solange das Spiel
+  die Werte des Teils noch nicht geladen hat.
+- Tank-Ausrüstung hat jetzt die Spalte "Pre-BiS · nächstes Upgrade" (Rang des
+  getragenen Teils, sonst bestes fehlendes Teil mit Fundort und Gewinn). Maus
+  drauf zeigt die ganze Liste für den Platz.
+
+WARRI › TANK (neu in 2.30.0, seit 2.30.1 im Reiter Warri; /crap warri oder /crap tank)
   Hilft beim Tanken mit dem Krieger (geht mit jedem Schild). Alle Werte kommen
   live aus dem Spiel, gerechnet wird mit den Classic-Formeln, auf denen Forever
   aufbaut. Oben wählst du den Gegner: Boss (Stufe +3 = 63), +2, +1 oder gleich.
@@ -350,12 +374,12 @@ TANK (neu in 2.30.0, /crap tank)
   Seelenstärke, Wildnis, Könige, Schlachtruf, fehlende Verzauberungen,
   Reparatur, nicht volle Schutz-Talente. Warnt bei Segen der Rettung (senkt
   deine Bedrohung).
-- Tank > Ausrüstung: jeder Platz mit Stufe, Tank-Werten (grau = nur
+- Warri > Tank-Ausrüstung: jeder Platz mit Stufe, Tank-Werten (grau = nur
   Angriffswerte), Verzauberung (gelb = fehlt, mit klassischer Empfehlung) und
   Haltbarkeit; unten die Summe aus der Ausrüstung. /crap tank gear
 - Lage-Zeile (Krieger oder mit Schild): Verteidigung bis krit-immun,
   Schmetterschläge, fehlende Verzauberungen, reparieren. Abschaltbar unter
-  Einstellungen > Tank.
+  Einstellungen > Warri.
 - Rechnet nur, wenn die Ansicht offen ist (1x pro Sekunde); im Kampf werden
   gesperrte Werte durch die letzten bekannten ersetzt.
 
@@ -584,7 +608,8 @@ BEFEHLE
 /crap liste           Liste scannen (nächste Gilde der Liste per /who)
 /crap mage            Mage-Dienste öffnen
 /crap tracker         Tracker öffnen (heute / diese Woche)
-/crap tank            Tank-Helfer öffnen (/crap tank gear = Ausrüstung)
+/crap warri           Warri-Dashboard öffnen
+/crap tank            Warri › Tank (/crap tank gear = Tank-Ausrüstung)
 /crap raidscan        nächster Raid-Scan-Schritt
 /crap 60              nächster 60er-Gebiets-Scan
 /crap stadt           nächster Hauptstadt-Scan (60er)

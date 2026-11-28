@@ -362,8 +362,8 @@ function G:Create(p)
     local top = Small(p, "GameFontHighlightSmall", C.dim[1], C.dim[2], C.dim[3])
     top:SetPoint("TOPLEFT", 16, -38)
     top:SetPoint("RIGHT", -16, 0)
-    top:SetText("Jeder Platz mit seinen Tank-Werten. Gelb = Verzauberung fehlt, grau = kein Tank-Wert (nur Angriff). Maus drauf = Gegenstand.")
-    local heads = { { "Platz", 16 }, { "Gegenstand", 104 }, { "Stufe", 330 }, { "Tank-Werte", 372 }, { "Verzauberung", 636 }, { "Halt.", 790 } }
+    top:SetText("Jeder Platz mit Tank-Werten, Rang in der Pre-BiS-Liste (" .. TK.BIS_SOURCE .. ") und dem nächsten Upgrade. Maus drauf = Gegenstand + ganze Liste.")
+    local heads = { { "Platz", 16 }, { "Gegenstand", 90 }, { "St.", 268 }, { "Tank-Werte", 298 }, { "Verz.", 494 }, { "Pre-BiS · nächstes Upgrade", 552 }, { "Halt.", 806 } }
     for _, h in ipairs(heads) do
         local fs = Small(p, "GameFontNormalSmall", C.accentHi[1], C.accentHi[2], C.accentHi[3])
         fs:SetPoint("TOPLEFT", h[2], -58)
@@ -378,12 +378,19 @@ function G:Create(p)
         bg:SetTexture(T.WHITE)
         bg:SetAllPoints()
         bg:SetVertexColor(1, 1, 1, i % 2 == 0 and 0.025 or 0)
-        r.slot = Small(r, "GameFontDisableSmall"); r.slot:SetPoint("LEFT", 0, 0); r.slot:SetWidth(84)
-        r.item = Small(r, "GameFontHighlightSmall"); r.item:SetPoint("LEFT", 88, 0); r.item:SetWidth(222); r.item:SetWordWrap(false)
-        r.ilvl = Small(r, "GameFontHighlightSmall"); r.ilvl:SetPoint("LEFT", 314, 0); r.ilvl:SetWidth(36)
-        r.stats = Small(r, "GameFontHighlightSmall"); r.stats:SetPoint("LEFT", 356, 0); r.stats:SetWidth(260); r.stats:SetWordWrap(false)
-        r.ench = Small(r, "GameFontHighlightSmall"); r.ench:SetPoint("LEFT", 620, 0); r.ench:SetWidth(150); r.ench:SetWordWrap(false)
-        r.dur = Small(r, "GameFontHighlightSmall"); r.dur:SetPoint("LEFT", 774, 0); r.dur:SetWidth(50)
+        local rk = r:CreateTexture(nil, "ARTWORK")
+        rk:SetTexture(T.WHITE)
+        rk:SetWidth(3)
+        rk:SetPoint("TOPLEFT")
+        rk:SetPoint("BOTTOMLEFT")
+        r.rk = rk
+        r.slot = Small(r, "GameFontDisableSmall"); r.slot:SetPoint("LEFT", 8, 0); r.slot:SetWidth(66)
+        r.item = Small(r, "GameFontHighlightSmall"); r.item:SetPoint("LEFT", 74, 0); r.item:SetWidth(176); r.item:SetWordWrap(false)
+        r.ilvl = Small(r, "GameFontHighlightSmall"); r.ilvl:SetPoint("LEFT", 252, 0); r.ilvl:SetWidth(28)
+        r.stats = Small(r, "GameFontHighlightSmall"); r.stats:SetPoint("LEFT", 282, 0); r.stats:SetWidth(194); r.stats:SetWordWrap(false)
+        r.ench = Small(r, "GameFontHighlightSmall"); r.ench:SetPoint("LEFT", 478, 0); r.ench:SetWidth(56); r.ench:SetWordWrap(false)
+        r.bis = Small(r, "GameFontHighlightSmall"); r.bis:SetPoint("LEFT", 536, 0); r.bis:SetWidth(250); r.bis:SetWordWrap(false)
+        r.dur = Small(r, "GameFontHighlightSmall"); r.dur:SetPoint("LEFT", 790, 0); r.dur:SetWidth(38)
         r:SetScript("OnEnter", function(s)
             if not s.r then return end
             GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
@@ -395,6 +402,17 @@ function G:Create(p)
             if s.r.slot.tip then
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine("Verzauberung (klassische Wahl): " .. s.r.slot.tip, C.dim[1], C.dim[2], C.dim[3], true)
+            end
+            local u = s.u
+            local list = u and TK.BIS[u.key]
+            if list then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Pre-BiS-Liste " .. s.r.slot.name .. ":", C.accentHi[1], C.accentHi[2], C.accentHi[3])
+                for _, e in ipairs(list) do
+                    local col = TK.RankColor(e[1])
+                    local mark = (e[2] == u.id) and "› " or "   "
+                    GameTooltip:AddDoubleLine(mark .. TK.RankText(e[1]) .. ": " .. TK.NameOf(e), TK.Src(e[4]), col[1], col[2], col[3], C.dim[1], C.dim[2], C.dim[3])
+                end
             end
             GameTooltip:Show()
         end)
@@ -420,9 +438,27 @@ function G:Refresh()
     if not self.panel then return end
     local Hx = ns.T.HEX
     local rows, sum, missE, missO, repair = TK.Gear()
+    local plan = TK.UpgradePlan()
     for i, w in ipairs(self.rows) do
         local r = rows[i]
         w.r = r
+        local u = plan.res[r.slot.id]
+        w.u = u
+        local rc = TK.RankColor(u and u.rank)
+        w.rk:SetVertexColor(rc[1], rc[2], rc[3], 1)
+        if u then
+            local txt = TK.Hex(rc) .. TK.RankText(u.rank) .. "|r"
+            if u.rank >= 5 then
+                txt = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t " .. txt
+            elseif u.cand then
+                local big = (u.gain or 0) >= 25
+                txt = txt .. Hx.dim .. " › |r" .. (big and Hx.accent or Hx.text) .. TK.NameOf(u.cand) .. "|r" .. Hx.dim .. " · " .. TK.Where(u.cand[4])
+                    .. " · " .. (u.exact and "+" or "~+") .. math.floor((u.gain or 0) + 0.5) .. "|r"
+            end
+            w.bis:SetText(txt)
+        else
+            w.bis:SetText("")
+        end
         w.slot:SetText(r.slot.name)
         if r.link then
             local q = QCOL[r.quality or 1] or "ffffff"
@@ -431,9 +467,9 @@ function G:Refresh()
             local st = StatText(r.stats)
             w.stats:SetText(r.tanky and st or (Hx.dim .. (st ~= "" and st or "–") .. "|r"))
             if r.slot.ench then
-                if r.enchant then w.ench:SetText(Hx.ok .. "verzaubert|r")
-                elseif r.needEnchant then w.ench:SetText(Hx.warn .. "fehlt|r" .. Hx.dim .. " · " .. r.slot.tip .. "|r")
-                elseif r.optEnchant then w.ench:SetText(Hx.dim .. "optional · " .. r.slot.tip .. "|r")
+                if r.enchant then w.ench:SetText(Hx.ok .. "ja|r")
+                elseif r.needEnchant then w.ench:SetText(Hx.warn .. "fehlt|r")
+                elseif r.optEnchant then w.ench:SetText(Hx.dim .. "optional|r")
                 else w.ench:SetText("") end
             else
                 w.ench:SetText("")
@@ -452,8 +488,13 @@ function G:Refresh()
             w.dur:SetText("")
         end
     end
-    self.sum:SetText("Summe aus Ausrüstung: " .. (StatText(sum) ~= "" and StatText(sum) or "–")
-        .. "\n" .. (missE > 0 and (Hx.warn .. missE .. " Pflicht-Verzauberung(en) fehlen|r") or (Hx.ok .. "Alle Pflicht-Verzauberungen drauf|r"))
+    local top = plan.ups[1]
+    local nxt = top and ("  ·  Größtes Upgrade: " .. Hx.accent .. TK.NameOf(top.cand) .. "|r" .. Hx.dim .. " (" .. TK.Where(top.cand[4]) .. ")|r") or ""
+    local place = plan.places[1]
+    local plc = place and ("  ·  Bester Fundort: " .. Hx.accent .. place.name .. "|r" .. Hx.dim .. " (" .. place.n .. (place.n == 1 and " Teil" or " Teile") .. ")|r") or ""
+    self.sum:SetText("Pre-BiS " .. plan.bis .. "/" .. plan.all .. nxt .. plc .. "\n"
+        .. "Summe aus Ausrüstung: " .. (StatText(sum) ~= "" and StatText(sum) or "–")
+        .. "  ·  " .. (missE > 0 and (Hx.warn .. missE .. " Pflicht-Verzauberung(en) fehlen|r") or (Hx.ok .. "Alle Pflicht-Verzauberungen drauf|r"))
         .. (missO > 0 and (Hx.dim .. "  ·  " .. missO .. " optionale offen (Kopf/Schultern/Beine)|r") or "")
         .. (repair and repair < 0.3 and (Hx.bad .. "  ·  reparieren!|r") or ""))
 end
@@ -461,23 +502,23 @@ end
 function UI.Changed()
     if UI.panel and UI.panel:IsVisible() then UI:Refresh() end
     if G.panel and G.panel:IsVisible() then G:Refresh() end
+    if TK.Dash and TK.Dash.panel and TK.Dash.panel:IsVisible() then TK.Dash:Refresh() end
 end
 
 ns.Suite:RegisterModule({
     id = "tank",
     name = "Tank",
-    subName = "Übersicht",
-    icon = "Interface\\Icons\\Ability_Warrior_DefensiveStance",
-    desc = "Krit-immun? Unschmetterbar? Alle Werte und Grenzen gegen Bosse",
+    parent = "warri",
+    desc = "Tank: krit-immun? unschmetterbar? Alle Werte und Grenzen gegen Bosse",
     create = function(p) UI:Create(p) end,
     onShow = function() TK.Dirty() UI:Refresh() end,
 })
 
 ns.Suite:RegisterModule({
     id = "tankgear",
-    name = "Ausrüstung",
-    parent = "tank",
-    desc = "Jeder Platz: Tank-Werte, Verzauberung, Haltbarkeit",
+    name = "Tank-Ausrüstung",
+    parent = "warri",
+    desc = "Jeder Platz: Tank-Werte, Pre-BiS, nächstes Upgrade, Verzauberung, Haltbarkeit",
     create = function(p) G:Create(p) end,
     onShow = function() G:Refresh() end,
 })
