@@ -354,6 +354,56 @@ local G = {}
 UI.G = G
 local QCOL = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
 
+-- Spalten (Breiten zusammen = 820, per Ziehen an den Kanten verstellbar)
+G.COLS = {
+    { key = "slot",  title = "Platz",      w = 62,  font = "GameFontDisableSmall" },
+    { key = "item",  title = "Getragen",   w = 166 },
+    { key = "rank",  title = "Rang",       w = 54 },
+    { key = "ilvl",  title = "St.",        w = 26 },
+    { key = "stats", title = "Tank-Werte", w = 170 },
+    { key = "ench",  title = "Verz.",      w = 46 },
+    { key = "bis",   title = "Ziel",       w = 194 },
+    { key = "gain",  title = "Gewinn",     w = 58 },
+    { key = "dur",   title = "Halt.",      w = 44 },
+}
+local COL_MIN, COL_X0 = 22, 8
+
+function G:Widths()
+    local saved = TK.db().cols
+    local w = {}
+    local sum, n = 0, #G.COLS
+    for i, c in ipairs(G.COLS) do
+        w[i] = (type(saved) == "table" and tonumber(saved[c.key])) or c.w
+        sum = sum + w[i]
+    end
+    if math.abs(sum - 820) > 1 then for i, c in ipairs(G.COLS) do w[i] = c.w end end
+    return w
+end
+
+-- alle Spalten neu setzen (Kopf, Kanten, Zeilen)
+function G:Layout()
+    local w = self:Widths()
+    local x = COL_X0
+    for i, c in ipairs(G.COLS) do
+        local h = self.heads[i]
+        h:ClearAllPoints()
+        h:SetPoint("TOPLEFT", self.panel, "TOPLEFT", 16 + x, -58)
+        h:SetWidth(w[i] - 4)
+        for _, r in ipairs(self.rows) do
+            local fs = r[c.key]
+            fs:ClearAllPoints()
+            fs:SetPoint("LEFT", r, "LEFT", x, 0)
+            fs:SetWidth(w[i] - 4)
+        end
+        x = x + w[i]
+        local g = self.grips[i]
+        if g then
+            g:ClearAllPoints()
+            g:SetPoint("TOPLEFT", self.panel, "TOPLEFT", 16 + x - 4, -54)
+        end
+    end
+end
+
 function G:Create(p)
     if self.panel then return end
     self.panel = p
@@ -365,11 +415,77 @@ function G:Create(p)
     self.focusBtns = TK.FocusButtons(p, 828 + 16 - 3 * 80 - 8, -34, 76)
     top:SetText("Rang = wo dein Teil in der Pre-BiS-Liste steht (– = nicht drin). Ziel = bestes Teil der Liste, das dir noch fehlt. Gewinn = Tank-Punkte mehr als jetzt. Quelle: " .. TK.BIS_SOURCE .. ".")
     top:SetWordWrap(true)
-    local heads = { { "Platz", 16 }, { "Getragen", 86 }, { "Rang", 252 }, { "St.", 306 }, { "Tank-Werte", 332 }, { "Verz.", 502 }, { "Ziel", 548 }, { "Gewinn", 742 }, { "Halt.", 800 } }
-    for _, h in ipairs(heads) do
+    self.heads, self.grips = {}, {}
+    for i, c in ipairs(G.COLS) do
         local fs = Small(p, "GameFontNormalSmall", C.accentHi[1], C.accentHi[2], C.accentHi[3])
-        fs:SetPoint("TOPLEFT", h[2], -58)
-        fs:SetText(T.Upper(h[1]))
+        fs:SetText(T.Upper(c.title))
+        fs:SetWordWrap(false)
+        self.heads[i] = fs
+        if i < #G.COLS then
+            -- Kante zwischen Spalte i und i+1: ziehen = links breiter, rechts schmaler
+            local g = CreateFrame("Frame", nil, p)
+            g:SetSize(8, 16 + #TK.SLOTS * 23)
+            local lv = p.GetFrameLevel and p:GetFrameLevel()
+            g:SetFrameLevel((type(lv) == "number" and lv or 1) + 20)
+            local ln = g:CreateTexture(nil, "OVERLAY")
+            ln:SetTexture(T.WHITE)
+            ln:SetWidth(1)
+            ln:SetPoint("TOP", 0, 0)
+            ln:SetPoint("BOTTOM", 0, 0)
+            ln:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0)
+            g.ln = ln
+            g:EnableMouse(true)
+            g:SetScript("OnEnter", function(s)
+                s.ln:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0.8)
+                GameTooltip:SetOwner(s, "ANCHOR_TOP")
+                GameTooltip:SetText("Spaltenbreite", 1, 1, 1)
+                GameTooltip:AddLine("Ziehen: „" .. c.title .. "“ breiter/schmaler. Doppelklick: alle Breiten zurücksetzen.", C.dim[1], C.dim[2], C.dim[3], true)
+                GameTooltip:Show()
+            end)
+            local drag, lastDown
+            g:SetScript("OnLeave", function(s)
+                if not drag then s.ln:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0) end
+                GameTooltip_Hide()
+            end)
+            g:SetScript("OnMouseDown", function(s, btn)
+                if btn ~= "LeftButton" then return end
+                local now = GetTime and GetTime() or 0
+                if lastDown and now - lastDown < 0.35 then
+                    TK.db().cols = nil
+                    lastDown = nil
+                    G:Layout()
+                    return
+                end
+                lastDown = now
+                local w = G:Widths()
+                local cx = GetCursorPosition and GetCursorPosition() or 0
+                drag = { x = cx, a = w[i], b = w[i + 1], w = w }
+                GameTooltip_Hide()
+            end)
+            g:SetScript("OnMouseUp", function(s)
+                if not drag then return end
+                local t = {}
+                for k, col in ipairs(G.COLS) do t[col.key] = drag.w[k] end
+                TK.db().cols = t
+                drag = nil
+                if not (s.IsMouseOver and s:IsMouseOver()) then s.ln:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0) end
+            end)
+            g:SetScript("OnUpdate", function(s)
+                local d = drag
+                if not d then return end
+                local cx = GetCursorPosition and GetCursorPosition() or d.x
+                local sc = (s.GetEffectiveScale and tonumber(s:GetEffectiveScale())) or 1
+                local dx = (cx - d.x) / sc
+                dx = math.max(COL_MIN - d.a, math.min(d.b - COL_MIN, dx))
+                d.w[i] = math.floor(d.a + dx + 0.5)
+                d.w[i + 1] = d.a + d.b - d.w[i]
+                local t = {}
+                for k, col in ipairs(G.COLS) do t[col.key] = d.w[k] end
+                TK.db().cols = t
+                G:Layout()
+            end)
+            self.grips[i] = g
+        end
     end
     self.rows = {}
     for i = 1, #TK.SLOTS do
@@ -386,15 +502,11 @@ function G:Create(p)
         rk:SetPoint("TOPLEFT")
         rk:SetPoint("BOTTOMLEFT")
         r.rk = rk
-        r.slot = Small(r, "GameFontDisableSmall"); r.slot:SetPoint("LEFT", 8, 0); r.slot:SetWidth(62)
-        r.item = Small(r, "GameFontHighlightSmall"); r.item:SetPoint("LEFT", 70, 0); r.item:SetWidth(162); r.item:SetWordWrap(false)
-        r.rank = Small(r, "GameFontHighlightSmall"); r.rank:SetPoint("LEFT", 236, 0); r.rank:SetWidth(52); r.rank:SetWordWrap(false)
-        r.ilvl = Small(r, "GameFontHighlightSmall"); r.ilvl:SetPoint("LEFT", 290, 0); r.ilvl:SetWidth(24)
-        r.stats = Small(r, "GameFontHighlightSmall"); r.stats:SetPoint("LEFT", 316, 0); r.stats:SetWidth(168); r.stats:SetWordWrap(false)
-        r.ench = Small(r, "GameFontHighlightSmall"); r.ench:SetPoint("LEFT", 486, 0); r.ench:SetWidth(44); r.ench:SetWordWrap(false)
-        r.bis = Small(r, "GameFontHighlightSmall"); r.bis:SetPoint("LEFT", 532, 0); r.bis:SetWidth(190); r.bis:SetWordWrap(false)
-        r.gain = Small(r, "GameFontHighlightSmall"); r.gain:SetPoint("LEFT", 726, 0); r.gain:SetWidth(54); r.gain:SetWordWrap(false)
-        r.dur = Small(r, "GameFontHighlightSmall"); r.dur:SetPoint("LEFT", 786, 0); r.dur:SetWidth(40)
+        for _, c in ipairs(G.COLS) do
+            local fs = Small(r, c.font or "GameFontHighlightSmall")
+            fs:SetWordWrap(false)
+            r[c.key] = fs
+        end
         r:SetScript("OnEnter", function(s)
             if not s.r then return end
             GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
@@ -437,6 +549,7 @@ function G:Create(p)
         r:SetScript("OnLeave", GameTooltip_Hide)
         self.rows[i] = r
     end
+    self:Layout()
     local sum = Small(p, "GameFontHighlight")
     sum:SetPoint("TOPLEFT", 16, -74 - #TK.SLOTS * 23 - 8)
     sum:SetPoint("RIGHT", -16, 0)

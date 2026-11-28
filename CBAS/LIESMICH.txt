@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.32.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.32.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -357,6 +357,10 @@ WARRI (neu in 2.31.0, /crap warri)
   Zusatz-Info. Ergibt sich daraus kein Plus, steht beim Gewinn "?" (dann
   fehlen CBAS Werte des Teils). Seit 2.31.3 liest CBAS auch "Anlegen:"-Werte
   (Verteidigung, Blockwert) aus dem Tooltip-Text.
+  Spaltenbreiten (2.32.1): Maus auf die Kante zwischen zwei Spaltenköpfen –
+  ein pinker Strich erscheint. Ziehen macht die linke Spalte breiter und die
+  rechte schmaler (die Tabelle bleibt gleich breit). Doppelklick auf eine
+  Kante = alle Breiten zurück. Die Breiten werden gemerkt.
 
 - Ausrichtung (2.32.0, Schalter im Dashboard und in Tank-Ausrüstung):
   · Ausgewogen (Standard): erst die Caps – Verteidigung bis krit-immun (440)

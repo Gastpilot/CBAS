@@ -175,3 +175,15 @@ la.execute('PAURA={} C_UnitAuras.GetAuraDataBySpellName=function(u,n) return {na
 print(" gesperrt + eigener Zauber:", hud()[0][0])
 print("Slash hud:", run('SlashCmdList["CBAS"]("hud")'), ev(H+'.db().on'), ev(H+'.f:IsShown()'))
 print("Einstellungen:", run('CBAS.Suite:Select("settings")'))
+# 2.32.1: Spalten per Ziehen
+print("Ausrüstung:", run('CBAS.Suite:Toggle("tankgear")'))
+w0=list(la.eval('CBAS.Tank.UI.G:Widths()').values()); print(" Breiten:", w0, sum(w0))
+la.execute('CURX=100 GetCursorPosition=function() return CURX,0 end')
+g=G+'.grips[2]'
+run(g+'._scripts.OnMouseDown('+g+',"LeftButton")')
+la.execute('CURX=160'); run(g+'._scripts.OnUpdate('+g+',0.1)'); run(g+'._scripts.OnMouseUp('+g+')')
+w1=list(la.eval('CBAS.Tank.UI.G:Widths()').values()); print(" nach Ziehen +60:", w1, sum(w1), "| gemerkt:", ev('CBAS.Tank.db().cols.item'), ev('CBAS.Tank.db().cols.rank'))
+la.execute('CURX=0'); run(g+'._scripts.OnMouseDown('+g+',"LeftButton")'); la.execute('CURX=-500'); run(g+'._scripts.OnUpdate('+g+',0.1)'); run(g+'._scripts.OnMouseUp('+g+')')
+print(" ganz klein:", list(la.eval('CBAS.Tank.UI.G:Widths()').values())[:4])
+la.execute('NOWT=NOWT+5'); run(g+'._scripts.OnMouseDown('+g+',"LeftButton")'); run(g+'._scripts.OnMouseDown('+g+',"LeftButton")')
+print(" Doppelklick zurück:", list(la.eval('CBAS.Tank.UI.G:Widths()').values()), ev('CBAS.Tank.db().cols'))
