@@ -5,6 +5,7 @@
 -- Rechts: Ausruestungs-Puppe (Symbole mit Rang-Rahmen) und die Fury-Karte.
 local ADDON, ns = ...
 local TK = ns.Tank
+local S = ns.S
 local D = {}
 TK.Dash = D
 local unpack = unpack or table.unpack
@@ -112,39 +113,113 @@ local function Bar(p, w, h)
     return f
 end
 
--- Spec aus den Talentbaeumen der AKTIVEN Skillung (Name + verteilte Punkte)
--- Krieger-Baeume: 1 Waffen, 2 Furor, 3 Schutz (Reihenfolge, nicht Name -> sprachunabhaengig)
+-- Skillung der AKTIVEN Talentgruppe. Mehrere Wege, weil der Forever-Client (Midnight-Basis)
+-- nicht alle alten Classic-Funktionen hat:
+--   1. Spezialisierung (GetSpecialization / C_SpecializationInfo) -> Rolle TANK/DAMAGER
+--   2. Classic-Talentbaeume (GetTalentTabInfo: Punkte je Baum)
+--   3. Punkte aus den Einzeltalenten (GetTalentInfo) je Baum
+--   4. gelernte Kern-Faehigkeit: Schildschlag (Schutz), Blutdurst (Furor), Toedlicher Stoss (Waffen)
+-- Krieger-Baeume: 1 Waffen, 2 Furor, 3 Schutz.
+local TREE_DE = { "Waffen", "Furor", "Schutz" }
+local SPEC_ID = { [71] = 1, [72] = 2, [73] = 3 }
+local CORE = { { 23922, 3 }, { 23881, 2 }, { 12294, 1 } }    -- Schildschlag, Blutdurst, Toedlicher Stoss
 local specCache, specT = nil, -99
+
+local function call(f, ...)
+    if type(f) ~= "function" then return nil end
+    local r = { pcall(f, ...) }
+    if not r[1] then return nil end
+    table.remove(r, 1)
+    return r
+end
+
+local function Group()
+    local g = call(GetActiveTalentGroup)
+    if not g and C_SpecializationInfo then g = call(C_SpecializationInfo.GetActiveSpecGroup) end
+    g = g and S(g[1])
+    return type(g) == "number" and g or nil
+end
+
+local function FromSpecialization()
+    local idx = call(GetSpecialization)
+    local getInfo = GetSpecializationInfo
+    if (not idx or not idx[1]) and C_SpecializationInfo then
+        idx = call(C_SpecializationInfo.GetSpecialization)
+        getInfo = C_SpecializationInfo.GetSpecializationInfo or getInfo
+    end
+    idx = idx and S(idx[1])
+    if type(idx) ~= "number" or idx < 1 then return nil end
+    local info = call(getInfo, idx)
+    if not info then return nil end
+    local id, name, role = S(info[1]), S(info[2]), nil
+    for j = 3, #info do local v = S(info[j]); if v == "TANK" or v == "DAMAGER" or v == "HEALER" then role = v end end
+    local tree = SPEC_ID[id] or (role == "TANK" and 3) or nil
+    if not tree and role ~= "TANK" then tree = idx <= 3 and idx or nil end
+    return { main = type(name) == "string" and name or TREE_DE[tree or 1], idx = tree or idx,
+        role = (role == "TANK" or tree == 3) and "tank" or "fury", points = nil, src = "Spezialisierung" }
+end
+
+local function FromTabs(group)
+    local n = call(GetNumTalentTabs)
+    n = n and S(n[1])
+    if type(n) ~= "number" or n < 1 then return nil end
+    local trees, any = {}, false
+    for i = 1, n do
+        local r = call(GetTalentTabInfo, i, false, false, group)
+        local name, pts
+        if r then
+            for j = 1, #r do
+                local v = S(r[j])
+                if not name and type(v) == "string" and v ~= "" then name = v
+                elseif name and pts == nil and type(v) == "number" and v >= 0 and v <= 61 and v == math.floor(v) then pts = v end
+            end
+        end
+        -- Ersatz: Punkte aus den Einzeltalenten zusammenzaehlen
+        if (pts == nil or pts == 0) and GetNumTalents and GetTalentInfo then
+            local c = call(GetNumTalents, i)
+            local sum = 0
+            for t = 1, (c and S(c[1]) or 0) do
+                local ti = call(GetTalentInfo, i, t, false, false, group)
+                local rk = ti and S(ti[5])
+                if type(rk) == "number" then sum = sum + rk end
+            end
+            if sum > 0 then pts = sum end
+        end
+        trees[i] = { name = name or TREE_DE[i] or ("Baum " .. i), pts = pts or 0 }
+        if (pts or 0) > 0 then any = true end
+    end
+    if not any then return nil end
+    local best, bestI = nil, nil
+    for i, t in ipairs(trees) do if not best or t.pts > best.pts then best, bestI = t, i end end
+    -- Baum am Namen erkennen (falls die Reihenfolge anders ist)
+    local nm = best.name and best.name:lower() or ""
+    if nm:find("schutz", 1, true) or nm:find("protection", 1, true) then bestI = 3
+    elseif nm:find("furor", 1, true) or nm:find("fury", 1, true) then bestI = 2
+    elseif nm:find("waffen", 1, true) or nm:find("arms", 1, true) then bestI = 1 end
+    local pts = {}
+    for _, t in ipairs(trees) do pts[#pts + 1] = t.pts end
+    return { main = best.name, idx = bestI, points = table.concat(pts, "/"), role = (bestI == 3) and "tank" or "fury", src = "Talente" }
+end
+
+local function FromSpells()
+    local f = IsPlayerSpell or IsSpellKnown
+    if not f then return nil end
+    for _, c in ipairs(CORE) do
+        local r = call(f, c[1])
+        if r and r[1] then return { main = TREE_DE[c[2]], idx = c[2], role = c[2] == 3 and "tank" or "fury", src = "Fähigkeiten" } end
+    end
+    return nil
+end
+
 function TK.Spec(force)
     local now = GetTime and GetTime() or 0
     if not force and specCache ~= nil and now - specT < 5 then return specCache or nil end
     specT = now
-    specCache = false
-    if not (GetNumTalentTabs and GetTalentTabInfo) then return nil end
-    local ok, n = pcall(GetNumTalentTabs)
-    if not ok or not n then return nil end
-    local group = GetActiveTalentGroup and select(2, pcall(GetActiveTalentGroup)) or nil
-    if type(group) ~= "number" then group = nil end
-    local trees, best, bestI = {}, nil, nil
-    for i = 1, n do
-        local r = { pcall(GetTalentTabInfo, i, false, false, group) }
-        if r[1] then
-            local name, pts
-            for j = 2, #r do
-                local v = r[j]
-                if not name and type(v) == "string" and v ~= "" then name = v
-                elseif name and pts == nil and type(v) == "number" and v >= 0 and v <= 61 and v == math.floor(v) then pts = v end
-            end
-            trees[#trees + 1] = { name = name or ("Baum " .. i), pts = pts or 0 }
-            if not best or (pts or 0) > best.pts then best, bestI = trees[#trees], i end
-        end
-    end
-    if #trees == 0 or not best or best.pts == 0 then return nil end
-    local pts = {}
-    for _, t in ipairs(trees) do pts[#pts + 1] = t.pts end
-    local role = (bestI == 3) and "tank" or "fury"
-    specCache = { main = best.name, idx = bestI, points = table.concat(pts, "/"), role = role, group = group }
-    return specCache
+    local group = Group()
+    local sp = FromTabs(group) or FromSpecialization() or FromSpells()
+    if sp then sp.group = group end
+    specCache = sp or false
+    return sp
 end
 function TK.SpecDirty() specCache = nil end
 
@@ -550,7 +625,8 @@ function D:Refresh()
     local full = fn and (ns.FullName and ns.FullName(fn, sn) or fn) or "?"
     self.who:SetText(full .. Hx.dim .. "  ·  Stufe " .. s.level .. "|r")
     local sp = TK.Spec()
-    self.spec:SetText(sp and ("Skillung: " .. sp.main .. "  " .. Hx.dim .. sp.points .. "  ›  " .. (sp.role == "tank" and "Tank" or "DD") .. "|r") or (Hx.warn .. "Skillung nicht lesbar – Rolle nach Ausrüstung|r"))
+    self.spec:SetText(sp and ("Skillung: " .. sp.main .. "  " .. Hx.dim .. (sp.points and (sp.points .. "  ") or "") .. "›  " .. (sp.role == "tank" and "Tank" or "DD") .. "|r")
+        or (Hx.warn .. "Skillung nicht lesbar – Rolle nach Ausrüstung|r"))
     local role, why = TK.Role(s)
     local specRole = TK.SpecRole(s)
     for _, b in ipairs(self.roleBtns) do

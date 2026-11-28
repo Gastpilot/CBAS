@@ -570,6 +570,12 @@ function TK.Snapshot(why)
         UnitHealthMax = packAll(UnitHealthMax, "player"), UnitLevel = packAll(UnitLevel, "player"),
         GetActiveTalentGroup = packAll(GetActiveTalentGroup), UnitFullName = packAll(UnitFullName, "player"),
         GetMeleeHaste = packAll(GetMeleeHaste), GetHaste = packAll(GetHaste),
+        GetSpecialization = packAll(GetSpecialization), GetNumTalentTabs = packAll(GetNumTalentTabs),
+        CSpec_GetSpecialization = packAll(C_SpecializationInfo and C_SpecializationInfo.GetSpecialization),
+        GetSpecializationInfo1 = packAll(GetSpecializationInfo, 1), GetPrimaryTalentTree = packAll(GetPrimaryTalentTree),
+        IsPlayerSpell_ShieldSlam = packAll(IsPlayerSpell, 23922), IsPlayerSpell_Bloodthirst = packAll(IsPlayerSpell, 23881),
+        IsPlayerSpell_MortalStrike = packAll(IsPlayerSpell, 12294),
+        CBAS_Spec = (function() local sp = TK.Spec and TK.Spec(true); return sp and (tostring(sp.main) .. " / " .. tostring(sp.role) .. " / " .. tostring(sp.src) .. " / " .. tostring(sp.points)) or "nicht lesbar" end)(),
     }
     d.cr = {}
     for i = 1, 40 do

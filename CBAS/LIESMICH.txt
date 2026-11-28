@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.32.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.32.2 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -327,7 +327,10 @@ WARRI (neu in 2.31.0, /crap warri)
   Reiter für Krieger mit Dashboard als Startseite und den Unteransichten
   Tank und Tank-Ausrüstung (Fury folgt).
 - Die aktive Skillung entscheidet: meiste Punkte in Schutz = Tank, sonst DD/
-  Fury (bei Doppelskillung die aktive). Danach richten sich Dashboard, BiS-
+  Fury (bei Doppelskillung die aktive). Seit 2.32.2 liest CBAS die Skillung auf
+  mehreren Wegen: Spezialisierung des Clients, Talentbäume, Punkte der
+  Einzeltalente, und notfalls die gelernte Kern-Fähigkeit (Schildschlag =
+  Schutz, Blutdurst = Furor, Tödlicher Stoß = Waffen). Danach richten sich Dashboard, BiS-
   Liste und Lage-Zeile. Oben warnt CBAS, wenn die Ausrüstung nicht passt (z. B.
   Schutz-Skillung ohne Schild). Mit Tank | Fury kannst du kurz in die andere
   Rolle schauen – beim nächsten Skillungswechsel gilt wieder die Skillung.

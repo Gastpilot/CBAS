@@ -35,9 +35,9 @@ C_UnitAuras.GetAuraDataByIndex=function(u,i) local n=AURAS[i] return n and {name
 GetShapeshiftForm=function() return 2 end
 GetShapeshiftFormInfo=function(i) return "icon", true, true, 71 end
 TAL={{"Vorahnung",3,5},{"Schildspezialisierung",5,5},{"Letztes Gefecht",1,1},{"Trotz",2,5}}
-GetNumTalentTabs=function() return 1 end
-GetNumTalents=function() return #TAL end
-GetTalentInfo=function(t,i) local x=TAL[i] return x[1],"",1,1,x[2],x[3] end
+GetNumTalentTabs=function() return 3 end
+GetNumTalents=function(t) return t==3 and #TAL or 0 end
+GetTalentInfo=function(t,i) if t~=3 then return nil end local x=TAL[i] return x[1],"",1,1,x[2],x[3] end
 ''')
 TK='CBAS.Tank'
 s=la.eval('function() return '+TK+'.Stats() end')()
@@ -187,3 +187,13 @@ la.execute('CURX=0'); run(g+'._scripts.OnMouseDown('+g+',"LeftButton")'); la.exe
 print(" ganz klein:", list(la.eval('CBAS.Tank.UI.G:Widths()').values())[:4])
 la.execute('NOWT=NOWT+5'); run(g+'._scripts.OnMouseDown('+g+',"LeftButton")'); run(g+'._scripts.OnMouseDown('+g+',"LeftButton")')
 print(" Doppelklick zurück:", list(la.eval('CBAS.Tank.UI.G:Widths()').values()), ev('CBAS.Tank.db().cols'))
+# 2.32.2: Skillung auf allen Wegen
+la.execute('GetNumTalentTabs=nil GetTalentTabInfo=nil GetSpecialization=function() return 3 end GetSpecializationInfo=function(i) return 73,"Schutz","",1,"TANK" end')
+sp=la.eval('CBAS.Tank.Spec(true)'); print("Spezialisierung:", sp.main, sp.role, sp.src)
+la.execute('GetSpecialization=nil GetSpecializationInfo=nil IsPlayerSpell=function(id) return id==23881 end')
+sp=la.eval('CBAS.Tank.Spec(true)'); print("Fähigkeiten:", sp.main, sp.role, sp.src)
+la.execute('''GetNumTalentTabs=function() return 3 end GetTalentTabInfo=function(i) return i*10,TABS[i][1],"x",123 end
+TT={{2,3},{0,5,5},{5,5,5,5,3,1}} GetNumTalents=function(t) return #TT[t] end GetTalentInfo=function(t,i) return "T","",1,1,TT[t][i],5 end''')
+sp=la.eval('CBAS.Tank.Spec(true)'); print("Einzeltalente:", sp.main, sp.points, sp.role, sp.src)
+la.execute('IsPlayerSpell=nil GetNumTalentTabs=nil')
+print("nichts:", la.eval('CBAS.Tank.Spec(true)'))
