@@ -262,14 +262,57 @@ function TK.ListFor(key)
     return out
 end
 
+-- Ausrichtung: "bal" ausgewogen (Standard), "surv" Ueberleben, "threat" Bedrohung (= Wowhead-Reihenfolge)
+-- Gewichte je Einheit, wie GetItemStats/Tooltip sie liefert (Treffer/Waffenkunde in %, siehe TK.HIT_UNIT).
+-- Verteidigung, Treffer und Waffenkunde zaehlen bis zum Cap voll, darueber nur noch wenig.
+TK.FOCUS = {
+    bal  = { name = "Ausgewogen", def = 2.0, defOver = 0.5, hit = 10, hitOver = 0, exp = 6, expOver = 2,
+             sta = 1.2, dodge = 1.0, parry = 0.9, block = 0.6, bv = 0.3, armor = 0.05, str = 0.6, agi = 0.7, crit = 0.5 },
+    surv = { name = "Überleben", def = 2.5, defOver = 1.0, hit = 3, hitOver = 0, exp = 1, expOver = 0.5,
+             sta = 1.5, dodge = 1.3, parry = 1.2, block = 0.8, bv = 0.4, armor = 0.08, str = 0.3, agi = 0.6, crit = 0.1 },
+    threat = { name = "Bedrohung" },
+}
+TK.FOCUS_ORDER = { "surv", "bal", "threat" }
+TK.HIT_UNIT = 1     -- 1 Punkt "hit" auf dem Teil = 1 % (Forever: Treffer auf Ausruestung ist ein Prozentwert)
+function TK.Focus()
+    local f = TK.db().focus
+    return TK.FOCUS[f] and f or "bal"
+end
+
+-- Wert eines Stat-Satzes unter einer Ausrichtung, mit Caps (Gesamtwerte des Charakters)
+local function Capped(total, cap, w, wOver)
+    return w * math.min(total, cap) + wOver * math.max(0, total - cap)
+end
+-- Unterschied, wenn "out" gegen "inn" getauscht wird
+function TK.SwapValue(fx, base, out, inn)
+    local function d(k) return (inn[k] or 0) - (out[k] or 0) end
+    local v = 0
+    for _, k in ipairs({ "sta", "dodge", "parry", "block", "bv", "armor", "str", "agi", "crit" }) do v = v + fx[k] * d(k) end
+    local dDef = d("def")
+    v = v + Capped(base.def + dDef, base.defCap, fx.def, fx.defOver) - Capped(base.def, base.defCap, fx.def, fx.defOver)
+    local dHit = d("hit") * TK.HIT_UNIT
+    v = v + Capped(base.hit + dHit, base.hitCap, fx.hit, fx.hitOver) - Capped(base.hit, base.hitCap, fx.hit, fx.hitOver)
+    local dExp = d("exp")
+    v = v + Capped(base.exp + dExp, base.expCap, fx.exp, fx.expOver) - Capped(base.exp, base.expCap, fx.exp, fx.expOver)
+    return v
+end
+
+local function HasStats(st) return st and next(st) ~= nil end
+
 -- je Platz:
---   rank   Rang des getragenen Teils in der Liste (-1 leer, 0 nicht in der Liste)
---   cand   Ziel = bestes Teil der Liste, das du noch nicht hast (Ringe/Schmuck: je Platz ein anderes)
---   gain   Tank-Punkte Ziel minus getragen – NUR wenn beide Werte bekannt sind, sonst nil
---          Die Reihenfolge bestimmt IMMER die Wowhead-Liste. Ist gain <= 0, sind die gelesenen
---          Werte unvollstaendig (z. B. "Anlegen:"-Effekte) -> odd = true, Zahl wird nicht gezeigt.
---   jump   Rang-Sprung (zum Sortieren, solange gain fehlt)
-function TK.Upgrades()
+--   rank   Rang des getragenen Teils in der Wowhead-Liste (-1 leer, 0 nicht gelistet)
+--   cand   Ziel. Bedrohung: naechstbesseres Teil der Wowhead-Reihenfolge.
+--          Ausgewogen/Ueberleben: das Listen-Teil mit dem groessten Gewinn bis zu deinen Caps.
+--   gain   Gewinn (Tank-Punkte der Ausrichtung) – nur aus echten Werten, sonst nil
+--   jump   Rang-Sprung (Sortierung, solange Werte fehlen)
+function TK.Upgrades(focus)
+    focus = focus or TK.Focus()
+    local fx = TK.FOCUS[focus]
+    local s = TK.Stats()
+    local L = TK.TargetLevel(s)
+    local o = TK.Offense(L, s.level)
+    local base = { def = s.def, defCap = 5 * L + 125, hit = s.hit, hitCap = o.miss, exp = s.exp,
+        expCap = (focus == "surv" or focus == "bal") and o.dodge or o.parry }
     local res = {}
     local worn = {}
     for sid in pairs(TK.SLOT_LIST) do
@@ -283,38 +326,86 @@ function TK.Upgrades()
         local list = TK.ListFor(key)
         local w = worn[sid]
         local cur = w.id and byId[key][w.id]
-        local r = { slot = sid, key = key, link = w.link, id = w.id, cur = cur, rank = cur and cur[1] or (w.id and 0 or -1) }
-        r.curScore = w.link and TK.Score(TK.ItemStats(w.link)) or (w.link and nil or 0)
+        local r = { slot = sid, key = key, link = w.link, id = w.id, cur = cur, rank = cur and cur[1] or (w.id and 0 or -1), focus = focus }
+        local curSt = w.link and TK.ItemStats(w.link) or {}
+        local curKnown = not w.link or HasStats(curSt)
+        r.curScore = w.link and TK.Score(curSt) or 0
         local partner = TK.PAIR[sid]
-        for _, e in ipairs(list) do
+        local function free(e)
             local id = e[2]
-            local inUse = (partner and worn[partner].id == id) or taken[key .. id]
-            if not inUse and id ~= w.id and e[1] > r.rank and e[1] ~= 4.5 then
-                r.cand = e
-                break
+            return not ((partner and worn[partner].id == id) or taken[key .. id]) and id ~= w.id
+        end
+        if focus == "threat" then
+            for _, e in ipairs(list) do
+                if free(e) and e[1] > r.rank then r.cand = e; break end
             end
+            if r.cand then
+                local cs = CandScore(r.cand)
+                if cs and r.curScore and curKnown then
+                    local g = cs - r.curScore
+                    if g > 0 then r.gain, r.exact = g, true else r.odd = true end
+                end
+            end
+        else
+            -- alle Listen-Teile mit Werten bewerten; fehlen Werte, nach Wowhead-Reihenfolge
+            local best, bestV, missing = nil, 0, false
+            for _, e in ipairs(list) do
+                if free(e) then
+                    local st = TK.ItemStats("item:" .. e[2])
+                    if HasStats(st) and curKnown then
+                        local v = TK.SwapValue(fx, base, curSt, st) + e[1] * 0.01   -- Gleichstand: Wowhead-Rang
+                        if v > bestV then best, bestV = e, v end
+                    else
+                        missing = true
+                        CandScore(e)
+                    end
+                end
+            end
+            if best then
+                r.cand, r.gain, r.exact = best, bestV, true
+                r.candStats = TK.ItemStats("item:" .. best[2])
+            elseif missing then
+                for _, e in ipairs(list) do
+                    if free(e) and e[1] > r.rank then r.cand = e; break end
+                end
+                r.pending = true
+            end
+            r.curStats = curSt
         end
         if r.cand then
             if partner then taken[key .. r.cand[2]] = true end
             r.jump = r.cand[1] - math.max(0, r.rank) + (r.rank < 0 and 1 or 0)
-            local cs = CandScore(r.cand)
-            r.candScore = cs
-            if cs and r.curScore then
-                local g = cs - r.curScore
-                if g > 0 then r.gain, r.exact = g, true else r.odd = true end
-            end
+            r.where = Where(r.cand[4])
         end
-        if r.cand then r.where = Where(r.cand[4]) end
         res[sid] = r
     end
+    res._base = base
     return res, order
+end
+
+-- Caps, wenn du alle Ziele holst (nur Ziele mit bekannten Werten)
+function TK.Projection(res)
+    local base = res._base
+    local def, hit, exp, n = base.def, base.hit, base.exp, 0
+    for sid, r in pairs(res) do
+        if type(sid) == "number" and r.cand and r.exact then
+            local inn = r.candStats or TK.ItemStats("item:" .. r.cand[2])
+            local out = r.curStats or (r.link and TK.ItemStats(r.link)) or {}
+            def = def + (inn.def or 0) - (out.def or 0)
+            hit = hit + ((inn.hit or 0) - (out.hit or 0)) * TK.HIT_UNIT
+            exp = exp + (inn.exp or 0) - (out.exp or 0)
+            n = n + 1
+        end
+    end
+    return { def = def, defCap = base.defCap, hit = hit, hitCap = base.hitCap, exp = exp, expCap = base.expCap, n = n,
+        def0 = base.def, hit0 = base.hit }
 end
 
 -- Ueberblick: BiS-Zaehler, Top-Upgrades, Ziele nach Fundort
 -- Sortierung: echter Gewinn zuerst; ohne geladene Werte nach Rang-Sprung
 local function Key(r) return r.exact and (1000 + r.gain) or (r.jump or 0) end
-function TK.UpgradePlan()
-    local res, order = TK.Upgrades()
+function TK.UpgradePlan(focus)
+    local res, order = TK.Upgrades(focus)
     local nBis, nGood, nAll = 0, 0, 0
     local ups, places = {}, {}
     for _, sid in ipairs(order) do
@@ -340,7 +431,8 @@ function TK.UpgradePlan()
         if a.n ~= b.n then return a.n > b.n end
         return a.jump > b.jump
     end)
-    return { res = res, order = order, bis = nBis, good = nGood, all = nAll, ups = ups, places = pl }
+    return { res = res, order = order, bis = nBis, good = nGood, all = nAll, ups = ups, places = pl,
+        proj = TK.Projection(res), focus = res[1] and res[1].focus or TK.Focus() }
 end
 
 -- Rang-Sprung als Text (wenn noch keine Werte da sind)

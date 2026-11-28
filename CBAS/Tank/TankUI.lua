@@ -361,10 +361,11 @@ function G:Create(p)
     local C = T.C
     local top = Small(p, "GameFontHighlightSmall", C.dim[1], C.dim[2], C.dim[3])
     top:SetPoint("TOPLEFT", 16, -38)
-    top:SetPoint("RIGHT", -16, 0)
+    top:SetPoint("RIGHT", -270, 0)
+    self.focusBtns = TK.FocusButtons(p, 828 + 16 - 3 * 80 - 8, -34, 76)
     top:SetText("Rang = wo dein Teil in der Pre-BiS-Liste steht (– = nicht drin). Ziel = bestes Teil der Liste, das dir noch fehlt. Gewinn = Tank-Punkte mehr als jetzt. Quelle: " .. TK.BIS_SOURCE .. ".")
     top:SetWordWrap(true)
-    local heads = { { "Platz", 16 }, { "Getragen", 86 }, { "Rang", 252 }, { "St.", 306 }, { "Tank-Werte", 332 }, { "Verz.", 502 }, { "Ziel (Pre-BiS)", 548 }, { "Gewinn", 742 }, { "Halt.", 800 } }
+    local heads = { { "Platz", 16 }, { "Getragen", 86 }, { "Rang", 252 }, { "St.", 306 }, { "Tank-Werte", 332 }, { "Verz.", 502 }, { "Ziel", 548 }, { "Gewinn", 742 }, { "Halt.", 800 } }
     for _, h in ipairs(heads) do
         local fs = Small(p, "GameFontNormalSmall", C.accentHi[1], C.accentHi[2], C.accentHi[3])
         fs:SetPoint("TOPLEFT", h[2], -58)
@@ -420,7 +421,10 @@ function G:Create(p)
                 if u.cand then
                     GameTooltip:AddLine(" ")
                     if u.exact then
-                        GameTooltip:AddLine(string.format("Ziel: %s – %+d Tank-Punkte (%d statt %d).", TK.NameOf(u.cand), math.floor(u.gain + 0.5), math.floor(u.candScore + 0.5), math.floor((u.curScore or 0) + 0.5)), C.accentHi[1], C.accentHi[2], C.accentHi[3], true)
+                        GameTooltip:AddLine(string.format("Ziel (%s): %s – %+d Punkte.", TK.FOCUS[u.focus].name, TK.NameOf(u.cand), math.floor(u.gain + 0.5)), C.accentHi[1], C.accentHi[2], C.accentHi[3], true)
+                        if u.focus ~= "threat" then GameTooltip:AddLine("Bewertet bis zu deinen Caps (Verteidigung krit-immun, Treffer-Cap).", C.dim[1], C.dim[2], C.dim[3], true) end
+                    elseif u.pending then
+                        GameTooltip:AddLine("Ziel vorerst nach Wowhead-Reihenfolge – das Spiel lädt noch Werte der Listen-Teile.", C.dim[1], C.dim[2], C.dim[3], true)
                     elseif u.odd then
                         GameTooltip:AddLine("Ziel: " .. TK.NameOf(u.cand) .. ". Wowhead stuft es höher ein, aber aus den gelesenen Werten ergibt sich kein Plus – vermutlich fehlen Werte (z. B. „Anlegen:“-Effekte wie Verteidigung). Die Reihenfolge der Liste gilt.", C.warn[1], C.warn[2], C.warn[3], true)
                     else
@@ -521,7 +525,9 @@ function G:Refresh()
     local nxt = top and ("  ·  Größtes Upgrade: " .. Hx.accent .. TK.NameOf(top.cand) .. "|r" .. Hx.dim .. " (" .. TK.Where(top.cand[4]) .. ")|r") or ""
     local place = plan.places[1]
     local plc = place and ("  ·  Bester Fundort: " .. Hx.accent .. place.name .. "|r" .. Hx.dim .. " (" .. place.n .. (place.n == 1 and " Teil" or " Teile") .. ")|r") or ""
-    self.sum:SetText("Pre-BiS " .. plan.bis .. "/" .. plan.all .. nxt .. plc .. "\n"
+    TK.FocusRefresh()
+    self.sum:SetText("Pre-BiS " .. plan.bis .. "/" .. plan.all .. "  ·  Ausrichtung: " .. TK.FOCUS[plan.focus].name .. nxt .. plc .. "\n"
+        .. TK.ProjText(plan.proj) .. "\n"
         .. "Summe aus Ausrüstung: " .. (StatText(sum) ~= "" and StatText(sum) or "–")
         .. "  ·  " .. (missE > 0 and (Hx.warn .. missE .. " Pflicht-Verzauberung(en) fehlen|r") or (Hx.ok .. "Alle Pflicht-Verzauberungen drauf|r"))
         .. (missO > 0 and (Hx.dim .. "  ·  " .. missO .. " optionale offen (Kopf/Schultern/Beine)|r") or "")

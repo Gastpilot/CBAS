@@ -137,3 +137,41 @@ print("Dash:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.tiles[1].gain:GetText()
 la.execute('''C_TooltipInfo={GetHyperlink=function(l) if l:find("15003") then return {lines={{leftText="Turmschild"},{leftText="Anlegen: Erhöht Verteidigung um 7."},{leftText="+40 Blockwert"}}} end return {lines={}} end}''')
 print("Schild-Werte:", dict(la.eval('CBAS.Tank.ItemStats("|Hitem:15003:0:0:0|h")').items()))
 print("Ausrüstung:", run('CBAS.Suite:Toggle("tankgear")'), [ev(G+'.rows[%d].gain:GetText()'%i) for i in (2,12,16)])
+# 2.32.0: Ausrichtung + Overlay
+for f in ("surv","bal","threat"):
+    la.execute('CBAS.Tank.db().focus="%s" CBAS.Tank.Dirty()'%f)
+    pl=la.eval('CBAS.Tank.UpgradePlan()')
+    print("Fokus", f, ":", [(r.slot, r.cand[3], r.gain and round(r.gain,1)) for r in list(pl.ups.values())[:4]], "| Proj:", round(pl.proj["def"],1), "/", pl.proj.defCap, round(pl.proj.hit,2), "/", pl.proj.hitCap)
+la.execute('CBAS.Tank.db().focus=nil')
+print("Proj-Text:", ev('CBAS.Tank.ProjText(CBAS.Tank.UpgradePlan().proj)'))
+print("Dash:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.proj:GetText()'), "|", ev(D+'.tiles[1].gain:GetText()'))
+la.execute('''
+SPELLKNOWN={[2565]="Schildblock",[6572]="Rache",[23922]="Schildschlag",[7386]="Rüstung zerreißen",[6343]="Donnerknall",[12975]="Letztes Gefecht",[871]="Schildwall"}
+C_Spell=C_Spell or {}
+C_Spell.GetSpellName=function(id) return SPELLKNOWN[id] end
+C_Spell.GetSpellInfo=function(n) for id,x in pairs(SPELLKNOWN) do if x==n then return {name=n} end end end
+C_Spell.GetSpellTexture=function(id) return 135096 end
+CDS={["Schildblock"]={startTime=NOWT-2,duration=5},["Schildschlag"]={startTime=0,duration=0},["Letztes Gefecht"]={startTime=NOWT-60,duration=600}}
+C_Spell.GetSpellCooldown=function(n) return CDS[n] or {startTime=0,duration=0} end
+C_Spell.IsSpellUsable=function(n) return n=="Rache" end
+GetTime=function() return NOWT end
+UnitExists=function(u) return u=="target" end UnitCanAttack=function() return true end
+TAURA={["Rüstung zerreißen"]={expirationTime=NOWT+18,duration=30,applications=3},["Donnerknall"]={expirationTime=NOWT+3,duration=30}}
+PAURA={}
+C_UnitAuras.GetAuraDataBySpellName=function(u,n) if u=="target" then return TAURA[n] end return PAURA[n] end
+''')
+print("HUD:", run('CBAS.Tank.HUD.Refresh()'), ev('CBAS.Tank.HUD.f and CBAS.Tank.HUD.f:IsShown()'))
+H='CBAS.Tank.HUD'
+def hud():
+    run(H+':Update()')
+    out=[]
+    for i in range(1,7):
+        if ev(H+'.rows[%d]:IsShown()'%i): out.append(ev(H+'.rows[%d].name:GetText()'%i)+"="+ev(H+'.rows[%d].val:GetText()'%i))
+    return out, ev(H+'.foot:GetText()')
+print(" ", hud())
+la.execute('PAURA["Schildblock"]={expirationTime=NOWT+4.2,duration=7,applications=2}')
+print(" Schildblock aktiv:", hud()[0][0])
+la.execute('PAURA={} C_UnitAuras.GetAuraDataBySpellName=function(u,n) return {name=n} end CDS["Schildblock"]=nil C_Spell.GetSpellCooldown=function(n) return {} end FIRE("UNIT_SPELLCAST_SUCCEEDED","player","x",2565)')
+print(" gesperrt + eigener Zauber:", hud()[0][0])
+print("Slash hud:", run('SlashCmdList["CBAS"]("hud")'), ev(H+'.db().on'), ev(H+'.f:IsShown()'))
+print("Einstellungen:", run('CBAS.Suite:Select("settings")'))

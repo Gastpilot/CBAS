@@ -1683,6 +1683,11 @@ SlashCmdList["CBAS"] = function(msg)
         end
     elseif cmd == "warri" or cmd == "krieger" then
         ns.Suite:Toggle("warri")
+    elseif cmd == "hud" or cmd == "overlay" then
+        local h = ns.Tank.HUD.db()
+        h.on = not h.on
+        ns.Tank.HUD.Refresh()
+        ns.Print("Tank-Overlay " .. (h.on and "an" or "aus") .. (h.on and not ns.Tank.HUD.Visible() and " (erscheint in Schutz-Skillung)" or "") .. ".")
     elseif cmd == "tank" or cmd == "tanken" then
         ns.Suite:Toggle((rest == "gear" or rest == "ausrüstung") and "tankgear" or "tank")
     elseif cmd == "scan" then

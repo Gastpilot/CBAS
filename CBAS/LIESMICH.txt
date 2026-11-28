@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.31.3 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.32.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -358,6 +358,26 @@ WARRI (neu in 2.31.0, /crap warri)
   fehlen CBAS Werte des Teils). Seit 2.31.3 liest CBAS auch "Anlegen:"-Werte
   (Verteidigung, Blockwert) aus dem Tooltip-Text.
 
+- Ausrichtung (2.32.0, Schalter im Dashboard und in Tank-Ausrüstung):
+  · Ausgewogen (Standard): erst die Caps – Verteidigung bis krit-immun (440)
+    und Treffer bis zum Cap (8 %) zählen voll, darüber kaum; danach Ausdauer
+    und Vermeidung.
+  · Überleben: Verteidigung, Ausdauer, Ausweichen, Parieren, Blocken zuerst;
+    Treffer nur bis zum Cap.
+  · Bedrohung: genau die Wowhead-Reihenfolge (z. B. Lionheart Helm wegen
+    2 % Treffer).
+  Ausgewogen und Überleben wählen nur aus Teilen, die Wowhead für den Platz
+  listet. "Mit allen Zielen" zeigt, wo Verteidigung und Treffer landen, wenn
+  du alle Ziele holst.
+- Tank-Overlay (2.32.0, /crap hud an/aus): kleines Fenster mit Schildblock
+  (läuft noch X s · Ladungen / bereit / bereit in X s), Rache ("jetzt!",
+  wenn ausgelöst), Schildschlag, am Ziel Rüstung zerreißen (Stapel/5 und
+  Restzeit), Donnerknall und Demo-Ruf (gelb unter 5 s, rot = fehlt), unten
+  Letztes Gefecht und Schildwall. Nur in Schutz-Skillung. Ziehen zum
+  Verschieben; Einstellungen > Warri: an/aus, nur im Kampf, fixieren
+  (dann Umschalt+Ziehen). Sperrt das Spiel Werte im Kampf, rechnet das
+  Overlay mit deinen eigenen Zaubern weiter.
+
 WARRI › TANK (neu in 2.30.0, seit 2.30.1 im Reiter Warri; /crap warri oder /crap tank)
   Hilft beim Tanken mit dem Krieger (geht mit jedem Schild). Alle Werte kommen
   live aus dem Spiel, gerechnet wird mit den Classic-Formeln, auf denen Forever
@@ -621,6 +641,8 @@ BEFEHLE
 /crap tracker         Tracker öffnen (heute / diese Woche)
 /crap warri           Warri-Dashboard öffnen
 /crap tank            Warri › Tank (/crap tank gear = Tank-Ausrüstung)
+/crap hud             Tank-Overlay an/aus
+/crap warri check     Daten-Check zum Kopieren
 /crap raidscan        nächster Raid-Scan-Schritt
 /crap 60              nächster 60er-Gebiets-Scan
 /crap stadt           nächster Hauptstadt-Scan (60er)

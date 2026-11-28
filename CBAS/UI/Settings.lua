@@ -91,6 +91,16 @@ local CATS = {
         { label = "Warri-Tank-Zeile in der Lage", desc = "Zeigt auf Kriegern (oder mit Schild) Verteidigung bis krit-immun, Schmetterschläge, fehlende Verzauberungen und Reparatur.",
           get = function() return ns.Tank and ns.Tank.db().home end,
           set = function(v) if ns.Tank then ns.Tank.db().home = v; ns.Tank.Dirty() end end },
+        { section = "Tank-Overlay" },
+        { label = "Tank-Overlay anzeigen", desc = "Kleines Fenster auf dem Bildschirm: Schildblock (läuft/bereit), Rache, Schildschlag, Rüstung zerreißen/Donnerknall/Demo-Ruf am Ziel, Notfall-Fähigkeiten. Nur in Schutz-Skillung.",
+          get = function() return ns.Tank and ns.Tank.HUD and ns.Tank.HUD.db().on end,
+          set = function(v) if ns.Tank and ns.Tank.HUD then ns.Tank.HUD.db().on = v; ns.Tank.HUD.Refresh() end end },
+        { label = "Nur im Kampf", desc = "Das Overlay erscheint erst, wenn du im Kampf bist.",
+          get = function() return ns.Tank and ns.Tank.HUD and ns.Tank.HUD.db().combatOnly end,
+          set = function(v) if ns.Tank and ns.Tank.HUD then ns.Tank.HUD.db().combatOnly = v; ns.Tank.HUD.Refresh() end end },
+        { label = "Position fixieren", desc = "Verschieben dann nur noch mit gedrückter Umschalttaste.",
+          get = function() return ns.Tank and ns.Tank.HUD and ns.Tank.HUD.db().locked end,
+          set = function(v) if ns.Tank and ns.Tank.HUD then ns.Tank.HUD.db().locked = v; ns.Tank.HUD.Refresh() end end },
         { section = "Hinweis" },
         { build = function(page, y)
             local T = ns.T

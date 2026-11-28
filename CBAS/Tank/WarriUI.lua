@@ -25,6 +25,46 @@ function TK.RankText(rank)
     return TK.RANK[rank] or "?"
 end
 
+-- Ausrichtungs-Schalter (Ueberleben | Ausgewogen | Bedrohung), gemeinsam fuer Dashboard und Ausruestung
+local focusSets = {}
+function TK.FocusButtons(parent, x, y, w)
+    local T = ns.T
+    local set = {}
+    w = w or 76
+    for i, key in ipairs(TK.FOCUS_ORDER) do
+        local b = T.Button(parent, TK.FOCUS[key].name, w, 20, "normal")
+        b:SetPoint("TOPLEFT", x + (i - 1) * (w + 4), y)
+        b.key = key
+        b:SetScript("OnClick", function()
+            TK.db().focus = key
+            TK.Dirty()
+            if TK.UI and TK.UI.Changed then TK.UI.Changed() end
+        end)
+        local tip = (key == "threat") and "Genau die Wowhead-Liste (eher Bedrohung: Treffer, Krit, Stärke – z. B. Lionheart Helm)."
+            or (key == "bal") and "Erst die Caps: Verteidigung bis krit-immun und Treffer bis zum Cap zählen voll, darüber kaum. Danach Ausdauer und Vermeidung. Nur Teile aus der Wowhead-Liste."
+            or "Verteidigung, Ausdauer, Ausweichen, Parieren, Blocken zählen am meisten; Treffer nur bis zum Cap. Nur Teile aus der Wowhead-Liste."
+        T.Tip(b, TK.FOCUS[key].name, tip)
+        set[#set + 1] = b
+    end
+    focusSets[#focusSets + 1] = set
+    return set
+end
+function TK.FocusRefresh()
+    local f = TK.Focus()
+    for _, set in ipairs(focusSets) do for _, b in ipairs(set) do ns.T.SetActive(b, b.key == f) end end
+end
+-- "mit allen Zielen": Verteidigung und Treffer nach dem Tausch
+function TK.ProjText(pj)
+    local Hx = ns.T.HEX
+    local ok = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t"
+    local no = "|TInterface\\RaidFrame\\ReadyCheck-NotReady:12|t"
+    local function part(name, now, after, cap, pct)
+        local f = pct and function(v) return TK.Pct(v) end or TK.Num
+        return name .. " " .. f(now) .. Hx.dim .. " › |r" .. f(after) .. Hx.dim .. "/" .. f(cap) .. "|r " .. (after >= cap - 0.001 and ok or no)
+    end
+    return Hx.dim .. "Mit allen Zielen (" .. pj.n .. "):|r  " .. part("Verteidigung", pj.def0, pj.def, pj.defCap) .. "   " .. part("Treffer", pj.hit0, pj.hit, pj.hitCap, true)
+end
+
 local function Hex(c) return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255)) end
 TK.Hex = Hex
 
@@ -278,15 +318,18 @@ function D:Create(p)
     -- Upgrade-Kacheln
     local uc = Cap(p, "Nächste große Upgrades")
     uc:SetPoint("TOPLEFT", 16, -272)
-    local up = FS(p, "GameFontDisableSmall")
-    up:SetPoint("LEFT", uc, "RIGHT", 10, 0)
-    up:SetText("nach Tank-Punkten (gewichtete Werte)")
+    self.focusBtns = TK.FocusButtons(p, 16 + LEFT_W - 3 * 74 - 8, -266, 70)
+    local proj = FS(p, "GameFontHighlightSmall")
+    proj:SetPoint("TOPLEFT", 16, -378)
+    proj:SetWidth(LEFT_W)
+    proj:SetWordWrap(false)
+    self.proj = proj
     self.tiles = {}
     local TW = (LEFT_W - 16) / 3
     for i = 1, 3 do
         local t = T.Card(p)
         t:SetPoint("TOPLEFT", 16 + (i - 1) * (TW + 8), -288)
-        t:SetSize(TW, 96)
+        t:SetSize(TW, 84)
         Clickable(t, "tankgear")
         local stripe = t:CreateTexture(nil, "ARTWORK")
         stripe:SetTexture(T.WHITE)
@@ -307,7 +350,7 @@ function D:Create(p)
         t.gain = FS(t, "GameFontNormalLarge", C.accentHi)
         t.gain:SetPoint("TOPLEFT", 10, -48)
         t.where = FS(t, "GameFontDisableSmall")
-        t.where:SetPoint("TOPLEFT", 10, -72)
+        t.where:SetPoint("TOPLEFT", 10, -64)
         t.where:SetWidth(TW - 20)
         t.where:SetWordWrap(false)
         t:HookScript("OnEnter", function(s)
@@ -564,7 +607,7 @@ function D:Refresh()
             t.slot:SetText(T.Upper(sl or "") .. "  " .. Hex(c) .. TK.RankText(r.cand[1]) .. "|r")
             t.name:SetText(TK.NameOf(r.cand))
             if r.exact then
-                t.gain:SetText("+" .. math.floor(r.gain + 0.5) .. Hx.dim .. " Tank-Punkte|r")
+                t.gain:SetText("+" .. math.floor(r.gain + 0.5) .. Hx.dim .. " Punkte · " .. TK.FOCUS[plan.focus].name .. "|r")
             elseif r.odd then
                 t.gain:SetText(Hx.dim .. TK.JumpText(r) .. "|r")
             else
@@ -577,6 +620,8 @@ function D:Refresh()
         end
     end
     self.none:SetShown(#plan.ups == 0)
+    TK.FocusRefresh()
+    self.proj:SetText(TK.ProjText(plan.proj))
 
     -- Wohin?
     local maxG = plan.places[1] and math.max(1, plan.places[1].gain) or 1
