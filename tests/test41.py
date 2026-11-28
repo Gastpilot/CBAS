@@ -105,7 +105,7 @@ print(" Kopf:", la.eval('function() local p='+TK+'.UpgradePlan() return p.res[1]
 for p in list(plan.places.values())[:4]: print("  Wohin:", p.name, p.n, round(p.gain,1))
 print("Dashboard:", run('CBAS.Suite:Toggle("warri")'), ev('CBAS.Suite.titleText:GetText()'))
 D=TK+'.Dash'
-for k in ['who','spec','role','roleSub','bisCap','pill','big','bigSub','tblLb','mid','leg','fury']:
+for k in ['who','spec','role','roleSub','bisCap','pill','big','bigSub','tblLb','mid','leg']:
     print("  ",k,":", ev(D+'.'+k+':GetText()'))
 print("   Kachel1:", ev(D+'.tiles[1].slot:GetText()'), "|", ev(D+'.tiles[1].name:GetText()'), "|", ev(D+'.tiles[1].gain:GetText()'), "|", ev(D+'.tiles[1].where:GetText()'))
 print("   Wohin1:", ev(D+'.places[1].name:GetText()'), ev(D+'.places[1].info:GetText()'))
@@ -120,3 +120,8 @@ for i in (1,9,11,12,16):
     print("  ", ev(G+'.rows[%d].slot:GetText()'%i), "|", ev(G+'.rows[%d].bis:GetText()'%i))
 print(" Summe:", ev(G+'.sum:GetText()'))
 print("Tank-Ansicht:", run('CBAS.Suite:Toggle("tank")'), ev('CBAS.Suite.titleText:GetText()'))
+# 2.31.1: Name, Schalter, Daten-Check
+la.execute('UnitFullName=function() return "Craphunt","Qt" end CBAS.Tank.SpecDirty()')
+print("Name:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.who:GetText()'), "|", ev(D+'.roleBtns[1]:GetText()'), "|", ev(D+'.roleSub:GetText()'))
+print("Bereit:", [ev(D+'.ready[%d]:GetText()'%i) for i in (1,2,3)])
+print("Check:", run('SlashCmdList["CBAS"]("warri check")'), ev('CBAS.db.tankDiag.cbas'), ev('CBAS.db.tankDiag.api.GetHitModifier'), ev('CBAS.db.tankDiag.items["Brust"]'))

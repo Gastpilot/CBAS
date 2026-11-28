@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.31.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.31.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -343,6 +343,10 @@ WARRI (neu in 2.31.0, /crap warri)
   Ausweichen 1,2, Parieren 1,1, Ausdauer 1, Beweglichkeit/Blocken 0,6, Stärke/
   Treffer 0,5, Blockwert 0,3, Rüstung 0,06). "~" = geschätzt, solange das Spiel
   die Werte des Teils noch nicht geladen hat.
+- Daten-Check (2.31.1): Beim Öffnen des Charakterfensters (C) und mit
+  /crap warri check speichert CBAS die echten Spielwerte (auch die Texte aus
+  dem Charakterfenster und die Rohwerte jedes Teils). Nach /reload kann Claude
+  sie lesen und jede Zahl in Warri mit dem Spiel abgleichen.
 - Tank-Ausrüstung hat jetzt die Spalte "Pre-BiS · nächstes Upgrade" (Rang des
   getragenen Teils, sonst bestes fehlendes Teil mit Fundort und Gewinn). Maus
   drauf zeigt die ganze Liste für den Platz.

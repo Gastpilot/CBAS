@@ -172,13 +172,13 @@ function D:Create(p)
     spec:SetPoint("TOPLEFT", who, "BOTTOMLEFT", 0, -4)
     self.spec = spec
     local roleCap = FS(hero, "GameFontDisableSmall")
-    roleCap:SetPoint("TOPLEFT", 300, -14)
-    roleCap:SetText("Rolle jetzt")
-    local role = FS(hero, "GameFontNormalLarge", C.text)
-    role:SetPoint("TOPLEFT", roleCap, "BOTTOMLEFT", 0, -3)
-    self.role = role
+    roleCap:SetPoint("TOPLEFT", 330, -9)
+    roleCap:SetText("Dashboard")
+    self.role = roleCap
     local roleSub = FS(hero, "GameFontDisableSmall")
-    roleSub:SetPoint("LEFT", role, "RIGHT", 8, -1)
+    roleSub:SetPoint("TOPLEFT", 330, -48)
+    roleSub:SetWidth(280)
+    roleSub:SetWordWrap(false)
     self.roleSub = roleSub
     local bisCap = FS(hero, "GameFontDisableSmall")
     bisCap:SetPoint("TOPRIGHT", -18, -12)
@@ -202,8 +202,8 @@ function D:Create(p)
     -- Rollen-Schalter (Tank | Fury); Standard = was du gerade spielst
     self.roleBtns = {}
     for i, rl in ipairs({ { "tank", "Tank" }, { "fury", "Fury" } }) do
-        local btn = T.Button(hero, rl[2], 64, 22, "normal")
-        btn:SetPoint("TOPLEFT", 560 + (i - 1) * 68, -21)
+        local btn = T.Button(hero, rl[2], 70, 20, "normal")
+        btn:SetPoint("TOPLEFT", 330 + (i - 1) * 74, -24)
         btn:SetScript("OnClick", function() D:SetMode(rl[1]) end)
         T.Tip(btn, rl[2] .. "-Dashboard", "CBAS zeigt automatisch die Rolle deiner aktiven Skillung (meiste Punkte in Schutz = Tank, sonst Fury). Hier kannst du kurz in die andere Rolle schauen – beim nächsten Skillungswechsel gilt wieder die Skillung.")
         btn.mode = rl[1]
@@ -370,7 +370,7 @@ function D:Create(p)
     -- Ausruestungs-Puppe
     local dc = T.Card(p)
     dc:SetPoint("TOPLEFT", RX, -110)
-    dc:SetSize(RW, 340)
+    dc:SetSize(RW, 430)
     local dcap = Cap(dc, "Ausrüstung · Tank-BiS")
     dcap:SetPoint("TOPLEFT", 14, -10)
     self.doll = {}
@@ -418,23 +418,21 @@ function D:Create(p)
     leg:SetSpacing(3)
     self.leg = leg
     local src = FS(dc, "GameFontDisableSmall")
-    src:SetPoint("BOTTOM", 0, 8)
+    src:SetPoint("TOP", 0, -306)
     src:SetWidth(RW - 20)
     src:SetJustifyH("CENTER")
-    src:SetText("Liste: Wowhead, Phase 1, 22.11.")
-    -- Fury
-    local fc = T.Card(p)
-    fc:SetPoint("TOPLEFT", RX, -458)
-    fc:SetSize(RW, 82)
-    Clickable(fc, "warri")
-    fc:SetScript("OnMouseUp", function() D:SetMode("fury") end)
-    local fcap = Cap(fc, "Fury · 2× Einhand")
-    fcap:SetPoint("TOPLEFT", 14, -10)
-    local ft = FS(fc, "GameFontHighlightSmall", C.dim)
-    ft:SetPoint("TOPLEFT", 14, -28)
-    ft:SetWidth(RW - 28)
-    ft:SetSpacing(2)
-    self.fury = ft
+    src:SetText("Liste: Wowhead, Phase 1, Stand 22.11.")
+    -- Bereit? (Tank) unten in der Puppen-Karte
+    local rcap = Cap(dc, "Bereit?")
+    rcap:SetPoint("TOPLEFT", 14, -330)
+    self.ready = {}
+    for i = 1, 5 do
+        local fs = FS(dc, "GameFontHighlightSmall")
+        fs:SetPoint("TOPLEFT", 14, -346 - (i - 1) * 14)
+        fs:SetWidth(RW - 28)
+        fs:SetWordWrap(false)
+        self.ready[i] = fs
+    end
 
     local acc = 0
     p:HookScript("OnUpdate", function(_, el)
@@ -495,21 +493,26 @@ function D:Refresh()
     self.tankView:SetShown(mode == "tank")
     self.furyView:SetShown(mode == "fury")
     if mode == "fury" then
-        self.furyLive:SetText("Jetzt: Treffer " .. TK.Pct(s.hit) .. " · Krit " .. TK.Pct(s.crit) .. " · Angriffskraft " .. TK.Num(s.ap) .. " · Waffenkunde " .. TK.Pct(s.exp))
+        self.furyLive:SetText("")
     end
     local L = TK.TargetLevel(s)
     local _, t0, t1 = TK.Breakpoints(s, L)
     local plan = TK.UpgradePlan()
 
     -- Streifen
-    local name = UnitName and UnitName("player") or "?"
-    local full = ns.FullName and ns.FullName("player") or name
-    self.who:SetText((full or name) .. Hx.dim .. "  ·  Stufe " .. s.level .. "|r")
+    local fn, sn = nil, nil
+    if UnitFullName then local ok, a, b = pcall(UnitFullName, "player"); if ok then fn, sn = ns.S(a), ns.S(b) end end
+    if not fn and UnitName then fn, sn = UnitName("player") end
+    local full = fn and (ns.FullName and ns.FullName(fn, sn) or fn) or "?"
+    self.who:SetText(full .. Hx.dim .. "  ·  Stufe " .. s.level .. "|r")
     local sp = TK.Spec()
     self.spec:SetText(sp and ("Skillung: " .. sp.main .. "  " .. Hx.dim .. sp.points .. "  ›  " .. (sp.role == "tank" and "Tank" or "DD") .. "|r") or (Hx.warn .. "Skillung nicht lesbar – Rolle nach Ausrüstung|r"))
     local role, why = TK.Role(s)
-    self.role:SetText((role == "Tank" and Hx.ok or Hx.accent) .. role .. "|r")
-    if mode ~= (TK.SpecRole(s)) then why = why .. Hx.dim .. "  ·  du schaust gerade " .. (mode == "tank" and "Tank" or "Fury") .. " an|r" end
+    local specRole = TK.SpecRole(s)
+    for _, b in ipairs(self.roleBtns) do
+        b:SetText((b.mode == "tank" and "Tank" or "Fury") .. (b.mode == specRole and "  |TInterface\\COMMON\\Indicator-Green:10|t" or ""))
+    end
+    if mode ~= specRole then why = Hx.warn .. "Nur angeschaut – deine Skillung ist " .. (specRole == "tank" and "Tank" or "Fury") .. "|r" end
     self.roleSub:SetText(why)
     self.bisCap:SetText("Pre-BiS Tank  " .. Hx.text .. plan.bis .. "/" .. plan.all .. "|r" .. Hx.dim .. "  ·  gut+ " .. plan.good .. "|r")
     local order = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
@@ -608,11 +611,17 @@ function D:Refresh()
     end
     self.leg:SetText(table.concat(lines, "\n"))
 
-    -- Fury
-    if role == "Fury" then
-        self.fury:SetText(Hx.text .. "Zwei Einhänder angelegt.|r Treffer " .. TK.Pct(s.hit) .. " · Krit " .. TK.Pct(s.crit) .. " · AP " .. TK.Num(s.ap) .. "\nFury-Grenzen und BiS folgen als eigene Ansicht.")
-    else
-        self.fury:SetText("Treffer " .. TK.Pct(s.hit) .. " · Krit " .. TK.Pct(s.crit) .. " · AP " .. TK.Num(s.ap) .. "\nKlick: Fury-Dashboard")
+    -- Bereit? (nur Tank-Themen)
+    local rd = TK.Ready(s)
+    for i, fs in ipairs(self.ready) do
+        local e = rd[i]
+        if e then
+            local ic = (e.state == "ok" and "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t") or (e.state == "bad" and "|TInterface\\RaidFrame\\ReadyCheck-NotReady:12|t")
+                or (e.state == "warn" and "|TInterface\\RaidFrame\\ReadyCheck-Waiting:12|t") or "|TInterface\\Common\\Indicator-Gray:12|t"
+            fs:SetText(ic .. " " .. (e.state == "dim" and Hx.dim or "") .. e.text .. (e.state == "dim" and "|r" or ""))
+        else
+            fs:SetText("")
+        end
     end
 end
 
@@ -621,7 +630,7 @@ ns.Suite:RegisterModule({
     name = "Warri",
     subName = "Übersicht",
     icon = "Interface\\Icons\\INV_Sword_27",
-    desc = "Krieger auf einen Blick: Tank-Stand, BiS-Fortschritt, nächste Upgrades",
+    desc = "Dein Krieger in seiner aktiven Skillung: Stand, BiS-Fortschritt, nächste Upgrades",
     create = function(p) D:Create(p) end,
     onShow = function() TK.Dirty() D:Refresh() end,
 })

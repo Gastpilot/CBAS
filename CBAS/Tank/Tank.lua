@@ -479,3 +479,103 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 ev:RegisterEvent("UNIT_INVENTORY_CHANGED")
 ev:SetScript("OnEvent", function() TK.Dirty() if TK.UI and TK.UI.Changed then TK.UI.Changed() end end)
+
+---------------------------------------------------------------------------
+-- Daten-Check: echte Spielwerte festhalten (fuer den Abgleich mit dem Charakterfenster)
+-- Schreibt nach ns.db.tankDiag (wird bei /reload bzw. Logout gespeichert).
+-- Ausgeloest beim Oeffnen des Charakterfensters (C) und per /crap warri check.
+---------------------------------------------------------------------------
+local function packAll(f, ...)
+    if type(f) ~= "function" then return "fehlt" end
+    local r = { pcall(f, ...) }
+    if not r[1] then return "Fehler" end
+    local out = {}
+    for i = 2, #r do local v = S(r[i]); out[#out + 1] = v == nil and "nil" or tostring(v) end
+    return table.concat(out, ", ")
+end
+
+local function PaneTexts()
+    local pane = _G.CharacterStatsPane or _G.PaperDollFrame
+    if not pane then return nil end
+    local out, seen = {}, 0
+    local function walk(f, depth)
+        if seen > 200 or depth > 8 or not f then return end
+        if f.IsVisible and not f:IsVisible() then return end
+        if f.GetRegions then
+            for _, r in ipairs({ f:GetRegions() }) do
+                if r.GetObjectType and r:GetObjectType() == "FontString" and r:IsVisible() then
+                    local t = S(r:GetText())
+                    if type(t) == "string" and t ~= "" then out[#out + 1] = t; seen = seen + 1 end
+                end
+            end
+        end
+        if f.GetChildren then for _, c in ipairs({ f:GetChildren() }) do walk(c, depth + 1) end end
+    end
+    pcall(walk, pane, 0)
+    return out
+end
+
+function TK.Snapshot(why)
+    local d = {}
+    d.when = date and date("%Y-%m-%d %H:%M:%S") or tostring(time())
+    d.why = why
+    d.version = ns.VERSION
+    d.api = {
+        GetHitModifier = packAll(GetHitModifier), GetSpellHitModifier = packAll(GetSpellHitModifier),
+        GetExpertise = packAll(GetExpertise), GetExpertisePercent = packAll(GetExpertisePercent),
+        GetCritChance = packAll(GetCritChance), GetDodgeChance = packAll(GetDodgeChance),
+        GetParryChance = packAll(GetParryChance), GetBlockChance = packAll(GetBlockChance),
+        GetShieldBlock = packAll(GetShieldBlock), UnitDefense = packAll(UnitDefense, "player"),
+        UnitArmor = packAll(UnitArmor, "player"), UnitAttackPower = packAll(UnitAttackPower, "player"),
+        UnitHealthMax = packAll(UnitHealthMax, "player"), UnitLevel = packAll(UnitLevel, "player"),
+        GetActiveTalentGroup = packAll(GetActiveTalentGroup), UnitFullName = packAll(UnitFullName, "player"),
+        GetMeleeHaste = packAll(GetMeleeHaste), GetHaste = packAll(GetHaste),
+    }
+    d.cr = {}
+    for i = 1, 40 do
+        local a = S(select(2, pcall(GetCombatRating or function() end, i)))
+        local b = S(select(2, pcall(GetCombatRatingBonus or function() end, i)))
+        if (type(a) == "number" and a ~= 0) or (type(b) == "number" and b ~= 0) then d.cr[i] = tostring(a) .. " / " .. tostring(b) end
+    end
+    d.talents = {}
+    if GetNumTalentTabs then
+        local ok, n = pcall(GetNumTalentTabs)
+        for i = 1, (ok and n or 0) do d.talents[i] = packAll(GetTalentTabInfo, i, false, false, (GetActiveTalentGroup and select(2, pcall(GetActiveTalentGroup))) or nil) end
+    end
+    d.items = {}
+    for _, sl in ipairs(TK.SLOTS) do
+        local link = GetInventoryItemLink and GetInventoryItemLink("player", sl.id)
+        if link then
+            local f = (C_Item and C_Item.GetItemStats) or GetItemStats
+            local raw = {}
+            if f then
+                local ok, st = pcall(f, link)
+                if ok and type(st) == "table" then for k, v in pairs(st) do raw[#raw + 1] = tostring(k) .. "=" .. tostring(v) end end
+            end
+            table.sort(raw)
+            d.items[sl.name] = (link:match("item:[%-%d:]+") or "?") .. "  " .. table.concat(raw, " ")
+        end
+    end
+    local s = TK.Stats()
+    d.cbas = string.format("def %s (%s+%s) dodge %.2f parry %.2f block %.2f hit %.2f exp %.2f crit %.2f armor %s hp %s",
+        tostring(s.def), tostring(s.defBase), tostring(s.defMod), s.dodge, s.parry, s.block, s.hit, s.exp, s.crit, tostring(s.armor), tostring(s.hp))
+    d.pane = PaneTexts()
+    ns.db.tankDiag = d
+    return d
+end
+
+do
+    local hooked = false
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("PLAYER_ENTERING_WORLD")
+    f:SetScript("OnEvent", function()
+        if hooked then return end
+        local cf = _G.CharacterFrame
+        if cf and cf.HookScript then
+            hooked = true
+            cf:HookScript("OnShow", function()
+                if C_Timer and C_Timer.After then C_Timer.After(0.8, function() pcall(TK.Snapshot, "Charakterfenster") end) end
+            end)
+        end
+    end)
+end

@@ -1668,6 +1668,10 @@ SlashCmdList["CBAS"] = function(msg)
         ns.Suite:Toggle("tracker")
     elseif cmd == "mage" or cmd == "magier" then
         ns.Suite:Toggle("mage")
+    elseif (cmd == "warri" or cmd == "krieger") and rest == "check" then
+        local d = ns.Tank.Snapshot("Befehl")
+        ns.Print("Daten-Check gespeichert (" .. d.when .. "). Für den Abgleich einmal /reload – dann kann Claude die Werte lesen.")
+        ns.Print("CBAS rechnet: " .. d.cbas)
     elseif cmd == "warri" or cmd == "krieger" then
         ns.Suite:Toggle("warri")
     elseif cmd == "tank" or cmd == "tanken" then
