@@ -279,6 +279,18 @@ function Suite:BuildSidebar(f)
     end
     local y = -64
     self.subBtns = {}
+    -- Platz pruefen: wird es zu eng (viele Unteransichten), Eintraege etwas kompakter setzen
+    local nMain, nSub, nGrp = 0, 0, 0
+    for _, mod in ipairs(self.modules) do
+        if not mod.parent and mod.id ~= "settings" then
+            nMain = nMain + 1
+            if subsOf[mod.id] then nGrp = nGrp + 1; nSub = nSub + 1 + #subsOf[mod.id] end
+        end
+    end
+    local MAINH, SUBH, GAP = 31, 24, 6
+    local avail = (PTOP + HEIGHT) - 64 - 70
+    if nMain * MAINH + nSub * SUBH + nGrp * GAP > avail then MAINH, SUBH, GAP = 28, 20, 3 end
+    self.navCompact = MAINH < 31
     for _, mod in ipairs(self.modules) do
         if not mod.parent and mod.id ~= "settings" then
             local b = NavItem(side, mod.name, mod.icon or ICONS[mod.id])
@@ -286,7 +298,8 @@ function Suite:BuildSidebar(f)
             b:SetScript("OnClick", function() Suite:Select(Suite.lastSub and Suite.lastSub[mod.id] or mod.id) end)
             b.id = mod.id
             self.tabs[mod.id] = b
-            y = y - 31
+            if MAINH < 31 then b:SetHeight(MAINH - 2) end
+            y = y - MAINH
             local subs = subsOf[mod.id]
             if subs then
                 local list = {}
@@ -296,16 +309,18 @@ function Suite:BuildSidebar(f)
                 b0:SetScript("OnClick", function() Suite:Select(mod.id) end)
                 b0.id = mod.id
                 list[1] = b0
-                y = y - 24
+                if SUBH < 24 then b0:SetHeight(SUBH) end
+                y = y - SUBH
                 for _, sm in ipairs(subs) do
                     local sb = NavItem(side, sm.name, nil, true)
                     sb:SetPoint("TOPLEFT", 8, y)
                     sb:SetScript("OnClick", function() Suite:Select(sm.id) end)
                     sb.id = sm.id
                     list[#list + 1] = sb
-                    y = y - 24
+                    if SUBH < 24 then sb:SetHeight(SUBH) end
+                    y = y - SUBH
                 end
-                y = y - 6
+                y = y - GAP
             end
         end
     end

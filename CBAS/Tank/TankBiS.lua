@@ -37,6 +37,18 @@ local W = {
     ["Quest: In Dreams"] = "Quest: In Dreams (Pestländer)",
     ["Quest: The Scarlet Oracle, Demetria"] = "Quest (Östliche Pestländer)",
     ["Avalanchion"] = "Azshara (Elite)",
+    -- Fury-Liste
+    ["Warder Stilgiss"] = "Schwarzfelstiefen", ["Hurley Blackbreath"] = "Schwarzfelstiefen",
+    ["High Interrogator Gerstahn"] = "Schwarzfelstiefen", ["Blackrock Depths"] = "Schwarzfelstiefen",
+    ["Pyroguard Emberseer"] = "Oberer Schwarzfels", ["Lord Valthalak"] = "Oberer Schwarzfels",
+    ["Darkmaster Gandling"] = "Scholomance", ["Kirtonos the Herald"] = "Scholomance", ["Quest: The Active Agent"] = "Scholomance",
+    ["Prince Tortheldrin"] = "Düsterbruch West",
+    ["Pix Xizzix"] = "Undermine-Händler (Reals)",
+    ["Quest: Warlord's Command / Maxwell's Mission"] = "Unterer Schwarzfels",
+    ["Alterac Valley Revered"] = "Alteractal (Ruf)", ["Exalted with Alterac Valley"] = "Alteractal (Ruf)",
+    ["Warsong Gulch Revered"] = "Kriegshymnenschlucht (Ruf)", ["Warsong Gulch Exalted"] = "Kriegshymnenschlucht (Ruf)",
+    ["Rank 9 PvP"] = "PvP-Rang 9",
+    ["Crafted"] = "Beruf (Handwerk)", ["Crafted: Leatherworking"] = "Beruf: Lederverarbeitung",
 }
 local function Where(src)
     if src:find("Tarnished Undermine Real", 1, true) then return "Undermine-Händler (Reals)" end
@@ -189,16 +201,132 @@ local L = {
     },
 }
 TK.BIS = L
+
+-- Fury (2x Einhand): Wowhead "Fury Warrior DPS Best in Slot Gear - WoW: Forever" (Babyhoof),
+-- Pre-Raid, Stand 23.11.2026 – laut Autor "komplett spekulativ, nicht bestaetigt".
+-- Mehrere "BiS" je Platz sind dort gleichwertig. Zweihaender-Tabelle bewusst weggelassen.
+TK.BIS_SOURCE_FURY = "Wowhead (Babyhoof), Pre-Raid, Stand 23.11.2026 – laut Autor spekulativ"
+local F = {
+    head = {
+        { 5, 12640, "Lionheart Helm", "Blacksmithing" },
+        { 4, 12587, "Eye of Rend", "Warchief Rend Blackhand" },
+        { 3, 20521, "Fury Visor", "Quest: Voodoo Feathers" },
+        { 3, 11735, "Ragefury Eyepatch", "Hurley Blackbreath" },
+    },
+    shoulder = {
+        { 5, 22241, "Dark Warder's Pauldrons", "Warder Stilgiss" },
+        { 4, 12927, "Truestrike Shoulders", "Pyroguard Emberseer" },
+        { 3, 14503, "Death's Clutch", "Ras Frostwhisper" },
+        { 2, 20517, "Razorsteel Shoulders", "Quest: Voodoo Feathers" },
+    },
+    back = {
+        { 5, 272414, "Howler's Furs", "75x Tarnished Undermine Real" },
+        { 4, 13340, "Cape of the Black Baron", "Baron Rivendare" },
+        { 3, 11626, "Blackveil Cape", "High Interrogator Gerstahn" },
+        { 2, 22337, "Shroud of Domination", "Lord Valthalak" },
+    },
+    chest = {
+        { 5, 252484, "Timbermaw Tunic", "Crafted" },
+        { 4, 252483, "Dawn Armor", "Crafted" },
+        { 3, 11726, "Savage Gladiator Chain", "Gorosh the Dervish" },
+        { 2, 13944, "Tombstone Breastplate", "Darkmaster Gandling" },
+    },
+    wrist = {
+        { 5, 12936, "Battleborn Armbraces", "Warchief Rend Blackhand" },
+        { 5, 19578, "Berserker Bracers", "Warsong Gulch Revered" },
+        { 3, 13400, "Vambraces of the Sadist", "Timmy the Cruel" },
+        { 2, 18375, "Bracers of the Eclipse", "Prince Tortheldrin" },
+    },
+    hands = {
+        { 5, 272095, "Raider Gauntlets", "Creeg Bothunk" },
+        { 5, 15063, "Devilsaur Gauntlets", "Leatherworking" },
+        { 3, 226861, "Gauntlets of Heroism", "Tier 0.5 Questline" },
+        { 2, 19049, "Timbermaw Brawlers", "Leatherworking" },
+    },
+    waist = {
+        { 5, 272403, "Valiant's Waistguard", "100x Tarnished Undermine Real" },
+        { 5, 16482, "Marshal's Plate Girdle", "Rank 9 PvP", "A" },
+        { 5, 16547, "General's Plate Girdle", "Rank 9 PvP", "H" },
+        { 3, 13959, "Omokk's Girth Restrainer", "Quest: Warlord's Command / Maxwell's Mission" },
+    },
+    legs = {
+        { 5, 15062, "Devilsaur Leggings", "Leatherworking" },
+        { 5, 22672, "Sentinel's Plate Legguards", "Warsong Gulch Exalted", "A" },
+        { 5, 22651, "Outrider's Plate Legguards", "Warsong Gulch Exalted", "H" },
+        { 3, 13498, "Handcrafted Mastersmith Leggings", "Goraluk Anvilcrack" },
+        { 2, 226859, "Legplates of Heroism", "Tier 0.5 Questline" },
+    },
+    feet = {
+        { 5, 287033, "Furbolg Berserker's Boots", "Blackmaw Hold" },
+        { 5, 226857, "Battleboots of Heroism", "Tier 0.5 Questline" },
+        { 3, 12555, "Battlechaser's Greaves", "Blackrock Depths" },
+        { 3, 13967, "Windreaver Greaves", "Kirtonos the Herald" },
+    },
+    neck = {
+        { 5, 15411, "Mark of Fordring", "Quest: In Dreams" },
+        { 5, 19491, "Amulet of the Darkmoon", "Quest: 1200 Tickets - Amulet of the Darkmoon" },
+        { 3, 22150, "Beads of Ogre Might", "Falrin's Vendetta" },
+        { 2, 12929, "Emberfury Talisman", "Pyroguard Emberseer" },
+    },
+    ring = {
+        { 5, 272408, "Cutthroat's Signet", "75 Tarnished Undermine Real" },
+        { 5, 19325, "Don Julio's Band", "Exalted with Stormpike Guard" },
+        { 3, 12548, "Magni's Will", "Quest: The Princess's Surprise", "A" },
+        { 3, 13098, "Painweaver Band", "General Drakkisath" },
+        { 3, 17713, "Blackstone Ring", "Princess Theradras" },
+    },
+    trinket = {
+        { 5, 13965, "Blackhand's Breadth", "Quests: General Drakkisath's Demise; For The Horde!" },
+        { 5, 22321, "Heart of Wyrmthalak", "Overlord Wyrmthalak" },
+        { 3, 13209, "Seal of the Dawn", "Quest: The Active Agent" },
+        { 2, 272437, "Adaptive Combat Assistant", "125x Tarnished Undermine Real" },
+        { 2, 11815, "Hand of Justice", "Emperor Dagran Thaurissan" },
+        { 2, 260205, "Highborne Research Tablet", "Quest: Your Final Reward" },
+    },
+    mainhand = {
+        { 5, 22384, "Persuader", "Blacksmithing" },
+        { 5, 11684, "Ironfoe", "Emperor Dagran Thaurissan" },
+        { 4, 12940, "Dal'Rend's Sacred Charge", "Warchief Rend Blackhand" },
+        { 3, 19104, "Stormstrike Hammer", "Alterac Valley Revered" },
+        { 3, 19103, "Frostbite", "Alterac Valley Revered" },
+        { 3, 6622, "Sword of Zeal", "World Drop" },
+        { 3, 13361, "Skullforge Reaver", "Baron Rivendare" },
+    },
+    offhand = {
+        { 5, 22384, "Persuader", "Blacksmithing" },
+        { 5, 871, "Flurry Axe", "World Drop" },
+        { 3, 19104, "Stormstrike Hammer", "Alterac Valley Revered" },
+        { 3, 19103, "Frostbite", "Alterac Valley Revered" },
+        { 3, 12939, "Dal'Rend's Tribal Guardian", "Warchief Rend Blackhand" },
+        { 3, 15806, "Mirah's Song", "Quest: Kirtonos the Herald" },
+    },
+    ranged = {
+        { 5, 19107, "Bloodseeker", "Quest: Hero of the Stormpike" },
+        { 5, 12651, "Blackcrow", "Shadow Hunter Vosh'gajin" },
+        { 4, 18323, "Satyr's Bow", "Zevrim Thornhoof" },
+        { 4, 280020, "Deep Jungle Rifle", "Thunderhoof" },
+    },
+}
+TK.BIS_FURY = F
+TK.BIS_ROLE = { tank = L, fury = F }
+
 TK.SLOT_LIST = { [1] = "head", [2] = "neck", [3] = "shoulder", [15] = "back", [5] = "chest", [9] = "wrist", [10] = "hands",
     [6] = "waist", [7] = "legs", [8] = "feet", [11] = "ring", [12] = "ring", [13] = "trinket", [14] = "trinket",
     [16] = "weapon", [17] = "shield", [18] = "ranged" }
 TK.PAIR = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
+TK.SLOT_LISTS = { tank = TK.SLOT_LIST, fury = {} }
+for k, v in pairs(TK.SLOT_LIST) do TK.SLOT_LISTS.fury[k] = v end
+TK.SLOT_LISTS.fury[16], TK.SLOT_LISTS.fury[17] = "mainhand", "offhand"
+-- Fury: Haupt- und Nebenhand duerfen dasselbe Teil vorschlagen (z. B. zwei Persuader)
 
 -- schneller Zugriff id -> Eintrag je Liste
-local byId = {}
-for key, list in pairs(L) do
-    byId[key] = {}
-    for _, e in ipairs(list) do byId[key][e[2]] = e end
+local byIdRole = {}
+for role, lists in pairs(TK.BIS_ROLE) do
+    byIdRole[role] = {}
+    for key, list in pairs(lists) do
+        byIdRole[role][key] = {}
+        for _, e in ipairs(list) do byIdRole[role][key][e[2]] = e end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -254,9 +382,9 @@ end
 TK.MyFaction = MyFaction
 
 -- Liste fuer einen Platz, ohne Teile der anderen Fraktion
-function TK.ListFor(key)
+function TK.ListFor(key, role)
     local fac, out = MyFaction(), {}
-    for _, e in ipairs(L[key] or {}) do
+    for _, e in ipairs((TK.BIS_ROLE[role or "tank"] or L)[key] or {}) do
         if not e[5] or not fac or e[5] == fac then out[#out + 1] = e end
     end
     return out
@@ -276,7 +404,21 @@ TK.FOCUS = {
 }
 TK.FOCUS_ORDER = { "surv", "bal", "threat", "wowhead" }
 TK.HIT_UNIT = 1     -- 1 Punkt "hit" auf dem Teil = 1 % (Forever: Treffer auf Ausruestung ist ein Prozentwert)
-function TK.Focus()
+-- Fury: "caps" (Treffer/Waffenkunde bis zum Cap, dann Waffen-DPS, Staerke, Krit) und "wowhead"
+-- Treffer: bis zum Faehigkeiten-Cap (8 %) voll, darueber bis zum Auto-Angriff-Cap (27 %) noch etwas.
+TK.FFOCUS = {
+    caps = { name = "Caps zuerst", hit = 25, hitWhite = 6, exp = 15, expOver = 0, wdps = 7, str = 1, ap = 0.5, agi = 0.8,
+             crit = 15, sta = 0.1, armor = 0 },
+    wowhead = { name = "Wowhead" },
+}
+TK.FFOCUS_ORDER = { "caps", "wowhead" }
+function TK.FocusTable(role) return role == "fury" and TK.FFOCUS or TK.FOCUS end
+function TK.FocusOrder(role) return role == "fury" and TK.FFOCUS_ORDER or TK.FOCUS_ORDER end
+function TK.Focus(role)
+    if role == "fury" then
+        local f = TK.db().ffocus
+        return TK.FFOCUS[f] and f or "caps"
+    end
     local f = TK.db().focus
     return TK.FOCUS[f] and f or "bal"
 end
@@ -307,28 +449,45 @@ local function HasStats(st) return st and next(st) ~= nil end
 --          Ueberleben/Ausgewogen/Bedrohung: das Listen-Teil mit dem groessten Gewinn bis zu deinen Caps.
 --   gain   Gewinn (Tank-Punkte der Ausrichtung) – nur aus echten Werten, sonst nil
 --   jump   Rang-Sprung (Sortierung, solange Werte fehlen)
-function TK.Upgrades(focus)
-    focus = focus or TK.Focus()
-    local fx = TK.FOCUS[focus]
+-- Fury-Wert eines Tauschs (Treffer zweistufig: 8 % Faehigkeiten, 27 % weisse Schlaege)
+function TK.FurySwapValue(fx, base, out, inn)
+    local function d(k) return (inn[k] or 0) - (out[k] or 0) end
+    local v = 0
+    for _, k in ipairs({ "wdps", "str", "ap", "agi", "crit", "sta" }) do v = v + (fx[k] or 0) * d(k) end
+    local function H(t) return fx.hit * math.min(t, base.hitCap) + fx.hitWhite * math.max(0, math.min(t, base.whiteCap) - base.hitCap) end
+    local dHit = d("hit") * TK.HIT_UNIT
+    v = v + H(base.hit + dHit) - H(base.hit)
+    local dExp = d("exp")
+    v = v + Capped(base.exp + dExp, base.expCap, fx.exp, fx.expOver) - Capped(base.exp, base.expCap, fx.exp, fx.expOver)
+    return v
+end
+
+function TK.Upgrades(focus, role)
+    role = role or "tank"
+    focus = focus or TK.Focus(role)
+    local fx = TK.FocusTable(role)[focus]
+    local byId = byIdRole[role]
+    local slotList = TK.SLOT_LISTS[role]
     local s = TK.Stats()
     local L = TK.TargetLevel(s)
     local o = TK.Offense(L, s.level)
     local base = { def = s.def, defCap = 5 * L + 125, hit = s.hit, hitCap = o.miss, exp = s.exp,
-        expCap = (focus == "threat") and o.parry or o.dodge }
+        expCap = (focus == "threat") and o.parry or o.dodge, whiteCap = o.miss + 19 }
+    local swap = role == "fury" and TK.FurySwapValue or TK.SwapValue
     local res = {}
     local worn = {}
-    for sid in pairs(TK.SLOT_LIST) do
+    for sid in pairs(slotList) do
         local link = GetInventoryItemLink and GetInventoryItemLink("player", sid)
         worn[sid] = { link = link, id = IdOf(link) }
     end
     local taken = {}
     local order = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
     for _, sid in ipairs(order) do
-        local key = TK.SLOT_LIST[sid]
-        local list = TK.ListFor(key)
+        local key = slotList[sid]
+        local list = TK.ListFor(key, role)
         local w = worn[sid]
         local cur = w.id and byId[key][w.id]
-        local r = { slot = sid, key = key, link = w.link, id = w.id, cur = cur, rank = cur and cur[1] or (w.id and 0 or -1), focus = focus }
+        local r = { slot = sid, key = key, link = w.link, id = w.id, cur = cur, rank = cur and cur[1] or (w.id and 0 or -1), focus = focus, role = role }
         local curSt = w.link and TK.ItemStats(w.link) or {}
         local curKnown = not w.link or HasStats(curSt)
         r.curScore = w.link and TK.Score(curSt) or 0
@@ -355,7 +514,7 @@ function TK.Upgrades(focus)
                 if free(e) then
                     local st = TK.ItemStats("item:" .. e[2])
                     if HasStats(st) and curKnown then
-                        local v = TK.SwapValue(fx, base, curSt, st) + e[1] * 0.01   -- Gleichstand: Wowhead-Rang
+                        local v = swap(fx, base, curSt, st) + e[1] * 0.01   -- Gleichstand: Wowhead-Rang
                         if v > bestV then best, bestV = e, v end
                     else
                         missing = true
@@ -382,6 +541,7 @@ function TK.Upgrades(focus)
         res[sid] = r
     end
     res._base = base
+    res._role = role
     return res, order
 end
 
@@ -400,14 +560,14 @@ function TK.Projection(res)
         end
     end
     return { def = def, defCap = base.defCap, hit = hit, hitCap = base.hitCap, exp = exp, expCap = base.expCap, n = n,
-        def0 = base.def, hit0 = base.hit }
+        def0 = base.def, hit0 = base.hit, exp0 = base.exp, whiteCap = base.whiteCap, role = res._role }
 end
 
 -- Ueberblick: BiS-Zaehler, Top-Upgrades, Ziele nach Fundort
 -- Sortierung: echter Gewinn zuerst; ohne geladene Werte nach Rang-Sprung
 local function Key(r) return r.exact and (1000 + r.gain) or (r.jump or 0) end
-function TK.UpgradePlan(focus)
-    local res, order = TK.Upgrades(focus)
+function TK.UpgradePlan(focus, role)
+    local res, order = TK.Upgrades(focus, role)
     local nBis, nGood, nAll = 0, 0, 0
     local ups, places = {}, {}
     for _, sid in ipairs(order) do
@@ -434,7 +594,7 @@ function TK.UpgradePlan(focus)
         return a.jump > b.jump
     end)
     return { res = res, order = order, bis = nBis, good = nGood, all = nAll, ups = ups, places = pl,
-        proj = TK.Projection(res), focus = res[1] and res[1].focus or TK.Focus() }
+        proj = TK.Projection(res), focus = res[1] and res[1].focus or TK.Focus(role), role = role or "tank" }
 end
 
 -- Rang-Sprung als Text (wenn noch keine Werte da sind)

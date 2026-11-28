@@ -351,7 +351,12 @@ end
 -- Ausruestung
 ---------------------------------------------------------------------------
 local G = {}
-UI.G = G
+G.__index = G
+local function NewGear(role)
+    return setmetatable({ role = role }, G)
+end
+UI.G = NewGear("tank")
+UI.FG = NewGear("fury")
 local QCOL = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
 
 -- Spalten (Breiten zusammen = 820, per Ziehen an den Kanten verstellbar)
@@ -368,8 +373,9 @@ G.COLS = {
 }
 local COL_MIN, COL_X0 = 22, 8
 
+function G:ColKey() return self.role == "fury" and "fcols" or "cols" end
 function G:Widths()
-    local saved = TK.db().cols
+    local saved = TK.db()[self:ColKey()]
     local w = {}
     local sum, n = 0, #G.COLS
     for i, c in ipairs(G.COLS) do
@@ -406,14 +412,17 @@ end
 
 function G:Create(p)
     if self.panel then return end
+    local me = self
+    local role = self.role
     self.panel = p
     local T = ns.T
     local C = T.C
     local top = Small(p, "GameFontHighlightSmall", C.dim[1], C.dim[2], C.dim[3])
     top:SetPoint("TOPLEFT", 16, -38)
-    top:SetPoint("RIGHT", -330, 0)
-    self.focusBtns = TK.FocusButtons(p, 828 + 16 - 4 * 78 + 4, -34, 74)
-    top:SetText("Rang = wo dein Teil in der Pre-BiS-Liste steht (– = nicht drin). Ziel = bestes Teil der Liste, das dir noch fehlt. Gewinn = Tank-Punkte mehr als jetzt. Quelle: " .. TK.BIS_SOURCE .. ".")
+    top:SetPoint("RIGHT", -(#TK.FocusOrder(role) * 82 + 16), 0)
+    local nf = #TK.FocusOrder(role)
+    self.focusBtns = TK.FocusButtons(p, 828 + 16 - nf * 82 + 4, -34, 78, role)
+    top:SetText("Rang = wo dein Teil in der Pre-BiS-Liste steht (– = nicht drin). Ziel = bestes Teil der Liste, das dir noch fehlt. Gewinn = Punkte der Ausrichtung mehr als jetzt. Quelle: " .. (role == "fury" and TK.BIS_SOURCE_FURY or TK.BIS_SOURCE) .. ".")
     top:SetWordWrap(true)
     self.heads, self.grips = {}, {}
     for i, c in ipairs(G.COLS) do
@@ -424,7 +433,7 @@ function G:Create(p)
         if i < #G.COLS then
             -- Kante zwischen Spalte i und i+1: ziehen = links breiter, rechts schmaler
             local g = CreateFrame("Frame", nil, p)
-            g:SetSize(8, 16 + #TK.SLOTS * 23)
+            g:SetSize(8, 16 + #TK.SlotsFor(role) * 23)
             local lv = p.GetFrameLevel and p:GetFrameLevel()
             g:SetFrameLevel((type(lv) == "number" and lv or 1) + 20)
             local ln = g:CreateTexture(nil, "OVERLAY")
@@ -451,13 +460,13 @@ function G:Create(p)
                 if btn ~= "LeftButton" then return end
                 local now = GetTime and GetTime() or 0
                 if lastDown and now - lastDown < 0.35 then
-                    TK.db().cols = nil
+                    TK.db()[me:ColKey()] = nil
                     lastDown = nil
-                    G:Layout()
+                    me:Layout()
                     return
                 end
                 lastDown = now
-                local w = G:Widths()
+                local w = me:Widths()
                 local cx = GetCursorPosition and GetCursorPosition() or 0
                 drag = { x = cx, a = w[i], b = w[i + 1], w = w }
                 GameTooltip_Hide()
@@ -466,7 +475,7 @@ function G:Create(p)
                 if not drag then return end
                 local t = {}
                 for k, col in ipairs(G.COLS) do t[col.key] = drag.w[k] end
-                TK.db().cols = t
+                TK.db()[me:ColKey()] = t
                 drag = nil
                 if not (s.IsMouseOver and s:IsMouseOver()) then s.ln:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0) end
             end)
@@ -481,14 +490,14 @@ function G:Create(p)
                 d.w[i + 1] = d.a + d.b - d.w[i]
                 local t = {}
                 for k, col in ipairs(G.COLS) do t[col.key] = d.w[k] end
-                TK.db().cols = t
-                G:Layout()
+                TK.db()[me:ColKey()] = t
+                me:Layout()
             end)
             self.grips[i] = g
         end
     end
     self.rows = {}
-    for i = 1, #TK.SLOTS do
+    for i = 1, #TK.SlotsFor(role) do
         local r = CreateFrame("Button", nil, p)
         r:SetSize(828, 22)
         r:SetPoint("TOPLEFT", 16, -74 - (i - 1) * 23)
@@ -520,7 +529,7 @@ function G:Create(p)
                 GameTooltip:AddLine("Verzauberung (klassische Wahl): " .. s.r.slot.tip, C.dim[1], C.dim[2], C.dim[3], true)
             end
             local u = s.u
-            local list = u and TK.ListFor(u.key)
+            local list = u and TK.ListFor(u.key, u.role)
             if list then
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine("Pre-BiS-Liste " .. s.r.slot.name .. " (› = getragen):", C.accentHi[1], C.accentHi[2], C.accentHi[3])
@@ -533,8 +542,8 @@ function G:Create(p)
                 if u.cand then
                     GameTooltip:AddLine(" ")
                     if u.exact then
-                        GameTooltip:AddLine(string.format("Ziel (%s): %s – %+d Punkte.", TK.FOCUS[u.focus].name, TK.NameOf(u.cand), math.floor(u.gain + 0.5)), C.accentHi[1], C.accentHi[2], C.accentHi[3], true)
-                        if u.focus ~= "wowhead" then GameTooltip:AddLine("Bewertet bis zu deinen Caps (Verteidigung krit-immun, Treffer-Cap).", C.dim[1], C.dim[2], C.dim[3], true) end
+                        GameTooltip:AddLine(string.format("Ziel (%s): %s – %+d Punkte.", TK.FocusTable(u.role)[u.focus].name, TK.NameOf(u.cand), math.floor(u.gain + 0.5)), C.accentHi[1], C.accentHi[2], C.accentHi[3], true)
+                        if u.focus ~= "wowhead" then GameTooltip:AddLine(u.role == "fury" and "Bewertet bis zu deinen Caps (Treffer 8 %, Auto-Angriffe 27 %, Waffenkunde 6,5 %)." or "Bewertet bis zu deinen Caps (Verteidigung krit-immun, Treffer-Cap).", C.dim[1], C.dim[2], C.dim[3], true) end
                     elseif u.pending then
                         GameTooltip:AddLine("Ziel vorerst nach Wowhead-Reihenfolge – das Spiel lädt noch Werte der Listen-Teile.", C.dim[1], C.dim[2], C.dim[3], true)
                     elseif u.odd then
@@ -551,14 +560,14 @@ function G:Create(p)
     end
     self:Layout()
     local sum = Small(p, "GameFontHighlight")
-    sum:SetPoint("TOPLEFT", 16, -74 - #TK.SLOTS * 23 - 8)
+    sum:SetPoint("TOPLEFT", 16, -74 - #TK.SlotsFor(role) * 23 - 8)
     sum:SetPoint("RIGHT", -16, 0)
     self.sum = sum
 end
 
-local function StatText(st, onlyTank)
+local function StatText(st, role)
     local t = {}
-    for _, k in ipairs(TK.STAT_ORDER) do
+    for _, k in ipairs(role == "fury" and TK.STAT_ORDER_FURY or TK.STAT_ORDER) do
         local v = st[k]
         if v and v ~= 0 then t[#t + 1] = TK.Num(v) .. " " .. TK.STAT_SHORT[k] end
     end
@@ -568,8 +577,9 @@ end
 function G:Refresh()
     if not self.panel then return end
     local Hx = ns.T.HEX
-    local rows, sum, missE, missO, repair = TK.Gear()
-    local plan = TK.UpgradePlan()
+    local role = self.role
+    local rows, sum, missE, missO, repair = TK.Gear(role)
+    local plan = TK.UpgradePlan(nil, role)
     for i, w in ipairs(self.rows) do
         local r = rows[i]
         w.r = r
@@ -610,7 +620,7 @@ function G:Refresh()
             local q = QCOL[r.quality or 1] or "ffffff"
             w.item:SetText("|cff" .. q .. r.name .. "|r")
             w.ilvl:SetText(r.ilvl and tostring(r.ilvl) or "")
-            local st = StatText(r.stats)
+            local st = StatText(r.stats, role)
             w.stats:SetText(r.tanky and st or (Hx.dim .. (st ~= "" and st or "–") .. "|r"))
             if r.slot.ench then
                 if r.enchant then w.ench:SetText(Hx.ok .. "ja|r")
@@ -639,9 +649,9 @@ function G:Refresh()
     local place = plan.places[1]
     local plc = place and ("  ·  Bester Fundort: " .. Hx.accent .. place.name .. "|r" .. Hx.dim .. " (" .. place.n .. (place.n == 1 and " Teil" or " Teile") .. ")|r") or ""
     TK.FocusRefresh()
-    self.sum:SetText("Pre-BiS " .. plan.bis .. "/" .. plan.all .. "  ·  Ausrichtung: " .. TK.FOCUS[plan.focus].name .. nxt .. plc .. "\n"
+    self.sum:SetText("Pre-BiS " .. plan.bis .. "/" .. plan.all .. "  ·  Ausrichtung: " .. TK.FocusTable(role)[plan.focus].name .. nxt .. plc .. "\n"
         .. TK.ProjText(plan.proj) .. "\n"
-        .. "Summe aus Ausrüstung: " .. (StatText(sum) ~= "" and StatText(sum) or "–")
+        .. "Summe aus Ausrüstung: " .. (StatText(sum, role) ~= "" and StatText(sum, role) or "–")
         .. "  ·  " .. (missE > 0 and (Hx.warn .. missE .. " Pflicht-Verzauberung(en) fehlen|r") or (Hx.ok .. "Alle Pflicht-Verzauberungen drauf|r"))
         .. (missO > 0 and (Hx.dim .. "  ·  " .. missO .. " optionale offen (Kopf/Schultern/Beine)|r") or "")
         .. (repair and repair < 0.3 and (Hx.bad .. "  ·  reparieren!|r") or ""))
@@ -649,7 +659,8 @@ end
 
 function UI.Changed()
     if UI.panel and UI.panel:IsVisible() then UI:Refresh() end
-    if G.panel and G.panel:IsVisible() then G:Refresh() end
+    for _, gi in ipairs({ UI.G, UI.FG }) do if gi.panel and gi.panel:IsVisible() then gi:Refresh() end end
+    if TK.FuryUI and TK.FuryUI.panel and TK.FuryUI.panel:IsVisible() then TK.FuryUI:Refresh() end
     if TK.Dash and TK.Dash.panel and TK.Dash.panel:IsVisible() then TK.Dash:Refresh() end
 end
 
@@ -667,6 +678,6 @@ ns.Suite:RegisterModule({
     name = "Tank-Ausrüstung",
     parent = "warri",
     desc = "Jeder Platz: Tank-Werte, Pre-BiS, nächstes Upgrade, Verzauberung, Haltbarkeit",
-    create = function(p) G:Create(p) end,
-    onShow = function() G:Refresh() end,
+    create = function(p) UI.G:Create(p) end,
+    onShow = function() UI.G:Refresh() end,
 })

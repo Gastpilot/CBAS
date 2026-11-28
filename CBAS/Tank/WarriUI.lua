@@ -28,32 +28,37 @@ end
 
 -- Ausrichtungs-Schalter (Ueberleben | Ausgewogen | Bedrohung), gemeinsam fuer Dashboard und Ausruestung
 local focusSets = {}
-function TK.FocusButtons(parent, x, y, w)
+function TK.FocusButtons(parent, x, y, w, role)
     local T = ns.T
-    local set = {}
+    local set = { role = role or "tank" }
     w = w or 76
-    for i, key in ipairs(TK.FOCUS_ORDER) do
-        local b = T.Button(parent, TK.FOCUS[key].name, w, 20, "normal")
+    local FT = TK.FocusTable(role)
+    for i, key in ipairs(TK.FocusOrder(role)) do
+        local b = T.Button(parent, FT[key].name, w, 20, "normal")
         b:SetPoint("TOPLEFT", x + (i - 1) * (w + 4), y)
         b.key = key
         b:SetScript("OnClick", function()
-            TK.db().focus = key
+            if role == "fury" then TK.db().ffocus = key else TK.db().focus = key end
             TK.Dirty()
             if TK.UI and TK.UI.Changed then TK.UI.Changed() end
         end)
-        local tip = (key == "wowhead") and "Genau die Reihenfolge der Wowhead-Liste, ohne CBAS-Bewertung (eher Bedrohung, z. B. Lionheart Helm)."
+        local tip = (role == "fury" and key == "caps") and "Treffer bis 8 % (Fähigkeiten) zählt voll, bis 27 % (Auto-Angriffe) noch etwas; Waffenkunde bis 6,5 %; dazu Waffen-DPS, Stärke, Krit, Beweglichkeit. Nur Teile aus der Wowhead-Liste."
+            or (role == "fury" and key == "wowhead") and "Genau die Reihenfolge der Wowhead-Fury-Liste (laut Autor spekulativ)."
+            or (key == "wowhead") and "Genau die Reihenfolge der Wowhead-Liste, ohne CBAS-Bewertung (eher Bedrohung, z. B. Lionheart Helm)."
             or (key == "threat") and "Treffer bis zum Cap und Waffenkunde bis keine Paraden mehr zählen am meisten, dazu Stärke und Krit. Verteidigung bis krit-immun zählt weiter. Nur Teile aus der Wowhead-Liste."
             or (key == "bal") and "Erst die Caps: Verteidigung bis krit-immun und Treffer bis zum Cap zählen voll, darüber kaum. Danach Ausdauer und Vermeidung. Nur Teile aus der Wowhead-Liste."
             or "Verteidigung, Ausdauer, Ausweichen, Parieren, Blocken zählen am meisten; Treffer nur bis zum Cap. Nur Teile aus der Wowhead-Liste."
-        T.Tip(b, TK.FOCUS[key].name, tip)
+        T.Tip(b, FT[key].name, tip)
         set[#set + 1] = b
     end
     focusSets[#focusSets + 1] = set
     return set
 end
 function TK.FocusRefresh()
-    local f = TK.Focus()
-    for _, set in ipairs(focusSets) do for _, b in ipairs(set) do ns.T.SetActive(b, b.key == f) end end
+    for _, set in ipairs(focusSets) do
+        local f = TK.Focus(set.role)
+        for _, b in ipairs(set) do ns.T.SetActive(b, b.key == f) end
+    end
 end
 -- "mit allen Zielen": Verteidigung und Treffer nach dem Tausch
 function TK.ProjText(pj)
@@ -63,6 +68,9 @@ function TK.ProjText(pj)
     local function part(name, now, after, cap, pct)
         local f = pct and function(v) return TK.Pct(v) end or TK.Num
         return name .. " " .. f(now) .. Hx.dim .. " › |r" .. f(after) .. Hx.dim .. "/" .. f(cap) .. "|r " .. (after >= cap - 0.001 and ok or no)
+    end
+    if pj.role == "fury" then
+        return Hx.dim .. "Mit allen Zielen (" .. pj.n .. "):|r  " .. part("Treffer", pj.hit0, pj.hit, pj.hitCap, true) .. "   " .. part("Waffenkunde", pj.exp0, pj.exp, pj.expCap, true)
     end
     return Hx.dim .. "Mit allen Zielen (" .. pj.n .. "):|r  " .. part("Verteidigung", pj.def0, pj.def, pj.defCap) .. "   " .. part("Treffer", pj.hit0, pj.hit, pj.hitCap, true)
 end
@@ -391,22 +399,37 @@ function D:Create(p)
         self.kpi[i] = k
     end
 
+    self.tv = { gearTarget = "tankgear" }
+    self:BuildCommon(p, "tank", self.tv)
+
+    local acc = 0
+    p:HookScript("OnUpdate", function(_, el)
+        acc = acc + (el or 0)
+        if acc >= 2 then acc = 0; D:Refresh() end
+    end)
+end
+
+
+-- gemeinsame Bausteine (Upgrade-Kacheln, Wohin?, Ausruestungs-Puppe, Bereit?) fuer Tank und Fury
+function D:BuildCommon(p, role, V)
+    local T = ns.T
+    local C = T.C
     -- Upgrade-Kacheln
     local uc = Cap(p, "Nächste große Upgrades")
     uc:SetPoint("TOPLEFT", 16, -272)
-    self.focusBtns = TK.FocusButtons(p, 16 + LEFT_W - 4 * 70 + 4, -266, 66)
+    V.focusBtns = TK.FocusButtons(p, 16 + LEFT_W - #TK.FocusOrder(role) * 70 + 4, -266, 66, role)
     local proj = FS(p, "GameFontHighlightSmall")
     proj:SetPoint("TOPLEFT", 16, -378)
     proj:SetWidth(LEFT_W)
     proj:SetWordWrap(false)
-    self.proj = proj
-    self.tiles = {}
+    V.proj = proj
+    V.tiles = {}
     local TW = (LEFT_W - 16) / 3
     for i = 1, 3 do
         local t = T.Card(p)
         t:SetPoint("TOPLEFT", 16 + (i - 1) * (TW + 8), -288)
         t:SetSize(TW, 84)
-        Clickable(t, "tankgear")
+        Clickable(t, V.gearTarget)
         local stripe = t:CreateTexture(nil, "ARTWORK")
         stripe:SetTexture(T.WHITE)
         stripe:SetHeight(2)
@@ -441,12 +464,12 @@ function D:Create(p)
             GameTooltip:Show()
         end)
         t:HookScript("OnLeave", GameTooltip_Hide)
-        self.tiles[i] = t
+        V.tiles[i] = t
     end
     local none = FS(p, "GameFontDisable")
     none:SetPoint("TOPLEFT", 28, -324)
     none:SetText("Alles BiS – nichts mehr zu holen vor dem Raid.")
-    self.none = none
+    V.none = none
 
     -- Wohin?
     local wc = T.Card(p)
@@ -454,7 +477,7 @@ function D:Create(p)
     wc:SetSize(LEFT_W, 146)
     local wcap = Cap(wc, "Wohin? – Fundorte nach Gewinn")
     wcap:SetPoint("TOPLEFT", 14, -10)
-    self.places = {}
+    V.places = {}
     for i = 1, 5 do
         local r = CreateFrame("Frame", nil, wc)
         r:SetSize(LEFT_W - 28, 22)
@@ -478,22 +501,22 @@ function D:Create(p)
             GameTooltip:SetText(s.p.name, 1, 1, 1)
             for _, it in ipairs(s.p.items) do
                 local sl
-                for _, x in ipairs(TK.SLOTS) do if x.id == it.slot then sl = x.name end end
+                for _, x in ipairs(TK.SlotsFor(role)) do if x.id == it.slot then sl = x.name end end
                 GameTooltip:AddDoubleLine((sl or "") .. ": " .. TK.NameOf(it.cand), TK.Src(it.cand[4]), 1, 1, 1, C.dim[1], C.dim[2], C.dim[3])
             end
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
-        self.places[i] = r
+        V.places[i] = r
     end
 
     -- Ausruestungs-Puppe
     local dc = T.Card(p)
     dc:SetPoint("TOPLEFT", RX, -110)
     dc:SetSize(RW, 430)
-    local dcap = Cap(dc, "Ausrüstung · Tank-BiS")
+    local dcap = Cap(dc, role == "fury" and "Ausrüstung · Fury-BiS" or "Ausrüstung · Tank-BiS")
     dcap:SetPoint("TOPLEFT", 14, -10)
-    self.doll = {}
+    V.doll = {}
     local function Slot(sid, x, y)
         local b = CreateFrame("Button", nil, dc)
         b:SetSize(32, 32)
@@ -504,7 +527,7 @@ function D:Create(p)
         b.ic:SetPoint("BOTTOMRIGHT", -2, 2)
         b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         b.sid = sid
-        b:SetScript("OnClick", function() ns.Suite:Toggle("tankgear") end)
+        b:SetScript("OnClick", function() ns.Suite:Toggle(V.gearTarget) end)
         b:SetScript("OnEnter", function(s)
             GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
             local r = s.r
@@ -513,13 +536,13 @@ function D:Create(p)
             if r then
                 GameTooltip:AddLine(" ")
                 local c = TK.RankColor(r.rank)
-                GameTooltip:AddLine("Tank-Liste: " .. TK.RankText(r.rank), c[1], c[2], c[3])
+                GameTooltip:AddLine((role == "fury" and "Fury-Liste: " or "Tank-Liste: ") .. TK.RankText(r.rank), c[1], c[2], c[3])
                 if r.cand then GameTooltip:AddLine("Upgrade: " .. TK.NameOf(r.cand) .. " – " .. TK.Src(r.cand[4]), C.accentHi[1], C.accentHi[2], C.accentHi[3], true) end
             end
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", GameTooltip_Hide)
-        self.doll[sid] = b
+        V.doll[sid] = b
     end
     for i, sid in ipairs(DOLL_L) do Slot(sid, 14, -32 - (i - 1) * 37) end
     for i, sid in ipairs(DOLL_R) do Slot(sid, RW - 46, -32 - (i - 1) * 37) end
@@ -527,7 +550,7 @@ function D:Create(p)
     local mid = FS(dc, "GameFontNormalHuge", C.text)
     mid:SetPoint("TOP", 0, -46)
     mid:SetJustifyH("CENTER")
-    self.mid = mid
+    V.mid = mid
     local midSub = FS(dc, "GameFontDisableSmall")
     midSub:SetPoint("TOP", mid, "BOTTOM", 0, -2)
     midSub:SetJustifyH("CENTER")
@@ -536,55 +559,132 @@ function D:Create(p)
     leg:SetPoint("TOP", midSub, "BOTTOM", 0, -12)
     leg:SetJustifyH("LEFT")
     leg:SetSpacing(3)
-    self.leg = leg
+    V.leg = leg
     local src = FS(dc, "GameFontDisableSmall")
     src:SetPoint("TOP", 0, -306)
     src:SetWidth(RW - 20)
     src:SetJustifyH("CENTER")
-    src:SetText("Liste: Wowhead, Phase 1, Stand 22.11.")
+    src:SetText(role == "fury" and "Liste: Wowhead, 23.11. (spekulativ)" or "Liste: Wowhead, Phase 1, Stand 22.11.")
     -- Bereit? (Tank) unten in der Puppen-Karte
     local rcap = Cap(dc, "Bereit?")
     rcap:SetPoint("TOPLEFT", 14, -330)
-    self.ready = {}
+    V.ready = {}
     for i = 1, 5 do
         local fs = FS(dc, "GameFontHighlightSmall")
         fs:SetPoint("TOPLEFT", 14, -346 - (i - 1) * 14)
         fs:SetWidth(RW - 28)
         fs:SetWordWrap(false)
-        self.ready[i] = fs
+        V.ready[i] = fs
     end
-
-    local acc = 0
-    p:HookScript("OnUpdate", function(_, el)
-        acc = acc + (el or 0)
-        if acc >= 2 then acc = 0; D:Refresh() end
-    end)
 end
 
 function D:CreateFury(v)
     local T = ns.T
     local C = T.C
-    local c = T.Card(v)
-    c:SetPoint("TOPLEFT", 16, -110)
-    c:SetSize(828, 430)
-    local cap = Cap(c, "Fury · 2× Einhand")
-    cap:SetPoint("TOPLEFT", 18, -14)
-    local big = FS(c, "GameFontNormalHuge", C.text)
-    big:SetPoint("TOPLEFT", 18, -36)
-    big:SetText("Das Fury-Dashboard kommt als Nächstes")
-    local t = FS(c, "GameFontHighlight", C.dim)
-    t:SetPoint("TOPLEFT", 18, -70)
-    t:SetWidth(780)
-    t:SetSpacing(4)
-    t:SetText("Geplant: Trefferchance mit zwei Einhändern (weiße und gelbe Schläge), Krit-Cap, Waffenkunde, Waffen-Check (Haupt-/Nebenhand, Tempo), Fury-Pre-BiS mit Ausrüstungs-Puppe, nächste Upgrades und Wohin? – genau wie beim Tank.")
-    local live = FS(c, "GameFontHighlight")
-    live:SetPoint("TOPLEFT", 18, -130)
-    live:SetWidth(780)
-    live:SetSpacing(4)
-    self.furyLive = live
-    local back = T.Button(c, "Zum Tank-Dashboard", 180, 26, "normal")
-    back:SetPoint("TOPLEFT", 18, -200)
-    back:SetScript("OnClick", function() D:SetMode("tank") end)
+    local p = v
+    -- Fury-Karte
+    local fc = T.Card(p)
+    fc:SetPoint("TOPLEFT", 16, -110)
+    fc:SetSize(LEFT_W, 150)
+    Clickable(fc, "fury")
+    local fcap = Cap(fc, "Fury · 2× Einhand")
+    fcap:SetPoint("TOPLEFT", 14, -10)
+    local pill = FS(fc, "GameFontHighlightSmall")
+    pill:SetPoint("LEFT", fcap, "RIGHT", 10, 0)
+    local open = FS(fc, "GameFontDisableSmall")
+    open:SetPoint("TOPRIGHT", -14, -10)
+    open:SetText("Details ›")
+    local big = FS(fc, "GameFontNormalHuge", C.text)
+    big:SetPoint("TOPLEFT", 14, -28)
+    local bigSub = FS(fc, "GameFontDisableSmall")
+    bigSub:SetPoint("BOTTOMLEFT", big, "BOTTOMRIGHT", 8, 3)
+    -- Treffer-Balken 0..30 % mit Marken bei 8 % (Faehigkeiten) und 27 % (Auto-Angriffe)
+    local hb = Bar(fc, LEFT_W - 28, 6)
+    hb:SetPoint("TOPLEFT", 14, -60)
+    local marks = {}
+    for i = 1, 2 do
+        local m = fc:CreateTexture(nil, "OVERLAY")
+        m:SetTexture(T.WHITE)
+        m:SetSize(2, 12)
+        m:SetVertexColor(1, 1, 1, 0.7)
+        marks[i] = m
+    end
+    local ml = {}
+    for i = 1, 2 do ml[i] = FS(fc, "GameFontDisableSmall") end
+    -- weisse Schlaege der Haupthand als Mini-Tafel
+    local tbl = CreateFrame("Frame", nil, fc)
+    tbl:SetSize(LEFT_W - 28, 10)
+    tbl:SetPoint("TOPLEFT", 14, -82)
+    local segs = {}
+    local SEGC = { { 0.55, 0.58, 0.64 }, { 0.33, 0.86, 0.47 }, { 0.70, 0.55, 0.95 }, { 1.00, 0.33, 0.33 }, { 0.85, 0.85, 0.88 } }
+    for i, c in ipairs(SEGC) do
+        local t = tbl:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(T.WHITE)
+        t:SetHeight(10)
+        t:SetVertexColor(c[1], c[2], c[3], 0.85)
+        segs[i] = t
+    end
+    local tblLb = FS(fc, "GameFontDisableSmall")
+    tblLb:SetPoint("TOPLEFT", tbl, "BOTTOMLEFT", 0, -3)
+    local kpi = {}
+    for i = 1, 3 do
+        local k = CreateFrame("Frame", nil, fc)
+        k:SetSize((LEFT_W - 28 - 16) / 3, 30)
+        k:SetPoint("TOPLEFT", 14 + (i - 1) * ((LEFT_W - 28 - 16) / 3 + 8), -112)
+        T.Box(k, { 1, 1, 1, 0.03 }, C.line)
+        k.v = FS(k, "GameFontHighlight")
+        k.v:SetPoint("TOPLEFT", 8, -2)
+        k.l = FS(k, "GameFontDisableSmall")
+        k.l:SetPoint("TOPLEFT", 8, -17)
+        kpi[i] = k
+    end
+    self.fc = { pill = pill, big = big, bigSub = bigSub, hb = hb, marks = marks, ml = ml, tbl = tbl, segs = segs, tblLb = tblLb, kpi = kpi }
+    self.fv = { gearTarget = "furygear" }
+    self:BuildCommon(p, "fury", self.fv)
+end
+
+function D:RefreshFury(L, plan)
+    local T = ns.T
+    local C, Hx = T.C, T.HEX
+    local fs = TK.FuryStats()
+    local o = TK.Offense(L, fs.level)
+    local white = o.miss + (fs.dw and TK.DW_PENALTY or 0)
+    local F = self.fc
+    local capped = fs.hit >= o.miss - 0.001
+    F.pill:SetText(capped and (Hx.ok .. "Treffer-Cap erreicht|r") or (Hx.warn .. "Treffer-Cap fehlt|r"))
+    F.big:SetText(TK.Pct(fs.hit) .. Hx.dim .. " / " .. TK.Pct(o.miss) .. "|r")
+    F.bigSub:SetText(capped and ("Treffer für Fähigkeiten – erreicht · Auto-Angriffe " .. TK.Pct(white)) or ("Treffer für Fähigkeiten – noch " .. TK.Pct(o.miss - fs.hit)))
+    local scale = math.max(30, white + 2)
+    F.hb:Set(fs.hit / scale, capped and C.ok or C.warn)
+    for i, v in ipairs({ o.miss, white }) do
+        local x = (LEFT_W - 28) * v / scale
+        F.marks[i]:ClearAllPoints()
+        F.marks[i]:SetPoint("TOPLEFT", F.hb, "TOPLEFT", x - 1, 3)
+        F.ml[i]:ClearAllPoints()
+        F.ml[i]:SetPoint("BOTTOM", F.marks[i], "TOP", 0, 1)
+        F.ml[i]:SetText(TK.Pct(v, 0))
+    end
+    local t = TK.FuryTable(fs, L, "mh")
+    local x, W = 0, LEFT_W - 28
+    for i, k in ipairs({ "miss", "dodge", "glance", "crit", "hit" }) do
+        local w = W * (t[k] or 0) / 100
+        local seg = F.segs[i]
+        seg:ClearAllPoints()
+        if w >= 0.5 then seg:SetPoint("TOPLEFT", F.tbl, "TOPLEFT", x, 0); seg:SetWidth(w); seg:Show() else seg:Hide() end
+        x = x + w
+    end
+    local critCap = 100 - t.raw.miss - t.raw.dodge - t.raw.glance
+    F.tblLb:SetText(string.format("Weiße Schläge Haupthand: %s verfehlt · %s ausgewichen · %s gestreift · %s krit.",
+        TK.Pct(t.miss), TK.Pct(t.dodge), TK.Pct(t.glance), TK.Pct(t.crit)))
+    local k = F.kpi
+    k[1].v:SetText((fs.crit < critCap and Hx.text or Hx.warn) .. TK.Pct(fs.crit) .. "|r" .. Hx.dim .. " / " .. TK.Pct(critCap) .. "|r")
+    k[1].l:SetText("Krit / Krit-Cap (weiß)")
+    k[2].v:SetText((fs.exp >= o.dodge - 0.001 and Hx.ok or Hx.warn) .. TK.Pct(fs.exp) .. "|r" .. Hx.dim .. " / " .. TK.Pct(o.dodge) .. "|r")
+    k[2].l:SetText("Waffenkunde (von hinten)")
+    k[3].v:SetText(fs.dw and (Hx.ok .. "2× Einhand|r") or (Hx.bad .. "fehlt|r"))
+    local sp = function(v) return v and (string.format("%.2f", v):gsub("%.", ",")) or "?" end
+    k[3].l:SetText(fs.dw and ("Tempo " .. sp(fs.mhSpeed) .. " / " .. sp(fs.ohSpeed)) or "Waffen")
+    self:RefreshCommon(self.fv, "fury", fs, plan)
 end
 
 local function SpecKey()
@@ -612,12 +712,8 @@ function D:Refresh()
     for _, b in ipairs(self.roleBtns) do T.SetActive(b, b.mode == mode) end
     self.tankView:SetShown(mode == "tank")
     self.furyView:SetShown(mode == "fury")
-    if mode == "fury" then
-        self.furyLive:SetText("")
-    end
     local L = TK.TargetLevel(s)
-    local _, t0, t1 = TK.Breakpoints(s, L)
-    local plan = TK.UpgradePlan()
+    local plan = TK.UpgradePlan(nil, mode)
 
     -- Streifen
     local fn, sn = nil, nil
@@ -635,12 +731,18 @@ function D:Refresh()
     end
     if mode ~= specRole then why = Hx.warn .. "Nur angeschaut – deine Skillung ist " .. (specRole == "tank" and "Tank" or "Fury") .. "|r" end
     self.roleSub:SetText(why)
-    self.bisCap:SetText("Pre-BiS Tank  " .. Hx.text .. plan.bis .. "/" .. plan.all .. "|r" .. Hx.dim .. "  ·  gut+ " .. plan.good .. "|r")
+    self.bisCap:SetText("Pre-BiS " .. (mode == "fury" and "Fury" or "Tank") .. "  " .. Hx.text .. plan.bis .. "/" .. plan.all .. "|r" .. Hx.dim .. "  ·  gut+ " .. plan.good .. "|r")
     local order = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
     for i, sid in ipairs(order) do
         local c = TK.RankColor(plan.res[sid].rank)
         self.segs[i]:SetVertexColor(c[1], c[2], c[3], 0.9)
     end
+
+    if mode == "fury" then
+        self:RefreshFury(L, plan)
+        return
+    end
+    local _, t0, t1 = TK.Breakpoints(s, L)
 
     -- Tank-Karte
     local defGoal = 5 * L + 125
@@ -670,13 +772,21 @@ function D:Refresh()
     k[3].v:SetText((s.hit >= o.miss - 0.001 and Hx.ok or Hx.warn) .. TK.Pct(s.hit) .. "|r" .. Hx.dim .. " / " .. TK.Pct(o.miss) .. "|r")
     k[3].l:SetText("Trefferchance (Bedrohung)")
 
+    self:RefreshCommon(self.tv, "tank", s, plan)
+end
+
+
+function D:RefreshCommon(V, role, s, plan)
+    local T = ns.T
+    local C, Hx = T.C, T.HEX
+    local order = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
     -- Upgrades
-    for i, t in ipairs(self.tiles) do
+    for i, t in ipairs(V.tiles) do
         local r = plan.ups[i]
         t.r = r
         if r then
             local sl
-            for _, x2 in ipairs(TK.SLOTS) do if x2.id == r.slot then sl = x2.name end end
+            for _, x2 in ipairs(TK.SlotsFor(role)) do if x2.id == r.slot then sl = x2.name end end
             local c = TK.RankColor(r.cand[1])
             t.stripe:SetVertexColor(c[1], c[2], c[3], 0.9)
             local tex = GetItemIcon and GetItemIcon(r.cand[2]) or (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(r.cand[2]))
@@ -684,7 +794,7 @@ function D:Refresh()
             t.slot:SetText(T.Upper(sl or "") .. "  " .. Hex(c) .. TK.RankText(r.cand[1]) .. "|r")
             t.name:SetText(TK.NameOf(r.cand))
             if r.exact then
-                t.gain:SetText("+" .. math.floor(r.gain + 0.5) .. Hx.dim .. " Punkte · " .. TK.FOCUS[plan.focus].name .. "|r")
+                t.gain:SetText("+" .. math.floor(r.gain + 0.5) .. Hx.dim .. " Punkte · " .. TK.FocusTable(role)[plan.focus].name .. "|r")
             elseif r.odd then
                 t.gain:SetText(Hx.dim .. TK.JumpText(r) .. "|r")
             else
@@ -696,14 +806,14 @@ function D:Refresh()
             t:Hide()
         end
     end
-    self.none:SetShown(#plan.ups == 0)
+    V.none:SetShown(#plan.ups == 0)
     TK.FocusRefresh()
-    self.proj:SetText(TK.ProjText(plan.proj))
+    V.proj:SetText(TK.ProjText(plan.proj))
 
     -- Wohin?
     local maxG = plan.places[1] and math.max(1, plan.places[1].gain) or 1
     if plan.places[1] and plan.places[1].gain <= 0 then maxG = 1 end
-    for i, r in ipairs(self.places) do
+    for i, r in ipairs(V.places) do
         local pl = plan.places[i]
         r.p = pl
         if pl then
@@ -718,7 +828,7 @@ function D:Refresh()
     end
 
     -- Puppe
-    for sid, b in pairs(self.doll) do
+    for sid, b in pairs(V.doll) do
         local r = plan.res[sid]
         b.r = r
         local tex = GetInventoryItemTexture and GetInventoryItemTexture("player", sid)
@@ -727,7 +837,7 @@ function D:Refresh()
         local c = TK.RankColor(r and r.rank)
         T.Box(b, { 0, 0, 0, 0.4 }, { c[1], c[2], c[3], 1 })
     end
-    self.mid:SetText(plan.bis .. Hx.dim .. "/" .. plan.all .. "|r")
+    V.mid:SetText(plan.bis .. Hx.dim .. "/" .. plan.all .. "|r")
     local cnt = { 0, 0, 0, 0, 0, 0 }
     for _, sid in ipairs(order) do
         local rk = plan.res[sid].rank
@@ -739,11 +849,11 @@ function D:Refresh()
     for i, l in ipairs(LG) do
         if cnt[i] > 0 then lines[#lines + 1] = Hex(TK.RankColor(l[1])) .. cnt[i] .. "  " .. l[2] .. "|r" end
     end
-    self.leg:SetText(table.concat(lines, "\n"))
+    V.leg:SetText(table.concat(lines, "\n"))
 
     -- Bereit? (nur Tank-Themen)
-    local rd = TK.Ready(s)
-    for i, fs in ipairs(self.ready) do
+    local rd = role == "fury" and TK.FuryReady(s) or TK.Ready(s)
+    for i, fs in ipairs(V.ready) do
         local e = rd[i]
         if e then
             local ic = (e.state == "ok" and "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t") or (e.state == "bad" and "|TInterface\\RaidFrame\\ReadyCheck-NotReady:12|t")

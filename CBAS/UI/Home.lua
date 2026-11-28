@@ -256,7 +256,7 @@ end
 
 -- Tank: Verteidigung, Schmetterschlaege, Verzauberungen (Tank/Tank.lua)
 local function TankRow()
-    return ns.Tank and ns.Tank.HomeRow() or nil
+    return ns.Tank and (ns.Tank.HomeRow() or (ns.Tank.FuryHomeRow and ns.Tank.FuryHomeRow())) or nil
 end
 
 local SOURCES = { GroupRow, AHRow, MageRow, TankRow, TrackerRow, CIHIRow, GScoutRow, LayerRow, UpdateRow, AddonsRow }

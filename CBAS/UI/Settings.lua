@@ -88,7 +88,7 @@ local CATS = {
     {
         id = "tank", name = "Warri",
         { section = "Lage" },
-        { label = "Warri-Tank-Zeile in der Lage", desc = "Zeigt auf Kriegern (oder mit Schild) Verteidigung bis krit-immun, Schmetterschläge, fehlende Verzauberungen und Reparatur.",
+        { label = "Warri-Zeile in der Lage", desc = "Je nach Skillung: Tank – Verteidigung bis krit-immun, Schmetterschläge; Fury – Treffer bis zum Cap, Waffenkunde, Krit. Dazu fehlende Verzauberungen und Reparatur.",
           get = function() return ns.Tank and ns.Tank.db().home end,
           set = function(v) if ns.Tank then ns.Tank.db().home = v; ns.Tank.Dirty() end end },
         { section = "Tank-Overlay" },

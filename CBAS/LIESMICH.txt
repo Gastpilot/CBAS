@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.32.3 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.33.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -388,6 +388,39 @@ WARRI (neu in 2.31.0, /crap warri)
   (dann Umschalt+Ziehen). Sperrt das Spiel Werte im Kampf, rechnet das
   Overlay mit deinen eigenen Zaubern weiter.
 
+WARRI › FURY (neu in 2.33.0, /crap fury, /crap fury gear)
+  Gegenstück zum Tank für Fury mit zwei Einhändern. Gilt in DD-Skillung
+  (Furor/Waffen); Dashboard, Lage-Zeile und BiS richten sich danach.
+- Dashboard Fury: Treffer-Balken mit den zwei Caps (8 % Fähigkeiten, 27 %
+  Auto-Angriffe), weiße Schläge der Haupthand als Mini-Tafel, Krit gegen
+  Krit-Cap, Waffenkunde, Waffen-Check; dazu wie beim Tank Upgrade-Kacheln,
+  "Wohin?", Ausrüstungs-Puppe (Fury-BiS) und "Bereit?".
+- Warri › Fury: drei Angriffstafeln von hinten – Fähigkeiten, Haupthand weiß,
+  Nebenhand weiß (mit Furious Precision). Grenzen:
+  · Treffer (Fähigkeiten) 8 % gegen Bosse – der wichtigste Cap.
+  · Treffer (Auto-Angriffe) 27 %: zwei Waffen geben den weißen Schlägen
+    19 % Verfehl-Strafe; darüber hinaus Bonus, kein Muss.
+  · Nebenhand mit Furious Precision (bis +10 %, nur Nebenhand).
+  · Waffenkunde 6,5 % – von hinten gibt es nur Ausweichen.
+  · Krit-Cap weiße Schläge: 100 % minus Verfehlen, Ausweichen und 40 %
+    gestreifte Schläge.
+  · Waffen: zwei Einhänder, Tempo; Wut je Schlag = Tempo × 3,46 (Haupthand)
+    bzw. × 1,73 (Nebenhand).
+  Rechts Werte (AP, Stärke, Krit, Treffer, Waffen, Tempo) und "Bereit für
+  Schaden?" (Berserkerhaltung, zwei Einhänder, Fläschchen/Elixier/Essen,
+  Schlachtruf, Macht, Könige, Wildnis, Verzauberungen, Reparatur, Talente).
+- Fury-Ausrüstung: dieselbe Tabelle wie beim Tank (Rang, Ziel, Gewinn,
+  verstellbare Spalten). Ausrichtung: "Caps zuerst" (Treffer bis 8 % voll,
+  bis 27 % noch etwas, Waffenkunde bis 6,5 %, dann Waffen-DPS, Stärke, Krit)
+  oder "Wowhead" (Original-Reihenfolge).
+- Liste: Wowhead "Fury Warrior DPS BiS" (Babyhoof), Pre-Raid, Stand 23.11.2026,
+  vom Autor selbst als spekulativ bezeichnet. Mehrere "BiS" je Platz sind dort
+  gleichwertig; Haupt- und Nebenhand dürfen dasselbe Teil sein (z. B. 2×
+  Persuader).
+- Werte-Quelle: Icy Veins "Forever Fury Warrior Stat Priority".
+- Die Seitenleiste wird automatisch etwas kompakter, wenn viele Unter-
+  ansichten da sind.
+
 WARRI › TANK (neu in 2.30.0, seit 2.30.1 im Reiter Warri; /crap warri oder /crap tank)
   Hilft beim Tanken mit dem Krieger (geht mit jedem Schild). Alle Werte kommen
   live aus dem Spiel, gerechnet wird mit den Classic-Formeln, auf denen Forever
@@ -651,6 +684,7 @@ BEFEHLE
 /crap tracker         Tracker öffnen (heute / diese Woche)
 /crap warri           Warri-Dashboard öffnen
 /crap tank            Warri › Tank (/crap tank gear = Tank-Ausrüstung)
+/crap fury            Warri › Fury (/crap fury gear = Fury-Ausrüstung)
 /crap hud             Tank-Overlay an/aus
 /crap warri check     Daten-Check zum Kopieren
 /crap raidscan        nächster Raid-Scan-Schritt

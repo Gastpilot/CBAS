@@ -105,10 +105,10 @@ print(" Kopf:", la.eval('function() local p='+TK+'.UpgradePlan() return p.res[1]
 for p in list(plan.places.values())[:4]: print("  Wohin:", p.name, p.n, p.gain)
 print("Dashboard:", run('CBAS.Suite:Toggle("warri")'), ev('CBAS.Suite.titleText:GetText()'))
 D=TK+'.Dash'
-for k in ['who','spec','role','roleSub','bisCap','pill','big','bigSub','tblLb','mid','leg']:
+for k in ['who','spec','role','roleSub','bisCap','pill','big','bigSub','tblLb','tv.mid','tv.leg']:
     print("  ",k,":", ev(D+'.'+k+':GetText()'))
-print("   Kachel1:", ev(D+'.tiles[1].slot:GetText()'), "|", ev(D+'.tiles[1].name:GetText()'), "|", ev(D+'.tiles[1].gain:GetText()'), "|", ev(D+'.tiles[1].where:GetText()'))
-print("   Wohin1:", ev(D+'.places[1].name:GetText()'), ev(D+'.places[1].info:GetText()'))
+print("   Kachel1:", ev(D+'.tv.tiles[1].slot:GetText()'), "|", ev(D+'.tv.tiles[1].name:GetText()'), "|", ev(D+'.tv.tiles[1].gain:GetText()'), "|", ev(D+'.tv.tiles[1].where:GetText()'))
+print("   Wohin1:", ev(D+'.tv.places[1].name:GetText()'), ev(D+'.tv.places[1].info:GetText()'))
 print("   Ansicht tank sichtbar:", ev(D+'.tankView:IsShown()'), ev(D+'.furyView:IsShown()'))
 print("Fury von Hand:", run(D+':SetMode("fury")'), ev(D+'.tankView:IsShown()'), ev(D+'.furyView:IsShown()'), ev(D+'.roleSub:GetText()'))
 la.execute('TABS={{"Waffen",5},{"Furor",31},{"Schutz",15}} INV[17]="|cff0070dd|Hitem:15010:0:0:0|h[Klinge]|h|r" '+TK+'.SpecDirty() '+TK+'.Dirty()')
@@ -123,7 +123,7 @@ print("Tank-Ansicht:", run('CBAS.Suite:Toggle("tank")'), ev('CBAS.Suite.titleTex
 # 2.31.1: Name, Schalter, Daten-Check
 la.execute('UnitFullName=function() return "Craphunt","Qt" end CBAS.Tank.SpecDirty()')
 print("Name:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.who:GetText()'), "|", ev(D+'.roleBtns[1]:GetText()'), "|", ev(D+'.roleSub:GetText()'))
-print("Bereit:", [ev(D+'.ready[%d]:GetText()'%i) for i in (1,2,3)])
+print("Bereit:", [ev(D+'.tv.ready[%d]:GetText()'%i) for i in (1,2,3)])
 print("Check:", run('SlashCmdList["CBAS"]("warri check")'), ev("CBAS.UI.exportFrame and CBAS.UI.exportFrame.eb:GetText():sub(1,120)"), ev('CBAS.db.tankDiag.cbas'), ev('CBAS.db.tankDiag.api.GetHitModifier'), ev('CBAS.db.tankDiag.items["Brust"]'))
 # 2.31.2: Spalten Rang/Ziel/Gewinn, Fraktion
 la.execute('UnitFactionGroup=function() return "Horde" end')
@@ -132,7 +132,7 @@ print("Horde-Beine:", [e[3] for e in la.eval('CBAS.Tank.ListFor("legs")').values
 print("Ausrüstung:", run('CBAS.Suite:Toggle("tankgear")'))
 for i in (1,2,9,11,12,16,17):
     print("  ", ev(G+'.rows[%d].slot:GetText()'%i), "|", ev(G+'.rows[%d].item:GetText()'%i), "|", ev(G+'.rows[%d].rank:GetText()'%i), "|", ev(G+'.rows[%d].bis:GetText()'%i), "|", ev(G+'.rows[%d].gain:GetText()'%i))
-print("Dash:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.tiles[1].gain:GetText()'), "|", ev(D+'.tiles[1].name:GetText()'), "|", ev(D+'.places[1].info:GetText()'))
+print("Dash:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.tv.tiles[1].gain:GetText()'), "|", ev(D+'.tv.tiles[1].name:GetText()'), "|", ev(D+'.tv.places[1].info:GetText()'))
 # 2.31.3: Anlegen-Werte aus dem Tooltip, kein "besser als die Liste"
 la.execute('''C_TooltipInfo={GetHyperlink=function(l) if l:find("15003") then return {lines={{leftText="Turmschild"},{leftText="Anlegen: Erhöht Verteidigung um 7."},{leftText="+40 Blockwert"}}} end return {lines={}} end}''')
 print("Schild-Werte:", dict(la.eval('CBAS.Tank.ItemStats("|Hitem:15003:0:0:0|h")').items()))
@@ -144,7 +144,7 @@ for f in ("surv","bal","threat","wowhead"):
     print("Fokus", f, ":", [(r.slot, r.cand[3], r.gain and round(r.gain,1)) for r in list(pl.ups.values())[:4]], "| Proj:", round(pl.proj["def"],1), "/", pl.proj.defCap, round(pl.proj.hit,2), "/", pl.proj.hitCap)
 la.execute('CBAS.Tank.db().focus=nil')
 print("Proj-Text:", ev('CBAS.Tank.ProjText(CBAS.Tank.UpgradePlan().proj)'))
-print("Dash:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.proj:GetText()'), "|", ev(D+'.tiles[1].gain:GetText()'))
+print("Dash:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.tv.proj:GetText()'), "|", ev(D+'.tv.tiles[1].gain:GetText()'))
 la.execute('''
 SPELLKNOWN={[2565]="Schildblock",[6572]="Rache",[23922]="Schildschlag",[7386]="Rüstung zerreißen",[6343]="Donnerknall",[12975]="Letztes Gefecht",[871]="Schildwall"}
 C_Spell=C_Spell or {}
@@ -197,3 +197,44 @@ TT={{2,3},{0,5,5},{5,5,5,5,3,1}} GetNumTalents=function(t) return #TT[t] end Get
 sp=la.eval('CBAS.Tank.Spec(true)'); print("Einzeltalente:", sp.main, sp.points, sp.role, sp.src)
 la.execute('IsPlayerSpell=nil GetNumTalentTabs=nil')
 print("nichts:", la.eval('CBAS.Tank.Spec(true)'))
+# 2.33.0: Fury
+la.execute('''
+TABS={{"Waffen",5},{"Furor",31},{"Schutz",15}}
+GetNumTalentTabs=function() return 3 end GetTalentTabInfo=function(i) return i*10,TABS[i][1],"x",123,TABS[i][2] end
+FT={{"Furious Precision",3,3},{"Blutdurst",1,1},{"Schlaghagel",3,5}}
+GetNumTalents=function(t) return t==2 and #FT or 0 end
+GetTalentInfo=function(t,i) if t~=2 then return nil end local x=FT[i] return x[1],"",1,1,x[2],x[3] end
+INV[16]="|cffa335ee|Hitem:22384:1900:0:0|h[Persuader]|h|r"
+INV[17]="|cff0070dd|Hitem:871:0:0:0|h[Flurry Axe]|h|r"
+GetItemInfoInstant=function(l) if l:find("15003") then return 15003,"a","b","INVTYPE_SHIELD" end if l:find("22384") or l:find("871") then return 1,"w","x","INVTYPE_WEAPON" end return 1,"x","y","INVTYPE_CHEST" end
+UnitAttackSpeed=function() return 2.7,1.5 end
+GetHitModifier=function() return 6 end GetExpertisePercent=function() return 3 end GetCritChance=function() return 24 end
+AURAS={"Schlachtruf","Segen der Könige","Satt"}
+GetShapeshiftForm=function() return 3 end GetShapeshiftFormInfo=function() return "i",true,true,2458 end
+STATS["22384"]={ITEM_MOD_DAMAGE_PER_SECOND_SHORT=45.5,ITEM_MOD_STRENGTH_SHORT=10}
+STATS["12640"]={ITEM_MOD_STRENGTH_SHORT=18,ITEM_MOD_HIT_RATING_SHORT=2,ITEM_MOD_CRIT_RATING_SHORT=2}
+''')
+la.execute('CBAS.Tank.SpecDirty() CBAS.Tank.Dirty()')
+print("Fury Skillung:", la.eval('CBAS.Tank.SpecRole()'))
+fs=la.eval('CBAS.Tank.FuryStats()'); print("FuryStats:", fs.dw, fs.mhSpeed, fs.ohSpeed, fs.fp, fs.fpRank, fs.hit, fs.exp)
+for k in ("yellow","mh","oh"):
+    t=la.eval('CBAS.Tank.FuryTable(CBAS.Tank.FuryStats(),63,"%s")'%k); print(" Tafel",k,{x:round(t[x],2) for x in ["miss","dodge","glance","crit","hit"]})
+for e in la.eval('CBAS.Tank.FuryBreakpoints(CBAS.Tank.FuryStats(),63)').values(): print(" Grenze:", e.name, e.now, "/", e.goal, bool(e.ok), "|", e.miss)
+print(" Bereit:", [(e.state,e.text) for e in la.eval('CBAS.Tank.FuryReady(CBAS.Tank.FuryStats())').values()])
+pl=la.eval('CBAS.Tank.UpgradePlan(nil,"fury")'); print(" Fury-Plan:", pl.focus, pl.bis, "/", pl.all, [(r.slot, r.cand[3]) for r in list(pl.ups.values())[:5]])
+print(" MH:", la.eval('function() local p=CBAS.Tank.UpgradePlan(nil,"fury") return p.res[16].rank, p.res[17].rank end')())
+print("Lage:", ev('CBAS.Tank.FuryHomeRow().title'), "|", ev('CBAS.Tank.FuryHomeRow().detail'))
+print("Dashboard:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.furyView:IsShown()'), ev(D+'.fc.big:GetText()'), "|", ev(D+'.fc.bigSub:GetText()'))
+print("  ", ev(D+'.fc.tblLb:GetText()'), "|", ev(D+'.fc.kpi[1].v:GetText()'), ev(D+'.fc.kpi[3].l:GetText()'))
+print("  Kachel:", ev(D+'.fv.tiles[1].name:GetText()'), ev(D+'.fv.tiles[1].gain:GetText()'), "| proj:", ev(D+'.fv.proj:GetText()'))
+print("  bisCap:", ev(D+'.bisCap:GetText()'), "| Bereit1:", ev(D+'.fv.ready[1]:GetText()'))
+print("Fury-Ansicht:", run('CBAS.Suite:Toggle("fury")'), ev('CBAS.Suite.titleText:GetText()'), "|", ev('CBAS.Tank.FuryUI.head:GetText()'))
+print("  sub:", ev('CBAS.Tank.FuryUI.sub:GetText()'))
+print("  Grenze1:", ev('CBAS.Tank.FuryUI.bp[1].name:GetText()'), ev('CBAS.Tank.FuryUI.bp[1].note:GetText()'))
+print("Fury-Ausrüstung:", run('CBAS.Suite:Toggle("furygear")'), ev('CBAS.Suite.titleText:GetText()'))
+FG='CBAS.Tank.UI.FG'
+for i in (1,15,16):
+    print("  ", ev(FG+'.rows[%d].slot:GetText()'%i), "|", ev(FG+'.rows[%d].item:GetText()'%i), "|", ev(FG+'.rows[%d].rank:GetText()'%i), "|", ev(FG+'.rows[%d].bis:GetText()'%i), "|", ev(FG+'.rows[%d].stats:GetText()'%i))
+print("  Summe:", ev(FG+'.sum:GetText()'))
+print("Slash fury gear:", run('SlashCmdList["CBAS"]("fury gear")'), ev('CBAS.Suite.titleText:GetText()'))
+print("Tank-Ausrüstung noch ok:", run('CBAS.Suite:Toggle("tankgear")'), ev(G+'.rows[16].slot:GetText()'))

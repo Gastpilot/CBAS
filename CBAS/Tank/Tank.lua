@@ -235,16 +235,30 @@ TK.SLOTS = {
     { id = 17, name = "Schild", ench = "yes", tip = "+7 Ausdauer" },
     { id = 18, name = "Fernkampf" },
 }
+-- Fury: andere Verzauberungs-Tipps, Haupt-/Nebenhand statt Waffe/Schild
+TK.SLOTS_FURY = {}
+local FURY_TIP = { [1] = "Arkanum (z. B. +1 % Tempo) oder Ruf-Verzauberung", [3] = "Ruf-Verzauberung (Angriffskraft)",
+    [15] = "+3 Beweglichkeit", [5] = "+4 alle Werte", [9] = "+9 Stärke", [10] = "+7 Stärke oder +7 Beweglichkeit",
+    [7] = "Arkanum (wie Kopf)", [8] = "+7 Beweglichkeit", [16] = "Kreuzfahrer", [17] = "Kreuzfahrer" }
+for _, sl in ipairs(TK.SLOTS) do
+    local c = { id = sl.id, name = sl.name, ench = sl.ench, tip = FURY_TIP[sl.id] or sl.tip }
+    if sl.id == 16 then c.name = "Haupthand" end
+    if sl.id == 17 then c.name = "Nebenhand" end
+    TK.SLOTS_FURY[#TK.SLOTS_FURY + 1] = c
+end
+function TK.SlotsFor(role) return role == "fury" and TK.SLOTS_FURY or TK.SLOTS end
 
 -- Werte-Schluessel aus GetItemStats auf Kurznamen abbilden
 local STAT_KEYS = {
+    { "DAMAGE_PER_SECOND", "wdps" }, { "ATTACK_POWER", "ap" },
     { "STAMINA", "sta" }, { "DEFENSE", "def" }, { "DODGE", "dodge" }, { "PARRY", "parry" },
     { "BLOCK_VALUE", "bv" }, { "BLOCK", "block" }, { "RESISTANCE0", "armor" }, { "HIT", "hit" },
     { "EXPERTISE", "exp" }, { "STRENGTH", "str" }, { "AGILITY", "agi" }, { "CRIT", "crit" },
 }
-TK.STAT_SHORT = { sta = "Ausd.", def = "Vert.", dodge = "Ausw.", parry = "Par.", block = "Block", bv = "Blockw.",
+TK.STAT_SHORT = { wdps = "DPS", ap = "AP", sta = "Ausd.", def = "Vert.", dodge = "Ausw.", parry = "Par.", block = "Block", bv = "Blockw.",
     armor = "Rüst.", hit = "Treff.", exp = "Wfk.", str = "Stä.", agi = "Bew.", crit = "Krit" }
-TK.STAT_ORDER = { "sta", "def", "dodge", "parry", "block", "bv", "armor", "hit", "exp", "str", "agi", "crit" }
+TK.STAT_ORDER = { "sta", "def", "dodge", "parry", "block", "bv", "armor", "hit", "exp", "str", "agi", "crit", "ap", "wdps" }
+TK.STAT_ORDER_FURY = { "wdps", "hit", "exp", "crit", "str", "agi", "ap", "sta" }
 local TANKY = { sta = true, def = true, dodge = true, parry = true, block = true, bv = true }
 
 -- "Anlegen:"-Effekte aus dem Tooltip-Text (de/en), nur Werte mit fester Zahl
@@ -313,10 +327,11 @@ local function Enchant(link)
 end
 TK.Enchant = Enchant
 
-function TK.Gear()
+local DPSY = { hit = true, exp = true, crit = true, str = true, agi = true, ap = true, wdps = true }
+function TK.Gear(role)
     local rows, sum = {}, {}
     local missing, missOpt, repair = 0, 0, nil
-    for _, sl in ipairs(TK.SLOTS) do
+    for _, sl in ipairs(TK.SlotsFor(role)) do
         local r = { slot = sl }
         local link = GetInventoryItemLink and GetInventoryItemLink("player", sl.id)
         r.link = link
@@ -333,10 +348,11 @@ function TK.Gear()
             r.stats = TK.ItemStats(link)
             for k, v in pairs(r.stats) do sum[k] = (sum[k] or 0) + v end
             r.enchant = Enchant(link)
-            if sl.ench == "yes" and not r.enchant and not (sl.id == 17 and not TK.HasShield()) then missing = missing + 1; r.needEnchant = true end
+            local skip17 = sl.id == 17 and ((role ~= "fury" and not TK.HasShield()) or (role == "fury" and TK.HasShield()))
+            if sl.ench == "yes" and not r.enchant and not skip17 then missing = missing + 1; r.needEnchant = true end
             if sl.ench == "opt" and not r.enchant then missOpt = missOpt + 1; r.optEnchant = true end
             local tanky = false
-            for k in pairs(TANKY) do if r.stats[k] then tanky = true end end
+            for k in pairs(role == "fury" and DPSY or TANKY) do if r.stats[k] then tanky = true end end
             r.tanky = tanky
             if GetInventoryItemDurability then
                 local ok, cur, max = pcall(GetInventoryItemDurability, sl.id)
@@ -513,7 +529,7 @@ function TK.HomeRow()
     cache, cacheT = r, now
     return r
 end
-function TK.Dirty() cache = nil end
+function TK.Dirty() cache = nil; if TK.FuryDirty then TK.FuryDirty() end end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
