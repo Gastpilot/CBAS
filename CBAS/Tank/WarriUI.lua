@@ -415,10 +415,25 @@ function D:BuildCommon(p, role, V)
     local T = ns.T
     local C = T.C
     -- Upgrade-Kacheln
-    local uc = Cap(p, "Nächste große Upgrades")
-    uc:SetPoint("TOPLEFT", 16, -272)
-    V.focusBtns = TK.FocusButtons(p, 16 + LEFT_W - #TK.FocusOrder(role) * 70 + 4, -266, 66, role)
-    local proj = FS(p, "GameFontHighlightSmall")
+    -- Umschalter unten links: Upgrades | Consumables
+    local up = CreateFrame("Frame", nil, p)
+    up:SetAllPoints(p)
+    V.upView = up
+    local cv = CreateFrame("Frame", nil, p)
+    cv:SetAllPoints(p)
+    V.consView = cv
+    V.tabs = {}
+    for i, tb in ipairs({ { "up", "Upgrades" }, { "cons", "Consumables" } }) do
+        local b = T.Button(p, tb[2], i == 1 and 84 or 132, 20, "normal")
+        b:SetPoint("TOPLEFT", 16 + (i - 1) * 88, -266)
+        b.key = tb[1]
+        b:SetScript("OnClick", function() TK.db().dpanel = tb[1]; D:Refresh() end)
+        T.Tip(b, tb[2], i == 1 and "Nächste große Upgrades und wo du sie holst." or "Alle Consumables für diese Rolle: aktiv, in den Taschen oder fehlt. Gold markiert = Raid-Satz.")
+        V.tabs[i] = b
+    end
+    self:BuildCons(cv, role, V)
+    V.focusBtns = TK.FocusButtons(up, 16 + LEFT_W - #TK.FocusOrder(role) * 70 + 4, -266, 66, role)
+    local proj = FS(up, "GameFontHighlightSmall")
     proj:SetPoint("TOPLEFT", 16, -378)
     proj:SetWidth(LEFT_W)
     proj:SetWordWrap(false)
@@ -426,7 +441,7 @@ function D:BuildCommon(p, role, V)
     V.tiles = {}
     local TW = (LEFT_W - 16) / 3
     for i = 1, 3 do
-        local t = T.Card(p)
+        local t = T.Card(up)
         t:SetPoint("TOPLEFT", 16 + (i - 1) * (TW + 8), -288)
         t:SetSize(TW, 84)
         Clickable(t, V.gearTarget)
@@ -466,13 +481,13 @@ function D:BuildCommon(p, role, V)
         t:HookScript("OnLeave", GameTooltip_Hide)
         V.tiles[i] = t
     end
-    local none = FS(p, "GameFontDisable")
+    local none = FS(up, "GameFontDisable")
     none:SetPoint("TOPLEFT", 28, -324)
     none:SetText("Alles BiS – nichts mehr zu holen vor dem Raid.")
     V.none = none
 
     -- Wohin?
-    local wc = T.Card(p)
+    local wc = T.Card(up)
     wc:SetPoint("TOPLEFT", 16, -394)
     wc:SetSize(LEFT_W, 146)
     local wcap = Cap(wc, "Wohin? – Fundorte nach Gewinn")
@@ -576,6 +591,142 @@ function D:BuildCommon(p, role, V)
         fs:SetWordWrap(false)
         V.ready[i] = fs
     end
+end
+
+-- Consumables-Karte (unten links, statt Upgrades)
+local CONS_LH, CONS_TOP, CONS_H = 13, -42, 248
+function D:BuildCons(p, role, V)
+    local T = ns.T
+    local C = T.C
+    local cc = T.Card(p)
+    cc:SetPoint("TOPLEFT", 16, -292)
+    cc:SetSize(LEFT_W, CONS_H)
+    local cap = Cap(cc, role == "fury" and "Consumables · Fury" or "Consumables · Tank")
+    cap:SetPoint("TOPLEFT", 14, -10)
+    local sum = FS(cc, "GameFontHighlightSmall")
+    sum:SetPoint("TOPLEFT", 14, -25)
+    sum:SetWidth(LEFT_W - 28)
+    sum:SetWordWrap(false)
+    local leg = FS(cc, "GameFontDisableSmall")
+    leg:SetPoint("TOPRIGHT", -14, -11)
+    leg:SetJustifyH("RIGHT")
+    leg:SetText(T.HEX.ok .. "grün = aktiv|r  ·  Zahl = in Taschen  ·  " .. Hex(GOLD) .. "gold = Raid-Satz|r")
+    local CW = (LEFT_W - 28 - 20) / 3
+    local rows, heads = {}, {}
+    for i = 1, 52 do
+        local r = CreateFrame("Frame", nil, cc)
+        r:SetSize(CW, CONS_LH)
+        r.core = r:CreateTexture(nil, "ARTWORK")
+        r.core:SetTexture(T.WHITE)
+        r.core:SetSize(2, CONS_LH - 2)
+        r.core:SetPoint("LEFT", 0, 0)
+        r.core:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.95)
+        r.ic = r:CreateTexture(nil, "ARTWORK")
+        r.ic:SetSize(11, 11)
+        r.ic:SetPoint("LEFT", 5, 0)
+        r.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        r.val = FS(r, "GameFontHighlightSmall")
+        r.val:SetPoint("RIGHT", 0, 0)
+        r.val:SetJustifyH("RIGHT")
+        r.val:SetWidth(50)
+        r.name = FS(r, "GameFontHighlightSmall")
+        r.name:SetPoint("LEFT", 20, 0)
+        r.name:SetPoint("RIGHT", r.val, "LEFT", -2, 0)
+        r.name:SetWordWrap(false)
+        r:EnableMouse(true)
+        r:SetScript("OnEnter", function(s)
+            local e = s.e
+            if not e then return end
+            GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+            if e.id and GameTooltip.SetItemByID then
+                local ok = pcall(GameTooltip.SetItemByID, GameTooltip, e.id)
+                if not ok then GameTooltip:SetText(e.name, 1, 1, 1) end
+            else
+                GameTooltip:SetText(e.name, 1, 1, 1)
+            end
+            GameTooltip:AddLine(" ")
+            if e.fx then GameTooltip:AddLine("CBAS: " .. e.fx, C.accentHi[1], C.accentHi[2], C.accentHi[3], true) end
+            if e.note then GameTooltip:AddLine(e.note, C.dim[1], C.dim[2], C.dim[3], true) end
+            local st = e.state == "active" and ("aktiv" .. (TK.Cons.Left(e.left) and (" – noch " .. TK.Cons.Left(e.left)) or ""))
+                or (e.special and "nicht aktiv") or (e.count and e.count > 0 and ("in den Taschen: " .. e.count)) or "nicht in den Taschen"
+            GameTooltip:AddLine(st, 1, 1, 1)
+            if e.core then GameTooltip:AddLine("Raid-Satz: " .. e.core .. (e.core == "Fläschchen" and " (eins davon)" or ""), GOLD[1], GOLD[2], GOLD[3]) end
+            if not e.special and not e.id then GameTooltip:AddLine("Noch ohne Item-ID – CBAS erkennt es am Namen, sobald es in deinen Taschen liegt.", C.dim[1], C.dim[2], C.dim[3], true) end
+            GameTooltip:AddLine("Quelle: " .. TK.Cons.SOURCE, C.dim[1], C.dim[2], C.dim[3])
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
+        r:Hide()
+        rows[i] = r
+    end
+    for i = 1, 8 do
+        local h = FS(cc, "GameFontNormalSmall", C.accentHi)
+        h:Hide()
+        heads[i] = h
+    end
+    V.cons = { card = cc, sum = sum, rows = rows, heads = heads, CW = CW }
+end
+
+-- Status lesen (auch fuer die Zahl am Umschalter) und, wenn sichtbar, die Karte fuellen
+function D:RefreshCons(V, role, show)
+    local T = ns.T
+    local C, Hx = T.C, T.HEX
+    local list, sum = TK.Cons.Status(role)
+    local col = sum.ok >= sum.all and Hx.ok or (sum.ok >= sum.all - 2 and Hx.warn or Hx.bad)
+    V.tabs[2]:SetText("Consumables " .. col .. sum.ok .. "/" .. sum.all .. "|r")
+    if not show then return sum end
+    local K = V.cons
+    K.sum:SetText("Raid-Satz " .. col .. sum.ok .. "/" .. sum.all .. "|r" .. Hx.dim .. " dabei · " .. sum.active .. " aktiv|r"
+        .. (#sum.missing > 0 and (Hx.dim .. " · fehlt: |r" .. Hx.warn .. table.concat(sum.missing, ", ") .. "|r") or ""))
+    local maxL = math.floor((CONS_H + CONS_TOP - 6) / CONS_LH)
+    local c, l, ri, hi = 0, 0, 0, 0
+    local function pos(f, x0)
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", K.card, "TOPLEFT", 14 + c * (K.CW + 10) + (x0 or 0), CONS_TOP - l * CONS_LH)
+    end
+    local byCat = {}
+    for _, e in ipairs(list) do byCat[e.cat] = byCat[e.cat] or {}; table.insert(byCat[e.cat], e) end
+    for _, cat in ipairs(TK.Cons.CATS) do
+        local items = byCat[cat.key]
+        if items then
+            if l > 0 and l + 2 > maxL then c, l = c + 1, 0 end
+            hi = hi + 1
+            local h = K.heads[hi]
+            if h then pos(h); h:SetText(T.Upper(cat.name)); h:Show() end
+            l = l + 1
+            for _, e in ipairs(items) do
+                if l >= maxL then c, l = c + 1, 0 end
+                ri = ri + 1
+                local r = K.rows[ri]
+                if not r then break end
+                r.e = e
+                pos(r)
+                r.core:SetShown(e.core ~= nil)
+                local tex
+                if e.special == "fed" then tex = "Interface\\Icons\\INV_Misc_Food_14"
+                elseif e.special then tex = "Interface\\Icons\\INV_Stone_SharpeningStone_05"
+                elseif e.id then tex = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(e.id)) or (GetItemIcon and GetItemIcon(e.id)) end
+                r.ic:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+                r.ic:SetDesaturated(e.state == "none")
+                local left = TK.Cons.Left(e.left)
+                if e.state == "active" then
+                    r.name:SetText(Hx.ok .. e.name .. "|r")
+                    r.val:SetText(Hx.ok .. (left or "aktiv") .. "|r")
+                elseif e.state == "have" then
+                    r.name:SetText(e.name)
+                    r.val:SetText(e.count .. " St.")
+                else
+                    r.name:SetText(Hx.dim .. e.name .. "|r")
+                    r.val:SetText(Hx.dim .. ((e.special == "oh" and e.noOH) and "keine" or "–") .. "|r")
+                end
+                r:Show()
+                l = l + 1
+            end
+        end
+    end
+    for i = ri + 1, #K.rows do K.rows[i]:Hide(); K.rows[i].e = nil end
+    for i = hi + 1, #K.heads do K.heads[i]:Hide() end
+    return sum
 end
 
 function D:CreateFury(v)
@@ -780,6 +931,12 @@ function D:RefreshCommon(V, role, s, plan)
     local T = ns.T
     local C, Hx = T.C, T.HEX
     local order = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
+    -- Umschalter Upgrades | Consumables
+    local pan = TK.db().dpanel == "cons" and "cons" or "up"
+    for _, b in ipairs(V.tabs) do T.SetActive(b, b.key == pan) end
+    V.upView:SetShown(pan == "up")
+    V.consView:SetShown(pan == "cons")
+    self:RefreshCons(V, role, pan == "cons")
     -- Upgrades
     for i, t in ipairs(V.tiles) do
         local r = plan.ups[i]

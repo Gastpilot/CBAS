@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.33.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.34.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -340,6 +340,20 @@ WARRI (neu in 2.31.0, /crap warri)
   "Nächste große Upgrades" (3 Kacheln: Teil, Rang, Gewinn, Fundort);
   "Wohin?" = Fundorte (Dungeon, Händler, Ruf, Beruf ...) nach Gewinn sortiert;
   Ausrüstungs-Puppe mit Symbolen, Rahmen in Rang-Farbe.
+- Consumables (2.34.0): im Dashboard unten links Umschalter Upgrades |
+  Consumables (am Knopf steht der Raid-Satz, z. B. 6/8). Tank und Fury haben
+  je ihre eigene Liste: Fläschchen, Elixiere, Tränke, Essen, Waffe, (Fury:
+  Jujus/R.O.I.D.S.) und Sprengstoff. Jede Zeile zeigt grün + Restzeit =
+  aktiv, "N St." = so viele in den Taschen, grau = fehlt. Satt-Buff und
+  Wetzsteine auf Haupt-/Nebenhand liest CBAS direkt. Gold markierte Zeilen
+  sind der Raid-Satz (z. B. Tank: Fläschchen, Rüstungs- und Leben-Elixier,
+  Steinschild, Wuttrank, Heiltrank, Freie Aktion, Essen, Waffenstein; bei den
+  Fläschchen reicht eins). Maus drauf = echter Spiel-Tooltip des Items plus
+  CBAS-Hinweis (z. B. Natürliche Fläschchen nur in Hyjal/Barrow Deeps mit
+  Bonus). CBAS liest nur – es benutzt, kauft oder schreibt nichts.
+  Liste: conquestcapped (26.11.2026); Wowhead hat für Forever noch keine
+  Stufe-60-Liste für Schutz/Furor. Items ohne bekannte ID erkennt CBAS am
+  Namen, sobald sie in deinen Taschen liegen, und merkt sich die ID.
 - Pre-BiS-Liste: Wowhead (Riyani), Phase 1 Pre-Raid, Stand 22.11.2026.
   Ränge: BiS (gold), sehr gut (grün), gut (blau), Option (grau), nicht in der
   Liste (gelb). Gewinn in Tank-Punkten = gewichtete Werte (Verteidigung 1,5,
