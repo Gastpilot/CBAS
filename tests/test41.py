@@ -99,10 +99,10 @@ sp=la.eval(TK+'.Spec(true)')
 print("Skillung:", sp.main, sp.points, sp.role)
 plan=la.eval('function() return '+TK+'.UpgradePlan() end')()
 print("Pre-BiS:", plan.bis, "/", plan.all, "gut+", plan.good)
-for r in list(plan.ups.values())[:5]: print("  Upgrade:", r.slot, r.cand[3], "|", r.cand[4], "|", la.eval(TK+'.Where')(r.cand[4]), round(r.gain,1), bool(r.exact))
+for r in list(plan.ups.values())[:5]: print("  Upgrade:", r.slot, r.cand[3], "|", r.cand[4], "|", la.eval(TK+'.Where')(r.cand[4]), r.gain, r.jump, bool(r.exact))
 print(" Ring2:", la.eval('function() local p='+TK+'.UpgradePlan() return p.res[12].rank, p.res[12].cand and p.res[12].cand[3] end')())
 print(" Kopf:", la.eval('function() local p='+TK+'.UpgradePlan() return p.res[1].rank, p.res[1].cand end')())
-for p in list(plan.places.values())[:4]: print("  Wohin:", p.name, p.n, round(p.gain,1))
+for p in list(plan.places.values())[:4]: print("  Wohin:", p.name, p.n, p.gain)
 print("Dashboard:", run('CBAS.Suite:Toggle("warri")'), ev('CBAS.Suite.titleText:GetText()'))
 D=TK+'.Dash'
 for k in ['who','spec','role','roleSub','bisCap','pill','big','bigSub','tblLb','mid','leg']:
@@ -125,3 +125,11 @@ la.execute('UnitFullName=function() return "Craphunt","Qt" end CBAS.Tank.SpecDir
 print("Name:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.who:GetText()'), "|", ev(D+'.roleBtns[1]:GetText()'), "|", ev(D+'.roleSub:GetText()'))
 print("Bereit:", [ev(D+'.ready[%d]:GetText()'%i) for i in (1,2,3)])
 print("Check:", run('SlashCmdList["CBAS"]("warri check")'), ev("CBAS.UI.exportFrame and CBAS.UI.exportFrame.eb:GetText():sub(1,120)"), ev('CBAS.db.tankDiag.cbas'), ev('CBAS.db.tankDiag.api.GetHitModifier'), ev('CBAS.db.tankDiag.items["Brust"]'))
+# 2.31.2: Spalten Rang/Ziel/Gewinn, Fraktion
+la.execute('UnitFactionGroup=function() return "Horde" end')
+print("Horde-Ringe:", [e[3] for e in la.eval('CBAS.Tank.ListFor("ring")').values()][:5])
+print("Horde-Beine:", [e[3] for e in la.eval('CBAS.Tank.ListFor("legs")').values()][:3])
+print("Ausrüstung:", run('CBAS.Suite:Toggle("tankgear")'))
+for i in (1,2,9,11,12,16,17):
+    print("  ", ev(G+'.rows[%d].slot:GetText()'%i), "|", ev(G+'.rows[%d].item:GetText()'%i), "|", ev(G+'.rows[%d].rank:GetText()'%i), "|", ev(G+'.rows[%d].bis:GetText()'%i), "|", ev(G+'.rows[%d].gain:GetText()'%i))
+print("Dash:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.tiles[1].gain:GetText()'), "|", ev(D+'.tiles[1].name:GetText()'), "|", ev(D+'.places[1].info:GetText()'))

@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.31.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.31.2 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -341,15 +341,18 @@ WARRI (neu in 2.31.0, /crap warri)
   Ränge: BiS (gold), sehr gut (grün), gut (blau), Option (grau), nicht in der
   Liste (gelb). Gewinn in Tank-Punkten = gewichtete Werte (Verteidigung 1,5,
   Ausweichen 1,2, Parieren 1,1, Ausdauer 1, Beweglichkeit/Blocken 0,6, Stärke/
-  Treffer 0,5, Blockwert 0,3, Rüstung 0,06). "~" = geschätzt, solange das Spiel
-  die Werte des Teils noch nicht geladen hat.
+  Treffer 0,5, Blockwert 0,3, Rüstung 0,06). Solange das Spiel die Werte eines
+  Teils noch nicht geladen hat, steht dort "Werte laden" statt einer Zahl.
 - Daten-Check (2.31.1): /crap warri check öffnet kurz das Charakterfenster,
   liest die echten Spielwerte (auch die Texte aus dem Charakterfenster und die
   Rohwerte jedes Teils) und zeigt sie in einem Textfenster. Strg+A, Strg+C und
   bei Claude einfügen – damit wird jede Zahl in Warri mit dem Spiel abgeglichen.
-- Tank-Ausrüstung hat jetzt die Spalte "Pre-BiS · nächstes Upgrade" (Rang des
-  getragenen Teils, sonst bestes fehlendes Teil mit Fundort und Gewinn). Maus
-  drauf zeigt die ganze Liste für den Platz.
+- Tank-Ausrüstung (2.31.2): Spalten "Rang" (wo dein Teil in der Pre-BiS-
+  Liste steht, – = nicht drin), "Ziel (Pre-BiS)" (bestes Teil der Liste, das
+  dir noch fehlt, mit Fundort; Ringe/Schmuck je Platz ein anderes) und
+  "Gewinn" (Tank-Punkte mehr als jetzt – nur aus echten Werten; "lädt" =
+  das Spiel holt die Werte des Teils gerade). Teile der anderen Fraktion
+  werden nicht vorgeschlagen. Maus drauf = ganze Liste für den Platz.
 
 WARRI › TANK (neu in 2.30.0, seit 2.30.1 im Reiter Warri; /crap warri oder /crap tank)
   Hilft beim Tanken mit dem Krieger (geht mit jedem Schild). Alle Werte kommen

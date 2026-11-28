@@ -362,8 +362,9 @@ function G:Create(p)
     local top = Small(p, "GameFontHighlightSmall", C.dim[1], C.dim[2], C.dim[3])
     top:SetPoint("TOPLEFT", 16, -38)
     top:SetPoint("RIGHT", -16, 0)
-    top:SetText("Jeder Platz mit Tank-Werten, Rang in der Pre-BiS-Liste (" .. TK.BIS_SOURCE .. ") und dem nächsten Upgrade. Maus drauf = Gegenstand + ganze Liste.")
-    local heads = { { "Platz", 16 }, { "Gegenstand", 90 }, { "St.", 268 }, { "Tank-Werte", 298 }, { "Verz.", 494 }, { "Pre-BiS · nächstes Upgrade", 552 }, { "Halt.", 806 } }
+    top:SetText("Rang = wo dein Teil in der Pre-BiS-Liste steht (– = nicht drin). Ziel = bestes Teil der Liste, das dir noch fehlt. Gewinn = Tank-Punkte mehr als jetzt. Quelle: " .. TK.BIS_SOURCE .. ".")
+    top:SetWordWrap(true)
+    local heads = { { "Platz", 16 }, { "Getragen", 86 }, { "Rang", 252 }, { "St.", 306 }, { "Tank-Werte", 332 }, { "Verz.", 502 }, { "Ziel (Pre-BiS)", 548 }, { "Gewinn", 742 }, { "Halt.", 800 } }
     for _, h in ipairs(heads) do
         local fs = Small(p, "GameFontNormalSmall", C.accentHi[1], C.accentHi[2], C.accentHi[3])
         fs:SetPoint("TOPLEFT", h[2], -58)
@@ -384,13 +385,15 @@ function G:Create(p)
         rk:SetPoint("TOPLEFT")
         rk:SetPoint("BOTTOMLEFT")
         r.rk = rk
-        r.slot = Small(r, "GameFontDisableSmall"); r.slot:SetPoint("LEFT", 8, 0); r.slot:SetWidth(66)
-        r.item = Small(r, "GameFontHighlightSmall"); r.item:SetPoint("LEFT", 74, 0); r.item:SetWidth(176); r.item:SetWordWrap(false)
-        r.ilvl = Small(r, "GameFontHighlightSmall"); r.ilvl:SetPoint("LEFT", 252, 0); r.ilvl:SetWidth(28)
-        r.stats = Small(r, "GameFontHighlightSmall"); r.stats:SetPoint("LEFT", 282, 0); r.stats:SetWidth(194); r.stats:SetWordWrap(false)
-        r.ench = Small(r, "GameFontHighlightSmall"); r.ench:SetPoint("LEFT", 478, 0); r.ench:SetWidth(56); r.ench:SetWordWrap(false)
-        r.bis = Small(r, "GameFontHighlightSmall"); r.bis:SetPoint("LEFT", 536, 0); r.bis:SetWidth(250); r.bis:SetWordWrap(false)
-        r.dur = Small(r, "GameFontHighlightSmall"); r.dur:SetPoint("LEFT", 790, 0); r.dur:SetWidth(38)
+        r.slot = Small(r, "GameFontDisableSmall"); r.slot:SetPoint("LEFT", 8, 0); r.slot:SetWidth(62)
+        r.item = Small(r, "GameFontHighlightSmall"); r.item:SetPoint("LEFT", 70, 0); r.item:SetWidth(162); r.item:SetWordWrap(false)
+        r.rank = Small(r, "GameFontHighlightSmall"); r.rank:SetPoint("LEFT", 236, 0); r.rank:SetWidth(52); r.rank:SetWordWrap(false)
+        r.ilvl = Small(r, "GameFontHighlightSmall"); r.ilvl:SetPoint("LEFT", 290, 0); r.ilvl:SetWidth(24)
+        r.stats = Small(r, "GameFontHighlightSmall"); r.stats:SetPoint("LEFT", 316, 0); r.stats:SetWidth(168); r.stats:SetWordWrap(false)
+        r.ench = Small(r, "GameFontHighlightSmall"); r.ench:SetPoint("LEFT", 486, 0); r.ench:SetWidth(44); r.ench:SetWordWrap(false)
+        r.bis = Small(r, "GameFontHighlightSmall"); r.bis:SetPoint("LEFT", 532, 0); r.bis:SetWidth(190); r.bis:SetWordWrap(false)
+        r.gain = Small(r, "GameFontHighlightSmall"); r.gain:SetPoint("LEFT", 726, 0); r.gain:SetWidth(54); r.gain:SetWordWrap(false)
+        r.dur = Small(r, "GameFontHighlightSmall"); r.dur:SetPoint("LEFT", 786, 0); r.dur:SetWidth(40)
         r:SetScript("OnEnter", function(s)
             if not s.r then return end
             GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
@@ -404,14 +407,26 @@ function G:Create(p)
                 GameTooltip:AddLine("Verzauberung (klassische Wahl): " .. s.r.slot.tip, C.dim[1], C.dim[2], C.dim[3], true)
             end
             local u = s.u
-            local list = u and TK.BIS[u.key]
+            local list = u and TK.ListFor(u.key)
             if list then
                 GameTooltip:AddLine(" ")
-                GameTooltip:AddLine("Pre-BiS-Liste " .. s.r.slot.name .. ":", C.accentHi[1], C.accentHi[2], C.accentHi[3])
+                GameTooltip:AddLine("Pre-BiS-Liste " .. s.r.slot.name .. " (› = getragen):", C.accentHi[1], C.accentHi[2], C.accentHi[3])
+                if u.rank == 0 then GameTooltip:AddLine("Dein Teil steht nicht in der Liste.", C.dim[1], C.dim[2], C.dim[3]) end
                 for _, e in ipairs(list) do
                     local col = TK.RankColor(e[1])
                     local mark = (e[2] == u.id) and "› " or "   "
                     GameTooltip:AddDoubleLine(mark .. TK.RankText(e[1]) .. ": " .. TK.NameOf(e), TK.Src(e[4]), col[1], col[2], col[3], C.dim[1], C.dim[2], C.dim[3])
+                end
+                if u.cand then
+                    GameTooltip:AddLine(" ")
+                    if u.exact then
+                        GameTooltip:AddLine(string.format("Ziel: %s – %+d Tank-Punkte (%d statt %d).", TK.NameOf(u.cand), math.floor(u.gain + 0.5), math.floor(u.candScore + 0.5), math.floor((u.curScore or 0) + 0.5)), C.accentHi[1], C.accentHi[2], C.accentHi[3], true)
+                    else
+                        GameTooltip:AddLine("Ziel: " .. TK.NameOf(u.cand) .. ". Den Gewinn zeigt CBAS, sobald das Spiel die Werte des Teils geladen hat.", C.dim[1], C.dim[2], C.dim[3], true)
+                    end
+                elseif u.better then
+                    GameTooltip:AddLine(" ")
+                    GameTooltip:AddLine("Dein Teil hat schon mehr Tank-Punkte als das beste fehlende Listen-Teil.", C.ok[1], C.ok[2], C.ok[3], true)
                 end
             end
             GameTooltip:Show()
@@ -447,17 +462,33 @@ function G:Refresh()
         local rc = TK.RankColor(u and u.rank)
         w.rk:SetVertexColor(rc[1], rc[2], rc[3], 1)
         if u then
-            local txt = TK.Hex(rc) .. TK.RankText(u.rank) .. "|r"
+            -- Rang des getragenen Teils
+            if u.rank > 0 then w.rank:SetText(TK.Hex(rc) .. TK.RankText(u.rank) .. "|r")
+            elseif u.rank == 0 then w.rank:SetText(Hx.dim .. "–|r")
+            else w.rank:SetText("") end
+            -- Ziel + Gewinn
             if u.rank >= 5 then
-                txt = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t " .. txt
+                w.bis:SetText("|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t " .. Hx.ok .. "BiS erreicht|r")
+                w.gain:SetText("")
             elseif u.cand then
-                local big = (u.gain or 0) >= 25
-                txt = txt .. Hx.dim .. " › |r" .. (big and Hx.accent or Hx.text) .. TK.NameOf(u.cand) .. "|r" .. Hx.dim .. " · " .. TK.Where(u.cand[4])
-                    .. " · " .. (u.exact and "+" or "~+") .. math.floor((u.gain or 0) + 0.5) .. "|r"
+                local cc = TK.RankColor(u.cand[1])
+                w.bis:SetText(TK.Hex(cc) .. TK.NameOf(u.cand) .. "|r" .. Hx.dim .. " · " .. TK.Where(u.cand[4]) .. "|r")
+                if u.exact then
+                    w.gain:SetText(((u.gain or 0) >= 25 and Hx.accent or Hx.text) .. "+" .. math.floor(u.gain + 0.5) .. "|r")
+                else
+                    w.gain:SetText(Hx.dim .. "lädt|r")
+                end
+            elseif u.better then
+                w.bis:SetText(Hx.ok .. "besser als die Liste|r")
+                w.gain:SetText("")
+            else
+                w.bis:SetText(Hx.dim .. "–|r")
+                w.gain:SetText("")
             end
-            w.bis:SetText(txt)
         else
+            w.rank:SetText("")
             w.bis:SetText("")
+            w.gain:SetText("")
         end
         w.slot:SetText(r.slot.name)
         if r.link then

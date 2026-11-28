@@ -21,7 +21,8 @@ function TK.RankColor(rank)
 end
 function TK.RankText(rank)
     if not rank or rank < 0 then return "leer" end
-    return TK.RANK[rank] or "nicht in der Liste"
+    if rank == 0 then return "nicht gelistet" end
+    return TK.RANK[rank] or "?"
 end
 
 local function Hex(c) return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255)) end
@@ -317,7 +318,7 @@ function D:Create(p)
             GameTooltip:AddDoubleLine("Rang", TK.RankText(r.cand[1]), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
             GameTooltip:AddDoubleLine("Quelle", TK.Src(r.cand[4]), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
             GameTooltip:AddDoubleLine("Jetzt", r.link and (TK.RankText(r.rank)) or "leer", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
-            GameTooltip:AddLine(r.exact and "Gewinn aus den echten Werten beider Teile." or "Gewinn geschätzt aus dem Rang (Werte des Teils noch nicht geladen).", C.dim[1], C.dim[2], C.dim[3], true)
+            GameTooltip:AddLine(r.exact and "Gewinn aus den echten Werten beider Teile." or "Das Spiel lädt die Werte des Teils noch – solange sortiert CBAS nach dem Rang.", C.dim[1], C.dim[2], C.dim[3], true)
             GameTooltip:Show()
         end)
         t:HookScript("OnLeave", GameTooltip_Hide)
@@ -562,7 +563,11 @@ function D:Refresh()
             t.ic:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
             t.slot:SetText(T.Upper(sl or "") .. "  " .. Hex(c) .. TK.RankText(r.cand[1]) .. "|r")
             t.name:SetText(TK.NameOf(r.cand))
-            t.gain:SetText((r.exact and "+" or "~+") .. math.floor((r.gain or 0) + 0.5) .. Hx.dim .. " Punkte|r")
+            if r.exact then
+                t.gain:SetText("+" .. math.floor(r.gain + 0.5) .. Hx.dim .. " Tank-Punkte|r")
+            else
+                t.gain:SetText(Hx.dim .. "Werte laden|r")
+            end
             t.where:SetText(TK.Where(r.cand[4]) .. (TK.Where(r.cand[4]) ~= TK.Src(r.cand[4]) and (" · " .. TK.Src(r.cand[4])) or ""))
             t:Show()
         else
@@ -573,14 +578,15 @@ function D:Refresh()
 
     -- Wohin?
     local maxG = plan.places[1] and math.max(1, plan.places[1].gain) or 1
+    if plan.places[1] and plan.places[1].gain <= 0 then maxG = 1 end
     for i, r in ipairs(self.places) do
         local pl = plan.places[i]
         r.p = pl
         if pl then
             r.rank:SetText(i)
             r.name:SetText(pl.name)
-            r.bar:Set(pl.gain / maxG, i == 1 and C.accent or C.accentHi)
-            r.info:SetText(pl.n .. (pl.n == 1 and " Teil" or " Teile") .. " · +" .. math.floor(pl.gain + 0.5))
+            r.bar:Set(maxG > 1 and pl.gain / maxG or pl.n / math.max(1, plan.places[1].n), i == 1 and C.accent or C.accentHi)
+            r.info:SetText(pl.n .. (pl.n == 1 and " Teil" or " Teile") .. (pl.exactN > 0 and (" · +" .. math.floor(pl.gain + 0.5)) or ""))
             r:Show()
         else
             r:Hide()

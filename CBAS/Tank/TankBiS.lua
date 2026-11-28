@@ -28,7 +28,8 @@ local W = {
     ["Blacksmithing"] = "Beruf: Schmiedekunst", ["Leatherworking"] = "Beruf: Lederverarbeitung",
     ["Tier 0.5 Questline"] = "T0,5-Questreihe",
     ["Exalted with Stormpike Guard"] = "Alteractal (Ruf)", ["Quest: Hero of the Stormpike"] = "Alteractal (Ruf)",
-    ["Exalted with Silverwing Sentinels"] = "Kriegshymnenschlucht (Ruf)",
+    ["Exalted with Silverwing Sentinels"] = "Kriegshymnenschlucht (Ruf)", ["Exalted with Warsong Outriders"] = "Kriegshymnenschlucht (Ruf)",
+    ["Friendly with The Defilers"] = "Arathibecken (Ruf)",
     ["Friendly with The League of Arathor"] = "Arathibecken (Ruf)",
     ["10x Arathi Basin Mark of Honor & 6350 Honor Points"] = "PvP-Händler",
     ["World BOE"] = "Weltdrop / Auktionshaus", ["World Drop"] = "Weltdrop / Auktionshaus",
@@ -52,7 +53,7 @@ local function Src(src)
 end
 TK.Src = Src
 
--- { rank, id, name, src }
+-- { rank, id, name, src, fraktion }  fraktion: "A" nur Allianz, "H" nur Horde, nil = beide
 local L = {
     head = {
         { 5, 12640, "Lionheart Helm", "Blacksmithing" },
@@ -110,7 +111,8 @@ local L = {
     },
     legs = {
         { 5, 13498, "Handcrafted Mastersmith Leggings", "Goraluk Anvilcrack" },
-        { 4, 22672, "Sentinel's Plate Legguards", "Exalted with Silverwing Sentinels" },
+        { 4, 22672, "Sentinel's Plate Legguards", "Exalted with Silverwing Sentinels", "A" },
+        { 4, 22651, "Outrider's Plate Legguards", "Exalted with Warsong Outriders", "H" },
         { 3, 226868, "Legguards of Heroism", "Tier 0.5 Questline" },
         { 3, 280024, "Legplates of Reinforced Crystal", "Nanaya" },
         { 2, 22328, "Legplates of Vigilance", "Sothos and Jarien's Heirlooms" },
@@ -134,7 +136,7 @@ local L = {
         { 5, 19325, "Don Julio's Band", "Exalted with Stormpike Guard" },
         { 4, 272408, "Cutthroat's Signet", "75 Tarnished Undermine Real" },
         { 4, 17713, "Blackstone Ring", "Princess Theradras" },
-        { 4, 12548, "Magni's Will", "Quest: The Princess's Surprise" },
+        { 4, 12548, "Magni's Will", "Quest: The Princess's Surprise", "A" },
         { 4, 13098, "Painweaver Band", "General Drakkisath" },
         { 3, 2246, "Myrmidon's Signet", "World BOE" },
         { 2, 13373, "Band of Flesh", "Ramstein the Gorger" },
@@ -151,7 +153,8 @@ local L = {
         { 3, 13965, "Blackhand's Breadth", "Quests: General Drakkisath's Demise; For The Horde!" },
         { 3, 14557, "The Lion Horn of Stormwind", "World BOE" },
         { 2, 11810, "Force of Will", "General Angerforge" },
-        { 2, 20071, "Talisman of Arathor", "Friendly with The League of Arathor" },
+        { 2, 20071, "Talisman of Arathor", "Friendly with The League of Arathor", "A" },
+        { 2, 20072, "Defiler's Talisman", "Friendly with The Defilers", "H" },
     },
     weapon = {
         { 5, 11684, "Ironfoe", "Emperor Dagran Thaurissan" },
@@ -242,8 +245,28 @@ local function CandScore(e)
     return sc
 end
 
--- je Platz: was traegst du, Rang, bestes noch fehlendes Teil, Gewinn
--- Rueckgabe: map slotID -> info
+local function MyFaction()
+    if not UnitFactionGroup then return nil end
+    local ok, f = pcall(UnitFactionGroup, "player")
+    if not ok then return nil end
+    return (f == "Alliance" and "A") or (f == "Horde" and "H") or nil
+end
+TK.MyFaction = MyFaction
+
+-- Liste fuer einen Platz, ohne Teile der anderen Fraktion
+function TK.ListFor(key)
+    local fac, out = MyFaction(), {}
+    for _, e in ipairs(L[key] or {}) do
+        if not e[5] or not fac or e[5] == fac then out[#out + 1] = e end
+    end
+    return out
+end
+
+-- je Platz:
+--   rank   Rang des getragenen Teils in der Liste (-1 leer, 0 nicht in der Liste)
+--   cand   Ziel = bestes Teil der Liste, das du noch nicht hast (Ringe/Schmuck: je Platz ein anderes)
+--   gain   Tank-Punkte Ziel minus getragen – NUR wenn beide Werte bekannt sind, sonst nil
+--   jump   Rang-Sprung (zum Sortieren, solange gain fehlt)
 function TK.Upgrades()
     local res = {}
     local worn = {}
@@ -251,16 +274,15 @@ function TK.Upgrades()
         local link = GetInventoryItemLink and GetInventoryItemLink("player", sid)
         worn[sid] = { link = link, id = IdOf(link) }
     end
-    local taken = {}   -- fuer Ring/Schmuck: Kandidat nur einmal vorschlagen
+    local taken = {}
     local order = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
     for _, sid in ipairs(order) do
         local key = TK.SLOT_LIST[sid]
-        local list = L[key]
+        local list = TK.ListFor(key)
         local w = worn[sid]
         local cur = w.id and byId[key][w.id]
         local r = { slot = sid, key = key, link = w.link, id = w.id, cur = cur, rank = cur and cur[1] or (w.id and 0 or -1) }
-        r.curScore = w.link and TK.Score(TK.ItemStats(w.link)) or 0
-        -- bester Kandidat, der besser ist als das Getragene und nicht schon getragen/vorgeschlagen
+        r.curScore = w.link and TK.Score(TK.ItemStats(w.link)) or (w.link and nil or 0)
         local partner = TK.PAIR[sid]
         for _, e in ipairs(list) do
             local id = e[2]
@@ -272,16 +294,14 @@ function TK.Upgrades()
         end
         if r.cand then
             if partner then taken[key .. r.cand[2]] = true end
+            r.jump = r.cand[1] - math.max(0, r.rank) + (r.rank < 0 and 1 or 0)
             local cs = CandScore(r.cand)
             r.candScore = cs
-            if cs then
-                r.gain = cs - (r.curScore or 0)
+            if cs and r.curScore then
+                r.gain = cs - r.curScore
                 r.exact = true
-            else
-                -- ohne Werte: Schaetzung aus dem Rang-Abstand
-                r.gain = (r.cand[1] - math.max(0, r.rank)) * 12 + (r.rank < 0 and 30 or 0)
+                if r.gain <= 0 then r.cand, r.gain, r.jump = nil, nil, nil; r.better = true end
             end
-            if r.gain <= 0 and r.exact then r.cand = nil end
         end
         if r.cand then r.where = Where(r.cand[4]) end
         res[sid] = r
@@ -290,6 +310,8 @@ function TK.Upgrades()
 end
 
 -- Ueberblick: BiS-Zaehler, Top-Upgrades, Ziele nach Fundort
+-- Sortierung: echter Gewinn zuerst; ohne geladene Werte nach Rang-Sprung
+local function Key(r) return r.exact and (1000 + r.gain) or (r.jump or 0) end
 function TK.UpgradePlan()
     local res, order = TK.Upgrades()
     local nBis, nGood, nAll = 0, 0, 0
@@ -302,17 +324,27 @@ function TK.UpgradePlan()
         if r.cand then
             ups[#ups + 1] = r
             local p = places[r.where]
-            if not p then p = { name = r.where, n = 0, gain = 0, items = {} }; places[r.where] = p end
+            if not p then p = { name = r.where, n = 0, gain = 0, exactN = 0, jump = 0, items = {} }; places[r.where] = p end
             p.n = p.n + 1
-            p.gain = p.gain + math.max(0, r.gain or 0)
+            p.jump = p.jump + (r.jump or 0)
+            if r.exact then p.gain = p.gain + r.gain; p.exactN = p.exactN + 1 end
             p.items[#p.items + 1] = r
         end
     end
-    table.sort(ups, function(a, b) return (a.gain or 0) > (b.gain or 0) end)
+    table.sort(ups, function(a, b) return Key(a) > Key(b) end)
     local pl = {}
     for _, p in pairs(places) do pl[#pl + 1] = p end
-    table.sort(pl, function(a, b) if a.gain ~= b.gain then return a.gain > b.gain end return a.n > b.n end)
+    table.sort(pl, function(a, b)
+        if a.gain ~= b.gain then return a.gain > b.gain end
+        if a.n ~= b.n then return a.n > b.n end
+        return a.jump > b.jump
+    end)
     return { res = res, order = order, bis = nBis, good = nGood, all = nAll, ups = ups, places = pl }
+end
+
+-- Rang-Sprung als Text (wenn noch keine Werte da sind)
+function TK.JumpText(r)
+    return TK.RankText(r.rank) .. " › " .. TK.RankText(r.cand and r.cand[1])
 end
 
 local ev = CreateFrame("Frame")
