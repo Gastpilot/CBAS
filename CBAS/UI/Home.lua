@@ -254,7 +254,12 @@ local function TrackerRow()
     return ns.Tracker and ns.Tracker.HomeRow() or nil
 end
 
-local SOURCES = { GroupRow, AHRow, MageRow, TrackerRow, CIHIRow, GScoutRow, LayerRow, UpdateRow, AddonsRow }
+-- Tank: Verteidigung, Schmetterschlaege, Verzauberungen (Tank/Tank.lua)
+local function TankRow()
+    return ns.Tank and ns.Tank.HomeRow() or nil
+end
+
+local SOURCES = { GroupRow, AHRow, MageRow, TankRow, TrackerRow, CIHIRow, GScoutRow, LayerRow, UpdateRow, AddonsRow }
 
 function H.Collect()
     local list = {}

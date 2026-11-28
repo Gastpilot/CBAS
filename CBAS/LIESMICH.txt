@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.29.2 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.30.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -323,6 +323,42 @@ GRUPPENSUCHE (Blizzard und LFGForever)
   An/aus: Einstellungen > Chat & Flaggen > "Warn-Symbole in der Ergebnisliste"
   oder Rechtsklick auf das Einhorn.
 
+TANK (neu in 2.30.0, /crap tank)
+  Hilft beim Tanken mit dem Krieger (geht mit jedem Schild). Alle Werte kommen
+  live aus dem Spiel, gerechnet wird mit den Classic-Formeln, auf denen Forever
+  aufbaut. Oben wählst du den Gegner: Boss (Stufe +3 = 63), +2, +1 oder gleich.
+- Urteil oben: krit-immun? unschmetterbar? Dazu Leben, effektives Leben
+  (Leben durch die Rüstungs-Minderung) und wie oft du gerade getroffen wirst.
+- Kampftafel: zwei Balken – normal und mit Schildblock (+75 % Blocken). Farben:
+  verfehlt, ausgewichen, pariert, geblockt, kritisch, Schmetterschlag, normaler
+  Treffer. Maus drauf = genaue Zahlen, auch was verdrängt wurde.
+- Grenzen (Maus drauf = Erklärung):
+  · Verteidigung (Krit-immun): 440 gegen Bosse (5 x Stufe + 125). Jeder Punkt
+    über 315 senkt die Krit-Chance um 0,04 %; Vorahnung 5/5 bringt 20.
+  · Unschmetterbar: Verfehlen + Ausweichen + Parieren + Blocken = 100 % gegen
+    den Boss. Schmetterschläge (15 %, +50 % Schaden) kommen nur von Gegnern
+    3+ Stufen höher; Schildblock schafft das meist nur, solange er läuft.
+  · Trefferchance 8 % (mit Waffe + Schild gegen Bosse).
+  · Waffenkunde 6,5 % (kein Ausweichen mehr) bzw. 14 % (keine Paraden von vorn).
+  · Rüstung: wie viel weniger Schaden; höchstens 75 % (17.265 Rüstung).
+  · Krit-Cap (weiße Schläge): 100 % minus Verfehlen, Ausweichen, Parieren und
+    40 % gestreifte Schläge – Krit darüber verpufft bei Auto-Angriffen.
+- Deine Werte: Leben, Ausdauer, Rüstung, Verteidigung (Grundwert + Bonus),
+  Ausweichen/Parieren/Blocken (auch wie viel davon gegen den Boss bleibt),
+  Blockwert, Treffer, Waffenkunde, Krit, Angriffskraft.
+- Bereit zum Tanken?: Verteidigungshaltung, Schild, Fläschchen, Elixier, Essen,
+  Seelenstärke, Wildnis, Könige, Schlachtruf, fehlende Verzauberungen,
+  Reparatur, nicht volle Schutz-Talente. Warnt bei Segen der Rettung (senkt
+  deine Bedrohung).
+- Tank > Ausrüstung: jeder Platz mit Stufe, Tank-Werten (grau = nur
+  Angriffswerte), Verzauberung (gelb = fehlt, mit klassischer Empfehlung) und
+  Haltbarkeit; unten die Summe aus der Ausrüstung. /crap tank gear
+- Lage-Zeile (Krieger oder mit Schild): Verteidigung bis krit-immun,
+  Schmetterschläge, fehlende Verzauberungen, reparieren. Abschaltbar unter
+  Einstellungen > Tank.
+- Rechnet nur, wenn die Ansicht offen ist (1x pro Sekunde); im Kampf werden
+  gesperrte Werte durch die letzten bekannten ersetzt.
+
 MINIMAP-KNOPF & STANDARDS
   Minimap-Knopf: goldenes Einhorn auf dunkelblauer Scheibe (wie Polestar), ohne Rand.
   Linksklick = Fenster, Umschalt+Klick = Flipper, ziehen = verschieben,
@@ -548,6 +584,7 @@ BEFEHLE
 /crap liste           Liste scannen (nächste Gilde der Liste per /who)
 /crap mage            Mage-Dienste öffnen
 /crap tracker         Tracker öffnen (heute / diese Woche)
+/crap tank            Tank-Helfer öffnen (/crap tank gear = Ausrüstung)
 /crap raidscan        nächster Raid-Scan-Schritt
 /crap 60              nächster 60er-Gebiets-Scan
 /crap stadt           nächster Hauptstadt-Scan (60er)

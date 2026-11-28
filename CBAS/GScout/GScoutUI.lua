@@ -1668,6 +1668,8 @@ SlashCmdList["CBAS"] = function(msg)
         ns.Suite:Toggle("tracker")
     elseif cmd == "mage" or cmd == "magier" then
         ns.Suite:Toggle("mage")
+    elseif cmd == "tank" or cmd == "tanken" then
+        ns.Suite:Toggle((rest == "gear" or rest == "ausrüstung") and "tankgear" or "tank")
     elseif cmd == "scan" then
         ns.SmartScanStep()
     elseif cmd == "raidscan" then

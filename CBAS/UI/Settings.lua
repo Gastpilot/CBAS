@@ -86,6 +86,24 @@ local CATS = {
         end },
     },
     {
+        id = "tank", name = "Tank",
+        { section = "Lage" },
+        { label = "Tank-Zeile in der Lage", desc = "Zeigt auf Kriegern (oder mit Schild) Verteidigung bis krit-immun, Schmetterschläge, fehlende Verzauberungen und Reparatur.",
+          get = function() return ns.Tank and ns.Tank.db().home end,
+          set = function(v) if ns.Tank then ns.Tank.db().home = v; ns.Tank.Dirty() end end },
+        { section = "Hinweis" },
+        { build = function(page, y)
+            local T = ns.T
+            local d = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            d:SetPoint("TOPLEFT", 0, y)
+            d:SetWidth(CW)
+            d:SetJustifyH("LEFT")
+            d:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
+            d:SetText("Die Gegner-Stufe (Boss, +2, +1, gleich) wählst du oben im Tab Tank. Grenzen nach den Classic-Formeln, wie Forever sie nutzt (Stand Nov. 2026).")
+            return y - 50
+        end },
+    },
+    {
         id = "chat", name = "Chat & Flaggen",
         { section = "Chat" },
         { build = function(page, y) return ns.ChatFlags and ns.ChatFlags.BuildSettings(page, y, CW) or y end },
