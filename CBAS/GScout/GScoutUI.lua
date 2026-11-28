@@ -1669,9 +1669,18 @@ SlashCmdList["CBAS"] = function(msg)
     elseif cmd == "mage" or cmd == "magier" then
         ns.Suite:Toggle("mage")
     elseif (cmd == "warri" or cmd == "krieger") and rest == "check" then
-        local d = ns.Tank.Snapshot("Befehl")
-        ns.Print("Daten-Check gespeichert (" .. d.when .. "). Für den Abgleich einmal /reload – dann kann Claude die Werte lesen.")
-        ns.Print("CBAS rechnet: " .. d.cbas)
+        local function show()
+            local d = ns.Tank.Snapshot("Befehl")
+            UI:ShowExport("CBAS Daten-Check – Strg+A, Strg+C, dann bei Claude einfügen", ns.Tank.DiagText(d))
+        end
+        -- Charakterfenster kurz oeffnen, damit seine Werte mitgelesen werden
+        local cf = _G.CharacterFrame
+        if cf and not cf:IsShown() and ToggleCharacter and not (InCombatLockdown and InCombatLockdown()) and C_Timer and C_Timer.After then
+            pcall(ToggleCharacter, "PaperDollFrame")
+            C_Timer.After(1, show)
+        else
+            show()
+        end
     elseif cmd == "warri" or cmd == "krieger" then
         ns.Suite:Toggle("warri")
     elseif cmd == "tank" or cmd == "tanken" then

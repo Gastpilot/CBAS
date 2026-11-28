@@ -579,3 +579,20 @@ do
         end
     end)
 end
+
+-- Daten-Check als Text (zum Kopieren in den Chat mit Claude)
+function TK.DiagText(d)
+    d = d or ns.db.tankDiag
+    if not d then return "Noch kein Daten-Check. /crap warri check" end
+    local L = { "CBAS-Daten-Check " .. tostring(d.version) .. " · " .. tostring(d.when) .. " · " .. tostring(d.why) }
+    L[#L + 1] = "CBAS rechnet: " .. tostring(d.cbas)
+    local keys = {}
+    for k in pairs(d.api or {}) do keys[#keys + 1] = k end
+    table.sort(keys)
+    for _, k in ipairs(keys) do L[#L + 1] = "api " .. k .. " = " .. tostring(d.api[k]) end
+    for i = 1, 40 do if d.cr and d.cr[i] then L[#L + 1] = "cr " .. i .. " = " .. d.cr[i] end end
+    for i, t in ipairs(d.talents or {}) do L[#L + 1] = "talent " .. i .. " = " .. t end
+    for _, sl in ipairs(TK.SLOTS) do if d.items and d.items[sl.name] then L[#L + 1] = "item " .. sl.name .. " = " .. d.items[sl.name] end end
+    if d.pane then L[#L + 1] = "charfenster = " .. table.concat(d.pane, " | ") else L[#L + 1] = "charfenster = (nicht gelesen – Charakterfenster C einmal öffnen)" end
+    return table.concat(L, "\n")
+end

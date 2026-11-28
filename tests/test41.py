@@ -124,4 +124,4 @@ print("Tank-Ansicht:", run('CBAS.Suite:Toggle("tank")'), ev('CBAS.Suite.titleTex
 la.execute('UnitFullName=function() return "Craphunt","Qt" end CBAS.Tank.SpecDirty()')
 print("Name:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.who:GetText()'), "|", ev(D+'.roleBtns[1]:GetText()'), "|", ev(D+'.roleSub:GetText()'))
 print("Bereit:", [ev(D+'.ready[%d]:GetText()'%i) for i in (1,2,3)])
-print("Check:", run('SlashCmdList["CBAS"]("warri check")'), ev('CBAS.db.tankDiag.cbas'), ev('CBAS.db.tankDiag.api.GetHitModifier'), ev('CBAS.db.tankDiag.items["Brust"]'))
+print("Check:", run('SlashCmdList["CBAS"]("warri check")'), ev("CBAS.UI.exportFrame and CBAS.UI.exportFrame.eb:GetText():sub(1,120)"), ev('CBAS.db.tankDiag.cbas'), ev('CBAS.db.tankDiag.api.GetHitModifier'), ev('CBAS.db.tankDiag.items["Brust"]'))
