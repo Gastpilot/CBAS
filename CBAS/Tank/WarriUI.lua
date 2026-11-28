@@ -565,6 +565,8 @@ function D:Refresh()
             t.name:SetText(TK.NameOf(r.cand))
             if r.exact then
                 t.gain:SetText("+" .. math.floor(r.gain + 0.5) .. Hx.dim .. " Tank-Punkte|r")
+            elseif r.odd then
+                t.gain:SetText(Hx.dim .. TK.JumpText(r) .. "|r")
             else
                 t.gain:SetText(Hx.dim .. "Werte laden|r")
             end

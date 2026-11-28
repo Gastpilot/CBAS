@@ -247,21 +247,61 @@ TK.STAT_SHORT = { sta = "Ausd.", def = "Vert.", dodge = "Ausw.", parry = "Par.",
 TK.STAT_ORDER = { "sta", "def", "dodge", "parry", "block", "bv", "armor", "hit", "exp", "str", "agi", "crit" }
 local TANKY = { sta = true, def = true, dodge = true, parry = true, block = true, bv = true }
 
-function TK.ItemStats(link)
-    local f = (C_Item and C_Item.GetItemStats) or GetItemStats
-    local out = {}
-    if not (f and link) then return out end
-    local ok, st = pcall(f, link)
-    if not ok or type(st) ~= "table" then return out end
-    for key, v in pairs(st) do
-        if type(key) == "string" and type(v) == "number" then
-            for _, m in ipairs(STAT_KEYS) do
-                if key:find(m[1], 1, true) then
-                    out[m[2]] = (out[m[2]] or 0) + v
-                    break
+-- "Anlegen:"-Effekte aus dem Tooltip-Text (de/en), nur Werte mit fester Zahl
+local EQUIP_PAT = {
+    def = { "verteidigung um (%d+)", "%+(%d+) verteidigung", "defense %+(%d+)", "defense by (%d+)", "%+(%d+) defense" },
+    bv  = { "blockwert[^%d]-(%d+)", "%+(%d+) blockwert", "block value[^%d]-(%d+)", "%+(%d+) block value" },
+}
+local statCache, statN = {}, 0
+local function TooltipExtra(link, out)
+    if not (C_TooltipInfo and C_TooltipInfo.GetHyperlink) then return end
+    local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
+    if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return end
+    for _, ln in ipairs(data.lines) do
+        local t = S(ln.leftText)
+        if type(t) == "string" and t ~= "" then
+            local l = t:lower()
+            for key, pats in pairs(EQUIP_PAT) do
+                if not out[key] then
+                    for _, pt in ipairs(pats) do
+                        local n = tonumber(l:match(pt))
+                        if n then out[key] = n; break end
+                    end
                 end
             end
         end
+    end
+end
+
+function TK.ItemStats(link)
+    if not link then return {} end
+    local c = statCache[link]
+    if c then return c end
+    local f = (C_Item and C_Item.GetItemStats) or GetItemStats
+    local out = {}
+    local got = false
+    if f then
+        local ok, st = pcall(f, link)
+        if ok and type(st) == "table" then
+            for key, v in pairs(st) do
+                if type(key) == "string" and type(v) == "number" then
+                    got = true
+                    for _, m in ipairs(STAT_KEYS) do
+                        if key:find(m[1], 1, true) then
+                            out[m[2]] = (out[m[2]] or 0) + v
+                            break
+                        end
+                    end
+                end
+            end
+        end
+    end
+    TooltipExtra(link, out)
+    -- nur merken, wenn das Spiel die Daten schon hatte (sonst beim naechsten Mal neu)
+    if got or next(out) then
+        if statN > 300 then statCache, statN = {}, 0 end
+        statCache[link] = out
+        statN = statN + 1
     end
     return out
 end

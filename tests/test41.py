@@ -133,3 +133,7 @@ print("Ausrüstung:", run('CBAS.Suite:Toggle("tankgear")'))
 for i in (1,2,9,11,12,16,17):
     print("  ", ev(G+'.rows[%d].slot:GetText()'%i), "|", ev(G+'.rows[%d].item:GetText()'%i), "|", ev(G+'.rows[%d].rank:GetText()'%i), "|", ev(G+'.rows[%d].bis:GetText()'%i), "|", ev(G+'.rows[%d].gain:GetText()'%i))
 print("Dash:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.tiles[1].gain:GetText()'), "|", ev(D+'.tiles[1].name:GetText()'), "|", ev(D+'.places[1].info:GetText()'))
+# 2.31.3: Anlegen-Werte aus dem Tooltip, kein "besser als die Liste"
+la.execute('''C_TooltipInfo={GetHyperlink=function(l) if l:find("15003") then return {lines={{leftText="Turmschild"},{leftText="Anlegen: Erhöht Verteidigung um 7."},{leftText="+40 Blockwert"}}} end return {lines={}} end}''')
+print("Schild-Werte:", dict(la.eval('CBAS.Tank.ItemStats("|Hitem:15003:0:0:0|h")').items()))
+print("Ausrüstung:", run('CBAS.Suite:Toggle("tankgear")'), [ev(G+'.rows[%d].gain:GetText()'%i) for i in (2,12,16)])

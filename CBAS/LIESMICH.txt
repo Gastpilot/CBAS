@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.31.2 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.31.3 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -353,6 +353,10 @@ WARRI (neu in 2.31.0, /crap warri)
   "Gewinn" (Tank-Punkte mehr als jetzt – nur aus echten Werten; "lädt" =
   das Spiel holt die Werte des Teils gerade). Teile der anderen Fraktion
   werden nicht vorgeschlagen. Maus drauf = ganze Liste für den Platz.
+  Die Reihenfolge bestimmt immer die Wowhead-Liste; die Tank-Punkte sind nur
+  Zusatz-Info. Ergibt sich daraus kein Plus, steht beim Gewinn "?" (dann
+  fehlen CBAS Werte des Teils). Seit 2.31.3 liest CBAS auch "Anlegen:"-Werte
+  (Verteidigung, Blockwert) aus dem Tooltip-Text.
 
 WARRI › TANK (neu in 2.30.0, seit 2.30.1 im Reiter Warri; /crap warri oder /crap tank)
   Hilft beim Tanken mit dem Krieger (geht mit jedem Schild). Alle Werte kommen

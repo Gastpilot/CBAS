@@ -421,12 +421,11 @@ function G:Create(p)
                     GameTooltip:AddLine(" ")
                     if u.exact then
                         GameTooltip:AddLine(string.format("Ziel: %s – %+d Tank-Punkte (%d statt %d).", TK.NameOf(u.cand), math.floor(u.gain + 0.5), math.floor(u.candScore + 0.5), math.floor((u.curScore or 0) + 0.5)), C.accentHi[1], C.accentHi[2], C.accentHi[3], true)
+                    elseif u.odd then
+                        GameTooltip:AddLine("Ziel: " .. TK.NameOf(u.cand) .. ". Wowhead stuft es höher ein, aber aus den gelesenen Werten ergibt sich kein Plus – vermutlich fehlen Werte (z. B. „Anlegen:“-Effekte wie Verteidigung). Die Reihenfolge der Liste gilt.", C.warn[1], C.warn[2], C.warn[3], true)
                     else
                         GameTooltip:AddLine("Ziel: " .. TK.NameOf(u.cand) .. ". Den Gewinn zeigt CBAS, sobald das Spiel die Werte des Teils geladen hat.", C.dim[1], C.dim[2], C.dim[3], true)
                     end
-                elseif u.better then
-                    GameTooltip:AddLine(" ")
-                    GameTooltip:AddLine("Dein Teil hat schon mehr Tank-Punkte als das beste fehlende Listen-Teil.", C.ok[1], C.ok[2], C.ok[3], true)
                 end
             end
             GameTooltip:Show()
@@ -475,12 +474,11 @@ function G:Refresh()
                 w.bis:SetText(TK.Hex(cc) .. TK.NameOf(u.cand) .. "|r" .. Hx.dim .. " · " .. TK.Where(u.cand[4]) .. "|r")
                 if u.exact then
                     w.gain:SetText(((u.gain or 0) >= 25 and Hx.accent or Hx.text) .. "+" .. math.floor(u.gain + 0.5) .. "|r")
+                elseif u.odd then
+                    w.gain:SetText(Hx.warn .. "?|r")
                 else
                     w.gain:SetText(Hx.dim .. "lädt|r")
                 end
-            elseif u.better then
-                w.bis:SetText(Hx.ok .. "besser als die Liste|r")
-                w.gain:SetText("")
             else
                 w.bis:SetText(Hx.dim .. "–|r")
                 w.gain:SetText("")

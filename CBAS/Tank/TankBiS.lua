@@ -266,6 +266,8 @@ end
 --   rank   Rang des getragenen Teils in der Liste (-1 leer, 0 nicht in der Liste)
 --   cand   Ziel = bestes Teil der Liste, das du noch nicht hast (Ringe/Schmuck: je Platz ein anderes)
 --   gain   Tank-Punkte Ziel minus getragen – NUR wenn beide Werte bekannt sind, sonst nil
+--          Die Reihenfolge bestimmt IMMER die Wowhead-Liste. Ist gain <= 0, sind die gelesenen
+--          Werte unvollstaendig (z. B. "Anlegen:"-Effekte) -> odd = true, Zahl wird nicht gezeigt.
 --   jump   Rang-Sprung (zum Sortieren, solange gain fehlt)
 function TK.Upgrades()
     local res = {}
@@ -298,9 +300,8 @@ function TK.Upgrades()
             local cs = CandScore(r.cand)
             r.candScore = cs
             if cs and r.curScore then
-                r.gain = cs - r.curScore
-                r.exact = true
-                if r.gain <= 0 then r.cand, r.gain, r.jump = nil, nil, nil; r.better = true end
+                local g = cs - r.curScore
+                if g > 0 then r.gain, r.exact = g, true else r.odd = true end
             end
         end
         if r.cand then r.where = Where(r.cand[4]) end
