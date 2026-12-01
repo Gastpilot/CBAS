@@ -35,3 +35,5 @@ local r2 = b2:CreateTexture(nil, "OVERLAY"); r2:SetTexture("Interface\\\\Minimap
 print("Ringe weg:", la.eval('CBAS.Standards.StripRings()'), la.eval('RINGT:GetAlpha()'), la.eval('RING2:GetAlpha()'), "Symbol bleibt:", la.eval('ICONT:GetAlpha()'))
 run('CBAS.Standards.SetRings(true)'); print("Ringe wieder:", la.eval('RINGT:GetAlpha()'), la.eval('RING2:GetAlpha()'))
 run('CBAS.Standards.SetRings(false)'); print("wieder weg:", la.eval('RINGT:GetAlpha()'))
+print("rund:", la.eval('ICONT._mask ~= nil'), "Ring ohne Maske:", la.eval('RINGT._mask == nil'))
+run('CBAS.Standards.SetRings(true)'); print("Maske weg bei Ringen an:", la.eval('ICONT._mask == nil'))

@@ -243,10 +243,28 @@ local function IsRing(tex)
     end
     return false
 end
+-- runde Maske fuer Symbol/Hintergrund der Knoepfe ohne Ring (sonst wirken manche eckig)
+local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local masked = setmetatable({}, { __mode = "k" })
+local function Round(tex, on)
+    if on then
+        if masked[tex] or not tex.AddMaskTexture then return end
+        local p = tex:GetParent()
+        if not (p and p.CreateMaskTexture) then return end
+        local m = p:CreateMaskTexture()
+        m:SetTexture(ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        m:SetAllPoints(tex)
+        tex:AddMaskTexture(m)
+        masked[tex] = m
+    elseif masked[tex] then
+        if tex.RemoveMaskTexture then tex:RemoveMaskTexture(masked[tex]) end
+        masked[tex] = nil
+    end
+end
 local function ScanButton(b, on)
     if not b or not b.GetRegions then return 0 end
     if b.IsForbidden and b:IsForbidden() then return 0 end
-    local n = 0
+    local n, others = 0, {}
     for _, r in ipairs({ b:GetRegions() }) do
         if r.GetObjectType and r:GetObjectType() == "Texture" then
             if on and IsRing(r) then
@@ -256,7 +274,17 @@ local function ScanButton(b, on)
             elseif not on and hiddenRings[r] then
                 r:SetAlpha(1)
                 hiddenRings[r] = nil
+            elseif not hiddenRings[r] then
+                others[#others + 1] = r
             end
+        end
+    end
+    -- nur Knoepfe, die einen Ring hatten, rund zuschneiden (Symbol, Hintergrund, Hervorhebung)
+    if n > 0 or not on then
+        for _, r in ipairs(others) do pcall(Round, r, on) end
+        if b.GetHighlightTexture then
+            local ok, h = pcall(b.GetHighlightTexture, b)
+            if ok and h then pcall(Round, h, on) end
         end
     end
     return n

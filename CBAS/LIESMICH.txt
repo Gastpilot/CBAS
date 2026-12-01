@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.36.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.36.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -494,7 +494,8 @@ IM BATTLEGROUND AUS (seit 2.35.0)
 
 MINIMAP-KNÖPFE OHNE GOLDRING (seit 2.36.0)
   CBAS blendet bei allen Addon-Knöpfen am Kartenrand den goldenen Ring aus
-  (Questie, DBM, Details, Auctionator … alles, was den Standard-Ring nutzt).
+  (Questie, DBM, Details, Auctionator … alles, was den Standard-Ring nutzt)
+  und schneidet Symbol und Hintergrund rund zu (seit 2.36.1).
   Nur Optik, Klicks bleiben gleich. Ausschalten: Einstellungen > Allgemein
   > "Goldene Ringe der Minimap-Knöpfe ausblenden".
 
