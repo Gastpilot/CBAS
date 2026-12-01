@@ -292,13 +292,13 @@ function UI:Create(p)
     local ev = CreateFrame("Frame")
     pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
     pcall(ev.RegisterEvent, ev, "UPDATE_BINDINGS")
-    ev:SetScript("OnEvent", function(_, e)
+    ev:SetScript("OnEvent", function(_, e) if ns.Off(e) then return end
         if e == "PLAYER_REGEN_ENABLED" and pendingDock ~= nil then Dock(pendingDock) end
         if UI.panel and UI.panel:IsVisible() then UI:Refresh() end
     end)
     -- Zeiten ("vor 12 s", Werbung in ...) nur bei offener Seite auffrischen
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(2, function() if UI.panel and UI.panel:IsVisible() then pcall(UI.Refresh, UI) end end)
+        C_Timer.NewTicker(2, function() if ns.off then return end if UI.panel and UI.panel:IsVisible() then pcall(UI.Refresh, UI) end end)
     end
 end
 

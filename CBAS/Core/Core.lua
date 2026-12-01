@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.CBAS = ns
 
-ns.VERSION = "2.34.1"
+ns.VERSION = "2.35.0"
 local PREFIX = "|cff33ccffCBAS|r: "
 
 function ns.Print(...)
@@ -18,6 +18,47 @@ local function S(v)
     return v
 end
 ns.S = S
+
+---------------------------------------------------------------------------
+-- Battleground-Aus (seit 2.35.0): In Battleground und Arena schaltet sich CBAS
+-- komplett ab. Alle Ereignisse, Ticker, Tooltip- und Chat-Haken fragen ns.Off().
+-- Nur ADDON_LOADED/PLAYER_LOGIN/PLAYER_LOGOUT laufen weiter (Daten laden/speichern).
+-- Schalter: Einstellungen > Allgemein > "Auch im Battleground aktiv" (settings.bgActive).
+---------------------------------------------------------------------------
+ns.off = false
+local PASS = { ADDON_LOADED = true, PLAYER_LOGIN = true, PLAYER_LOGOUT = true, VARIABLES_LOADED = true }
+function ns.Off(event)
+    if not ns.off then return false end
+    if type(event) == "string" and PASS[event] then return false end
+    return true
+end
+ns.windows = ns.windows or {}
+function ns.InBG()
+    if not IsInInstance then return false end
+    local ok, inInst, kind = pcall(IsInInstance)
+    if not ok then return false end
+    inInst, kind = S(inInst), S(kind)
+    return (inInst and (kind == "pvp" or kind == "arena")) and true or false
+end
+function ns.UpdateBG()
+    local was = ns.off
+    local active = ns.db and ns.db.settings and ns.db.settings.bgActive
+    ns.off = ns.InBG() and not active
+    if ns.off and not was then
+        for _, name in ipairs({ "CBASFrame", "CBASTankHUD" }) do
+            local f = _G[name]
+            if f and f.Hide then pcall(f.Hide, f) end
+        end
+        for _, f in ipairs(ns.windows) do pcall(f.Hide, f) end
+        if GameTooltip and GameTooltip.Hide then pcall(GameTooltip.Hide, GameTooltip) end
+    end
+    return ns.off
+end
+do
+    local bg = CreateFrame("Frame")
+    for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do bg:RegisterEvent(e) end
+    bg:SetScript("OnEvent", function() pcall(ns.UpdateBG) end)
+end
 
 local DEFAULT_SETTINGS = {
     chatScan = true,       -- Chat nach Rekrutierungsnachrichten durchsuchen
@@ -1213,7 +1254,7 @@ ev:RegisterEvent("PLAYER_LOGIN")
 
 local function SafeRegister(e) pcall(ev.RegisterEvent, ev, e) end
 
-ev:SetScript("OnEvent", function(_, event, ...)
+ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
     if event == "ADDON_LOADED" then
         if ... == ADDON then ns.InitDB() end
     elseif event == "PLAYER_LOGIN" then
@@ -1241,7 +1282,7 @@ ev:SetScript("OnEvent", function(_, event, ...)
         SafeRegister("CLUB_FINDER_CLUB_LIST_RETURNED")
         for _, e in ipairs(ns.CHAT_EVENTS) do SafeRegister(e) end
         if TooltipDataProcessor and Enum and Enum.TooltipDataType then
-            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
+            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt) if ns.off then return end
                 pcall(OnTooltipUnit, tt)
             end)
         end

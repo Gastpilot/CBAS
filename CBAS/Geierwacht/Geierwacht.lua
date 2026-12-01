@@ -907,7 +907,7 @@ function GW.Refresh() end   -- wird von der Oberflaeche ersetzt
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
-ev:SetScript("OnEvent", function(_, event, ...)
+ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         if ns.db.settings.lootWatch == nil then ns.db.settings.lootWatch = true end
         if ns.db.settings.lootAlerts == nil then ns.db.settings.lootAlerts = true end
@@ -920,7 +920,7 @@ ev:SetScript("OnEvent", function(_, event, ...)
         pcall(ev.RegisterEvent, ev, "PLAYER_ENTERING_WORLD")
         pcall(ev.RegisterEvent, ev, "ZONE_CHANGED_NEW_AREA")
         if TooltipDataProcessor and Enum and Enum.TooltipDataType then
-            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt) pcall(OnTooltip, tt) end)
+            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt) if ns.off then return end pcall(OnTooltip, tt) end)
         end
     elseif event == "CHAT_MSG_LOOT" then
         local ok, err = pcall(GW.OnLootChat, (...))

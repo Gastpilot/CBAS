@@ -159,13 +159,13 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
-ev:SetScript("OnEvent", function(_, event, arg1)
+ev:SetScript("OnEvent", function(_, event, arg1) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         pcall(ev.RegisterEvent, ev, "INSPECT_READY")
         pcall(ev.RegisterEvent, ev, "PLAYER_TARGET_CHANGED")
         pcall(ev.RegisterEvent, ev, "UPDATE_MOUSEOVER_UNIT")
         if C_Timer.NewTicker then
-            C_Timer.NewTicker(6, function() pcall(Insp.TryGroup, Insp) end)
+            C_Timer.NewTicker(6, function() if ns.off then return end pcall(Insp.TryGroup, Insp) end)
         end
     elseif event == "INSPECT_READY" then
         pcall(Insp.OnReady, Insp, arg1)

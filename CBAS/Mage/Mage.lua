@@ -608,7 +608,7 @@ for _, p in ipairs(MG.PORTALS) do PORTAL_SPELL[p.spell] = p end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
-ev:SetScript("OnEvent", function(self, event, ...)
+ev:SetScript("OnEvent", function(self, event, ...) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         if not MG.IsMage() then return end
         MG.db()

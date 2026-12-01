@@ -489,7 +489,7 @@ function Suite:Create()
     if self.grip then self.grip:SetFrameLevel(top + 4) end
 
     self:UpdateHeader()
-    if C_Timer.NewTicker then C_Timer.NewTicker(3, function() pcall(Suite.UpdateHeader, Suite) end) end
+    if C_Timer.NewTicker then C_Timer.NewTicker(3, function() if ns.off then return end pcall(Suite.UpdateHeader, Suite) end) end
 
     local last = ns.db and ns.db.settings.lastTab
     self:Select((last and self.panels[last]) and last or "home")
@@ -552,6 +552,11 @@ end
 
 -- Fenster oeffnen/schliessen; mit id direkt eine Ansicht oeffnen
 function Suite:Toggle(id)
+    if ns.off then
+        ns.Print("Im Battleground ist CBAS aus. Einschalten: Einstellungen > Allgemein > \"Auch im Battleground aktiv\".")
+        if self.frame then self.frame:Hide() end
+        return
+    end
     self:Create()
     if id then
         self.frame:Show()

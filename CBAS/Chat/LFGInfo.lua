@@ -326,6 +326,7 @@ end
 
 -- direkte Haken in die Blizzard-Zeilen (sofortige Anzeige ohne Suche nach Frames)
 local function OnRowUpdate(row)
+    if ns.off then return end
     Remember(row)
     pcall(LI.DecorateRow, row)
     if BadgesOn() then watcher:Show() end
@@ -338,6 +339,7 @@ local function TryHook()
     if not hooked.browse and LFGBrowseSearchEntryTooltip_UpdateAndShow then
         hooked.browse = true
         hooksecurefunc("LFGBrowseSearchEntryTooltip_UpdateAndShow", function(tooltip, resultID)
+            if ns.off then return end
             pcall(LI.Show, tooltip, resultID)
         end)
     end
@@ -345,6 +347,7 @@ local function TryHook()
     if not hooked.list and LFGListUtil_SetSearchEntryTooltip then
         hooked.list = true
         hooksecurefunc("LFGListUtil_SetSearchEntryTooltip", function(tooltip, resultID)
+            if ns.off then return end
             pcall(LI.Show, tooltip, resultID)
         end)
     end
@@ -362,7 +365,7 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("ADDON_LOADED")
 for _, e in ipairs({ "LFG_LIST_SEARCH_RESULTS_RECEIVED", "LFG_LIST_SEARCH_RESULT_UPDATED" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function(self, event, arg1)
+ev:SetScript("OnEvent", function(self, event, arg1) if ns.Off(event) then return end
     if event == "LFG_LIST_SEARCH_RESULT_UPDATED" then
         -- eine einzelne Gruppe hat sich geaendert: nur deren Urteil verwerfen, der Waechter zeichnet neu
         local id = Readable(arg1)

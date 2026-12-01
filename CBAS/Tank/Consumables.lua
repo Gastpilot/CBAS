@@ -182,7 +182,7 @@ function C.Dirty() bagDirty = true end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "BAG_UPDATE_DELAYED", "BAG_UPDATE", "PLAYER_ENTERING_WORLD", "GET_ITEM_INFO_RECEIVED" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function() bagDirty = true end)
+ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end bagDirty = true end)
 
 -- eigene Buffs mit Restzeit
 local function Auras()

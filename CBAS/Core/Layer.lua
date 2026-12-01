@@ -266,7 +266,7 @@ end
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
-ev:SetScript("OnEvent", function(_, event, arg1, ...)
+ev:SetScript("OnEvent", function(_, event, arg1, ...) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
             pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX)
@@ -276,7 +276,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...)
             pcall(ev.RegisterEvent, ev, e)
         end
         if C_Timer.NewTicker then
-            C_Timer.NewTicker(30, function() pcall(L.SendAll, L, false) end)
+            C_Timer.NewTicker(30, function() if ns.off then return end pcall(L.SendAll, L, false) end)
         end
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
         pcall(L.Seen, L, "mouseover")

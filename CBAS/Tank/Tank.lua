@@ -534,7 +534,7 @@ function TK.Dirty() cache = nil; if TK.FuryDirty then TK.FuryDirty() end end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 ev:RegisterEvent("UNIT_INVENTORY_CHANGED")
-ev:SetScript("OnEvent", function() TK.Dirty() if TK.UI and TK.UI.Changed then TK.UI.Changed() end end)
+ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end TK.Dirty() if TK.UI and TK.UI.Changed then TK.UI.Changed() end end)
 
 ---------------------------------------------------------------------------
 -- Daten-Check: echte Spielwerte festhalten (fuer den Abgleich mit dem Charakterfenster)
@@ -630,12 +630,13 @@ do
     local hooked = false
     local f = CreateFrame("Frame")
     f:RegisterEvent("PLAYER_ENTERING_WORLD")
-    f:SetScript("OnEvent", function()
+    f:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end
         if hooked then return end
         local cf = _G.CharacterFrame
         if cf and cf.HookScript then
             hooked = true
             cf:HookScript("OnShow", function()
+                if ns.off then return end
                 if C_Timer and C_Timer.After then C_Timer.After(0.8, function() pcall(TK.Snapshot, "Charakterfenster") end) end
             end)
         end

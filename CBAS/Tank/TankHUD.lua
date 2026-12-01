@@ -323,7 +323,7 @@ for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_R
     "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED", "UNIT_SPELLCAST_SUCCEEDED", "SPELLS_CHANGED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
-ev:SetScript("OnEvent", function(_, e, unit, _, spellID)
+ev:SetScript("OnEvent", function(_, e, unit, _, spellID) if ns.Off(e) then return end
     if e == "UNIT_SPELLCAST_SUCCEEDED" then
         if unit ~= "player" then return end
         spellID = S(spellID)

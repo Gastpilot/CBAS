@@ -605,7 +605,7 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 local pend
-ev:SetScript("OnEvent", function()
+ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end
     if pend then return end
     pend = true
     local function go() pend = nil; if TK.UI and TK.UI.Changed then TK.UI.Changed() end end

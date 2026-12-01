@@ -348,4 +348,4 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGOUT")
-ev:SetScript("OnEvent", function() pcall(GC.Record) end)
+ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end pcall(GC.Record) end)

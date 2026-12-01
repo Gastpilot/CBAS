@@ -381,7 +381,7 @@ function FUI:Create(p)
     p:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     p:RegisterEvent("AUCTION_HOUSE_CLOSED")
     p:RegisterEvent("BAG_UPDATE_DELAYED")
-    p:SetScript("OnEvent", function()
+    p:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end
         if p:IsVisible() and not FUI.queued then
             FUI.queued = true
             C_Timer.After(1.5, function() FUI.queued = false; FUI:Build(true) end)

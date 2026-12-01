@@ -160,6 +160,7 @@ end
 ---------------------------------------------------------------------------
 CF.lfgLang = nil
 local function OnLFGSearch(_, _, _, langFilter)
+    if ns.off then return end
     local t = langFilter
     if t == nil and C_LFGList and C_LFGList.GetDefaultLanguageSearchFilter then
         local ok, d = pcall(C_LFGList.GetDefaultLanguageSearchFilter)
@@ -287,7 +288,7 @@ CF.Decorate = Decorate
 -- while tainted". Der Filter fasst keine Blizzard-Funktion an. Die Flagge steht jetzt vor dem
 -- Nachrichtentext. Gesperrte Texte (Instanzen, Kampf) bleiben unveraendert.
 local function Filter(_, _, msg, author, ...)
-    if not Enabled() then return false end
+    if ns.off or not Enabled() then return false end
     if type(msg) ~= "string" or type(author) ~= "string" then return false end
     if issecretvalue and (issecretvalue(msg) or issecretvalue(author)) then return false end
     if IsInInstance and select(1, IsInInstance()) then return false end
@@ -408,7 +409,7 @@ local CHAT = { "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_GUILD", "CHAT_MSG_OFFI
     "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_WHISPER", "CHAT_MSG_CHANNEL" }
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
-ev:SetScript("OnEvent", function(_, event, text, author)
+ev:SetScript("OnEvent", function(_, event, text, author) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         for _, e in ipairs(CHAT) do pcall(ev.RegisterEvent, ev, e) end
         HookAll()

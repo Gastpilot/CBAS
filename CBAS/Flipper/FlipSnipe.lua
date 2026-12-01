@@ -140,7 +140,7 @@ function S.Toggle(on)
     if S.on then
         if not AHOpen() then ns.Print("Sniper: startet, sobald du das Auktionshaus öffnest.") end
         S.list, S.round, S.checked, S.hits, S.hitId, S.waitId = nil, 0, 0, 0, nil, nil
-        if not S.ticker then S.ticker = C_Timer.NewTicker(0.25, function() pcall(Tick) end) end
+        if not S.ticker then S.ticker = C_Timer.NewTicker(0.25, function() if ns.off then return end pcall(Tick) end) end
         ns.Print("Sniper |cff40ff40an|r - prüft deine Ziele reihum. Bei einem Treffer: Alarm + Flip-Taste drücken.")
     else
         if S.ticker then S.ticker:Cancel(); S.ticker = nil end
@@ -163,7 +163,7 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
-ev:SetScript("OnEvent", function(_, event, a1, a2)
+ev:SetScript("OnEvent", function(_, event, a1, a2) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         for _, e in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" }) do
             pcall(ev.RegisterEvent, ev, e)

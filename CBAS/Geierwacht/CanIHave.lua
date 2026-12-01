@@ -415,7 +415,7 @@ end
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
-ev:SetScript("OnEvent", function(_, event, a1)
+ev:SetScript("OnEvent", function(_, event, a1) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         pcall(ev.RegisterEvent, ev, "START_LOOT_ROLL")
         pcall(ev.RegisterEvent, ev, "CHAT_MSG_LOOT")

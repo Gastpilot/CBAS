@@ -670,7 +670,7 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
-ev:SetScript("OnEvent", function(self, event, a1, a2, ...)
+ev:SetScript("OnEvent", function(self, event, a1, a2, ...) if ns.Off(event) then return end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- Studieren gewirkt? Zauber-ID merken (Name aus dem Spiel)
         if a1 == "player" then
@@ -903,7 +903,7 @@ function UI:Create(p)
 
     TR.OnChange(function() if UI.panel and UI.panel:IsVisible() then UI:Refresh() end end)
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(10, function() if UI.panel and UI.panel:IsVisible() then pcall(UI.Refresh, UI) end end)
+        C_Timer.NewTicker(10, function() if ns.off then return end if UI.panel and UI.panel:IsVisible() then pcall(UI.Refresh, UI) end end)
     end
 end
 

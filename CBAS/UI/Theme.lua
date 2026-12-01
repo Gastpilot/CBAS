@@ -395,6 +395,8 @@ end
 ---------------------------------------------------------------------------
 function T.Window(name, parent)
     local f = CreateFrame("Frame", name, parent or UIParent)
+    ns.windows = ns.windows or {}
+    table.insert(ns.windows, f)
     T.Box(f, T.C.bg, { 1, 1, 1, 0.10 })
     local sh = f:CreateTexture(nil, "BACKGROUND", nil, -8)
     sh:SetTexture(WHITE)
