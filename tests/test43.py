@@ -15,3 +15,10 @@ print("Dungeon:", run('KIND="party" FIRE("PLAYER_ENTERING_WORLD")'), la.eval('CB
 print("Schalter an:", run('CBAS.db.settings.bgActive=true KIND="pvp" CBAS.UpdateBG()'), la.eval('CBAS.off'))
 print("wieder draußen:", run('CBAS.db.settings.bgActive=nil INST=false KIND="none" FIRE("ZONE_CHANGED_NEW_AREA")'), la.eval('CBAS.off'))
 print("Fenster wieder:", run('CBAS.Suite:Toggle("lage")'), la.eval('CBASFrame:IsShown()'))
+# 2.35.1: Grossgruppen-Drosselung
+la.execute('BUSYT=0 GetTime=function() BUSYT=BUSYT+3 return BUSYT end')
+la.execute('IsInRaid=function() return RAIDG or false end')
+print("draußen busy:", la.eval('CBAS.Busy()'))
+la.execute('RAIDG=true'); print("Raid-Gruppe busy:", la.eval('CBAS.Busy()'))
+la.execute('RAIDG=false INST=true KIND="raid"'); print("Raid-Instanz busy:", la.eval('CBAS.Busy()'))
+la.execute('KIND="party"'); print("Dungeon busy:", la.eval('CBAS.Busy()'))

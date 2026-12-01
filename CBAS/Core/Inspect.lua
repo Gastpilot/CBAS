@@ -19,7 +19,7 @@ end
 
 function Insp:Try(unit)
     if not Allowed() then return end
-    if GetTime() - self.last < 4 then return end
+    if GetTime() - self.last < (ns.Busy() and 20 or 4) then return end
     if not UnitExists(unit) or not S(UnitIsPlayer(unit)) then return end
     if S(UnitIsUnit(unit, "player")) then return end
     local ok, can = pcall(CanInspect, unit, false)
@@ -173,6 +173,7 @@ ev:SetScript("OnEvent", function(_, event, arg1) if ns.Off(event) then return en
         -- kurz warten, bis GetGuildInfo geladen ist und der Scan gelaufen ist
         C_Timer.After(0.5, function() pcall(Insp.Try, Insp, "target") end)
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
+        if ns.Busy() then return end
         C_Timer.After(0.3, function() pcall(Insp.Try, Insp, "mouseover") end)
     end
 end)

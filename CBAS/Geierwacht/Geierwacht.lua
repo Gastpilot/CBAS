@@ -935,7 +935,7 @@ ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
         end
         if not GW.groupQueued then
             GW.groupQueued = true
-            C_Timer.After(3, function()
+            C_Timer.After(ns.Busy() and 10 or 3, function()
                 GW.groupQueued = false
                 pcall(GW.CheckGroup)
                 pcall(GW.UpdateRunMembers)

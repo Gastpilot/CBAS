@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.CBAS = ns
 
-ns.VERSION = "2.35.0"
+ns.VERSION = "2.35.1"
 local PREFIX = "|cff33ccffCBAS|r: "
 
 function ns.Print(...)
@@ -54,6 +54,25 @@ function ns.UpdateBG()
     end
     return ns.off
 end
+-- Grossgruppe (Raid-Gruppe, Raid-Instanz, BG, Arena): Hintergrundarbeit pausieren/drosseln.
+-- Namensplaketten und Mouseover werden nicht gescannt, Gruppen-Scan hoechstens 1x/min,
+-- Inspizieren hoechstens alle 20 s, Chat-Auswertung von Sagen/Schreien aus.
+local busyT, busyV = -99, false
+function ns.Busy()
+    local t = GetTime and GetTime() or 0
+    if t - busyT < 2 then return busyV end
+    busyT = t
+    local v = false
+    if IsInRaid then local ok, r = pcall(IsInRaid); v = ok and S(r) and true or false end
+    if not v and IsInInstance then
+        local ok, inInst, kind = pcall(IsInInstance)
+        kind = ok and S(kind) or nil
+        v = (kind == "raid" or kind == "pvp" or kind == "arena") and true or false
+    end
+    busyV = v
+    return v
+end
+
 do
     local bg = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do bg:RegisterEvent(e) end
@@ -673,12 +692,16 @@ function ns.ScanUnit(unit, force)
     pcall(ScanUnitInner, unit, force)
 end
 
-local groupScanQueued = false
+local groupScanQueued, lastGroupScan = false, -999
 function ns.ScanGroup()
     if groupScanQueued then return end
     groupScanQueued = true
-    C_Timer.After(2, function()
+    local wait = 2
+    if ns.Busy() then wait = math.max(2, 60 - (GetTime() - lastGroupScan)) end
+    C_Timer.After(wait, function()
         groupScanQueued = false
+        lastGroupScan = GetTime()
+        if ns.off then return end
         if InCombatLockdown() then return end
         local n = GetNumGroupMembers() or 0
         if IsInRaid() then
@@ -1291,11 +1314,11 @@ ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
         ns.Print("Craphunts Blacklisted Addon Suite " .. ns.VERSION .. " geladen - " .. n .. " Gilden in der Datenbank. |cffffd100/crap|r öffnet das Fenster.")
         if ns.migratedFromGildenScout then ns.Print("Daten aus GildenScout übernommen.") end
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
-        ns.ScanUnit("mouseover")
+        if not ns.Busy() then ns.ScanUnit("mouseover") end
     elseif event == "PLAYER_TARGET_CHANGED" then
         ns.ScanUnit("target", true)
     elseif event == "NAME_PLATE_UNIT_ADDED" then
-        if ns.db.settings.nameplates and not InCombatLockdown() then ns.ScanUnit((...)) end
+        if ns.db.settings.nameplates and not InCombatLockdown() and not ns.Busy() then ns.ScanUnit((...)) end
     elseif event == "GROUP_ROSTER_UPDATE" then
         ns.ScanGroup()
     elseif event == "WHO_LIST_UPDATE" then
@@ -1303,6 +1326,7 @@ ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
     elseif event == "CLUB_FINDER_CLUB_LIST_RETURNED" then
         ns.ImportClubFinder()
     elseif ns.CHAT_EVENT_SET and ns.CHAT_EVENT_SET[event] then
+        if ns.Busy() and (event == "CHAT_MSG_SAY" or event == "CHAT_MSG_YELL") then return end
         ns.OnChat(event, ...)
     end
 end)

@@ -320,9 +320,12 @@ end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_TALENT_UPDATE",
-    "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED", "UNIT_SPELLCAST_SUCCEEDED", "SPELLS_CHANGED" }) do
+    "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED", "SPELLS_CHANGED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
+-- nur eigene Zauber (sonst feuert das in Raid/BG bei jedem Zauber jedes Spielers)
+if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player")
+else pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_SUCCEEDED") end
 ev:SetScript("OnEvent", function(_, e, unit, _, spellID) if ns.Off(e) then return end
     if e == "UNIT_SPELLCAST_SUCCEEDED" then
         if unit ~= "player" then return end

@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.35.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.35.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -491,6 +491,15 @@ IM BATTLEGROUND AUS (seit 2.35.0)
   Nach dem Battleground läuft alles von allein weiter.
   Wer es trotzdem will: Einstellungen > Allgemein > "Auch im Battleground
   aktiv".
+
+RAID / GROSSE GRUPPEN (seit 2.35.1)
+  In einer Raid-Gruppe, Raid-Instanz, im BG (falls eingeschaltet) und in
+  der Arena fährt CBAS die Hintergrundarbeit runter: keine Namensplaketten-
+  und Mouseover-Scans, Gruppe höchstens 1x pro Minute einlesen, Inspizieren
+  höchstens alle 20 s (nur außerhalb des Kampfes), Sagen/Schreien wird nicht
+  nach Gildenwerbung durchsucht. Geierwacht (Loot) und Anvisieren laufen
+  normal. Tank-Overlay und Tank-Werte hören nur noch auf dich selbst statt
+  auf alle 40 Spieler.
 
 LÄNDERFLAGGEN IM CHAT
   [Gruppe] Name: <Flagge> ...  - vor dem Nachrichtentext (seit 2.34.1).

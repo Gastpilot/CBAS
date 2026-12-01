@@ -533,7 +533,7 @@ function TK.Dirty() cache = nil; if TK.FuryDirty then TK.FuryDirty() end end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
-ev:RegisterEvent("UNIT_INVENTORY_CHANGED")
+if ev.RegisterUnitEvent then ev:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player") else ev:RegisterEvent("UNIT_INVENTORY_CHANGED") end
 ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end TK.Dirty() if TK.UI and TK.UI.Changed then TK.UI.Changed() end end)
 
 ---------------------------------------------------------------------------
