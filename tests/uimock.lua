@@ -13,7 +13,12 @@ local function newObj()
       SetScript = function(s, n, f) s._scripts[n] = f end, HookScript = function(s, n, f) s._scripts[n] = f end,
       GetScript = function(s, n) return s._scripts[n] end,
       CreateFontString = function(s) local x = newObj(); x._parent = s; return x end,
-      CreateTexture = function(s) local x = newObj(); x._parent = s; return x end,
+      CreateTexture = function(s) local x = newObj(); x._parent = s; x._otype = "Texture"; local r = rawget(s, "_regions") or {}; rawset(s, "_regions", r); table.insert(r, x); return x end,
+      GetRegions = function(s) return (table.unpack or unpack)(rawget(s, "_regions") or {}) end,
+      GetChildren = function(s) return (table.unpack or unpack)(rawget(s, "_kids") or {}) end,
+      GetObjectType = function(s) return rawget(s, "_otype") or "Frame" end,
+      SetTexture = function(s, v) rawset(s, "_tex", v) end, GetTexture = function(s) return rawget(s, "_tex") end,
+      SetAlpha = function(s, v) rawset(s, "_alpha", v) end, GetAlpha = function(s) return rawget(s, "_alpha") or 1 end,
       GetFontString = function(s) local x = rawget(s, "_fs") if not x then x = newObj(); rawset(s, "_fs", x) end return x end,
       GetStringWidth = function() return 50 end, GetStringHeight = function() return 12 end,
       HasFocus = function() return false end,
@@ -27,7 +32,7 @@ local function newObj()
     return function() end
   end })
 end
-CreateFrame = function(_, name, parent) local o = newObj(); o._parent = parent; if name then _G[name] = o end; table.insert(FRAMES, o); o.SetScript = function(s,n,f) s._scripts[n]=f; if n=="OnEvent" then s.h=f end end; return o end
+CreateFrame = function(otype, name, parent) local o = newObj(); o._parent = parent; o._otype = otype; if parent then local k = rawget(parent, "_kids") or {}; rawset(parent, "_kids", k); table.insert(k, o) end; if name then _G[name] = o end; table.insert(FRAMES, o); o.SetScript = function(s,n,f) s._scripts[n]=f; if n=="OnEvent" then s.h=f end end; return o end
 UIParent = newObj()
 UISpecialFrames = {}
 tinsert = table.insert

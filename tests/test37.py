@@ -23,7 +23,7 @@ print("Einstellungen:", run('CBAS.Suite:Select("settings")'), la.eval('CBAS.Sett
 for c in ["general","gscout","geier","flipper","chat","layer","data"]:
     print("  Bereich", c, run('CBAS.Settings.SelectCat("%s")'%c), la.eval('CBAS.Settings.panel.cat'))
 print("Schalter:", la.eval('#CBAS.Settings.panel.checks'))
-print("Minimap-Schalter:", run('''local p=CBAS.Settings.panel local cb for _,c in ipairs(p.checks) do if c.get and c.label:GetText():find("Minimap") then cb=c end end
+print("Minimap-Schalter:", run('''local p=CBAS.Settings.panel local cb for _,c in ipairs(p.checks) do if c.get and c.label:GetText():find("Minimap%-Knopf anzeigen") then cb=c end end
 cb:SetChecked(false) cb._scripts.OnClick(cb) assert(CBAS.db.settings.minimapHide==true,"minimap") cb:SetChecked(true) cb._scripts.OnClick(cb) assert(not CBAS.db.settings.minimapHide)'''))
 print("CIHI-Popup-Schalter:", run('''local p=CBAS.Settings.panel local cb for _,c in ipairs(p.checks) do if c.get and c.label:GetText():find("Popup") then cb=c end end
 cb:SetChecked(false) cb._scripts.OnClick(cb) assert(CBAS.db.settings.cihi.popup==false) cb:SetChecked(true) cb._scripts.OnClick(cb) assert(CBAS.db.settings.cihi.popup==true)'''))

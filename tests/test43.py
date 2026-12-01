@@ -22,3 +22,16 @@ print("draußen busy:", la.eval('CBAS.Busy()'))
 la.execute('RAIDG=true'); print("Raid-Gruppe busy:", la.eval('CBAS.Busy()'))
 la.execute('RAIDG=false INST=true KIND="raid"'); print("Raid-Instanz busy:", la.eval('CBAS.Busy()'))
 la.execute('KIND="party"'); print("Dungeon busy:", la.eval('CBAS.Busy()'))
+# 2.36.0: Minimap-Ringe
+la.execute('''
+Minimap = Minimap or CreateFrame("Frame", "Minimap")
+local b = CreateFrame("Button", "LibDBIcon10_Questie", Minimap)
+local ring = b:CreateTexture(nil, "OVERLAY"); ring:SetTexture(136430)
+local ic = b:CreateTexture(nil, "ARTWORK"); ic:SetTexture("Interface\\\\Icons\\\\INV_Misc_Book_09")
+RINGT, ICONT = ring, ic
+local h = CreateFrame("Frame", nil, Minimap); local b2 = CreateFrame("Button", nil, h)
+local r2 = b2:CreateTexture(nil, "OVERLAY"); r2:SetTexture("Interface\\\\Minimap\\\\MiniMap-TrackingBorder"); RING2 = r2
+''')
+print("Ringe weg:", la.eval('CBAS.Standards.StripRings()'), la.eval('RINGT:GetAlpha()'), la.eval('RING2:GetAlpha()'), "Symbol bleibt:", la.eval('ICONT:GetAlpha()'))
+run('CBAS.Standards.SetRings(true)'); print("Ringe wieder:", la.eval('RINGT:GetAlpha()'), la.eval('RING2:GetAlpha()'))
+run('CBAS.Standards.SetRings(false)'); print("wieder weg:", la.eval('RINGT:GetAlpha()'))

@@ -220,6 +220,74 @@ function STD.CreateOptionsPanel()
 end
 
 ---------------------------------------------------------------------------
+-- Minimap-Knoepfe aller Addons ohne goldenen Ring (seit 2.36.0, settings.mmNoRing, Standard an)
+-- Blendet nur die Ring-Textur aus (Alpha 0) - aendert keine Funktion und keinen Klick.
+-- Ring = Textur MiniMap-TrackingBorder (Datei 136430, so bei LibDBIcon/Questie/DBM/Details & Co.)
+-- oder ein Atlas mit "border" im Namen. Laeuft ein paar Mal nach dem Login (Addons legen
+-- ihre Knoepfe spaet an), nicht dauerhaft.
+---------------------------------------------------------------------------
+local RING_FILE = 136430
+local hiddenRings = setmetatable({}, { __mode = "k" })
+local function IsRing(tex)
+    local ok, t = pcall(tex.GetTexture, tex)
+    if ok and t ~= nil then
+        if t == RING_FILE then return true end
+        if type(t) == "string" then
+            local l = t:lower()
+            if l:find("trackingborder", 1, true) or l:find("minimap%-border") or l:find("minimapbutton%-border") then return true end
+        end
+    end
+    if tex.GetAtlas then
+        local ok2, a = pcall(tex.GetAtlas, tex)
+        if ok2 and type(a) == "string" and a:lower():find("border", 1, true) then return true end
+    end
+    return false
+end
+local function ScanButton(b, on)
+    if not b or not b.GetRegions then return 0 end
+    if b.IsForbidden and b:IsForbidden() then return 0 end
+    local n = 0
+    for _, r in ipairs({ b:GetRegions() }) do
+        if r.GetObjectType and r:GetObjectType() == "Texture" then
+            if on and IsRing(r) then
+                if r:GetAlpha() > 0 then r:SetAlpha(0) end
+                hiddenRings[r] = true
+                n = n + 1
+            elseif not on and hiddenRings[r] then
+                r:SetAlpha(1)
+                hiddenRings[r] = nil
+            end
+        end
+    end
+    return n
+end
+function STD.StripRings()
+    local on = not Cfg().mmRing     -- mmRing = true heisst: Ringe zeigen
+    local n = 0
+    for _, parent in ipairs({ Minimap, MinimapCluster, MinimapBackdrop }) do
+        if parent and parent.GetChildren then
+            for _, c in ipairs({ parent:GetChildren() }) do
+                local ok, k = pcall(ScanButton, c, on)
+                if ok then n = n + k end
+                -- manche Addons legen den Knopf in einen Halter
+                if c.GetChildren and c:GetObjectType() == "Frame" then
+                    for _, cc in ipairs({ c:GetChildren() }) do
+                        local ok2, k2 = pcall(ScanButton, cc, on)
+                        if ok2 then n = n + k2 end
+                    end
+                end
+            end
+        end
+    end
+    STD.ringsHidden = n
+    return n
+end
+function STD.SetRings(show)
+    Cfg().mmRing = show and true or nil
+    pcall(STD.StripRings)
+end
+
+---------------------------------------------------------------------------
 -- Addon-Fach (Minimap-Menue von Blizzard)
 ---------------------------------------------------------------------------
 function CBAS_OnCompartmentEnter(_, button) Tooltip(button or UIParent, "ANCHOR_LEFT") end
@@ -230,6 +298,8 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end
     pcall(STD.CreateMinimapButton)
     pcall(STD.CreateOptionsPanel)
+    -- Ringe der Minimap-Knoepfe: mehrmals, weil Addons ihre Knoepfe spaet anlegen
+    for _, d in ipairs({ 1, 4, 10, 25, 60 }) do C_Timer.After(d, function() if not ns.off then pcall(STD.StripRings) end end) end
     -- gruener Punkt nach Versions-Meldungen nachziehen
     C_Timer.After(25, function() pcall(STD.UpdateMinimap) end)
 end)
