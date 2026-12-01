@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.34.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.34.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -485,7 +485,12 @@ MINIMAP-KNOPF & STANDARDS
   Tastenbelegung > AddOns.
 
 LÄNDERFLAGGEN IM CHAT
-  [Gruppe] <Flagge> Name: ...  - vor jedem Spielernamen im Chat.
+  [Gruppe] Name: <Flagge> ...  - vor dem Nachrichtentext (seit 2.34.1).
+  In Battlegrounds und Instanzen zeigt CBAS keine Flaggen: Dort sperrt das
+  Spiel den Chat für Addons. Früher hat CBAS die Chatfenster selbst
+  umgebaut – das hat im Battleground den Fehler "attempted to iterate a
+  table that cannot be accessed while tainted" ausgelöst. Jetzt läuft es
+  über den offiziellen Nachrichten-Filter von WoW.
   WoW verrät keinem Addon, wo jemand wirklich sitzt. CBAS leitet es ab:
   1. CBAS-Spieler nennen ihr Land selbst (sicher)
   2. eigene Angabe im Chat: "bin aus Österreich", "from Sweden", "[AT]"

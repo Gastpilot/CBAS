@@ -281,23 +281,33 @@ local function Decorate(text)
 end
 CF.Decorate = Decorate
 
-local hooked = {}
-local function HookFrame(cf)
-    if not cf or hooked[cf] or not cf.AddMessage then return end
-    hooked[cf] = true
-    local orig = cf.AddMessage
-    cf.AddMessage = function(self, text, ...)
-        if Enabled() then
-            local ok, t = pcall(Decorate, text)
-            if ok then text = t end
-        end
-        return orig(self, text, ...)
-    end
+-- Flagge per offiziellem Nachrichten-Filter (seit 2.34.1).
+-- Frueher wurde ChatFrame.AddMessage ersetzt - das "verseucht" (taint) Blizzards Chat-Code:
+-- in Battlegrounds/Instanzen kam dann "attempted to iterate a table that cannot be accessed
+-- while tainted". Der Filter fasst keine Blizzard-Funktion an. Die Flagge steht jetzt vor dem
+-- Nachrichtentext. Gesperrte Texte (Instanzen, Kampf) bleiben unveraendert.
+local function Filter(_, _, msg, author, ...)
+    if not Enabled() then return false end
+    if type(msg) ~= "string" or type(author) ~= "string" then return false end
+    if issecretvalue and (issecretvalue(msg) or issecretvalue(author)) then return false end
+    if IsInInstance and select(1, IsInInstance()) then return false end
+    local ok, flag = pcall(FlagFor, author)
+    if not ok or not flag then return false end
+    return false, flag .. msg, author, ...
 end
+CF.Filter = Filter
 
+local filtered = false
 local function HookAll()
-    for i = 1, (NUM_CHAT_WINDOWS or 10) do HookFrame(_G["ChatFrame" .. i]) end
-    for _, n in ipairs(CHAT_FRAMES or {}) do HookFrame(_G[n]) end
+    if filtered then return end
+    local add = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+    if not add then return end
+    for _, e in ipairs({ "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER", "CHAT_MSG_PARTY",
+        "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING",
+        "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_WHISPER", "CHAT_MSG_CHANNEL" }) do
+        pcall(add, e, Filter)
+    end
+    filtered = true
 end
 
 ---------------------------------------------------------------------------
@@ -404,7 +414,6 @@ ev:SetScript("OnEvent", function(_, event, text, author)
         HookAll()
         if hooksecurefunc and C_LFGList and C_LFGList.Search then pcall(hooksecurefunc, C_LFGList, "Search", OnLFGSearch) end
         pcall(ev.RegisterEvent, ev, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
-        if hooksecurefunc and FCF_OpenTemporaryWindow then hooksecurefunc("FCF_OpenTemporaryWindow", HookAll) end
         C_Timer.After(15, function() pcall(CF.Cleanup) end)
     elseif event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" then
         if Enabled() then pcall(CF.OnLFGResults) end
