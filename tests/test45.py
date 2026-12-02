@@ -71,3 +71,10 @@ la.eval('function() for _,fr in ipairs(FRAMES) do if fr.h then fr.h(fr,"CHAT_MSG
 print("BG: aus?", ev('CBAS.off'), "| InBG:", ev('CBAS.InBG()'), "| Verlauf unverändert:", ev('#CBAS.Geier.db().history==N0'))
 la.execute('IsInInstance=function() return false,"none" end CBAS.UpdateBG()')
 print("draußen wieder:", ev('CBAS.InBG()'))
+# 2.38.2: Seitenleiste als Aufklappmenue
+la.execute('CBAS.Suite:Select("tracker")')
+def vis(id): return ev('(function() for _,l in pairs(CBAS.Suite.subBtns) do for _,b in ipairs(l) do if b.id=="%s" then return b:IsShown() end end end end)()'%id)
+print("Tracker offen:", ev('CBAS.Suite.navOpen'), "| Tracker sichtbar:", vis("tracker"), "| Gildenlose sichtbar:", vis("gildenlos"), "| Zeichen Lage:", ev('CBAS.Suite.tabs.home.chev:GetText()'), "GScout:", ev('CBAS.Suite.tabs.gscout.chev:GetText()'))
+print("Klick GScout:", run('CBAS.Suite.tabs.gscout:GetScript("OnClick")()'), ev('CBAS.Suite.current'), "| Gildenlose:", vis("gildenlos"), "| Tracker:", vis("tracker"))
+print("Einstellungen lässt offen:", run('CBAS.Suite:Select("settings")'), ev('CBAS.Suite.navOpen'))
+print("Hauptpunkte immer da:", all(ev('CBAS.Suite.tabs["%s"]:IsShown()'%m) for m in ["home","gscout","geier","flipper","warri"]))

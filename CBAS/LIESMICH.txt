@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.38.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.38.2 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -23,6 +23,9 @@ AUFBAU DER SUITE (neu seit 2.25.0)
 - Oben in der Kopfzeile: Name der Ansicht, dein Layer und die Welt.
 - Knöpfe haben eine Rangordnung: pink = Haupt-Aktion (z. B. Weiter scannen, Suchen,
   Einstellen), grau = normal, nur Text = Werkzeug (Export, Chat-Log, Kurve).
+- Seitenleiste als Aufklappmenü (seit 2.38.2): Die Hauptpunkte stehen immer da,
+  die Unterpunkte erscheinen nur beim angeklickten Bereich (+ = aufklappbar,
+  – = offen). Klick auf einen Hauptpunkt öffnet dessen zuletzt benutzte Ansicht.
 - Das Fenster merkt sich die zuletzt geöffnete Ansicht und seine Position.
 - Verschieben: an jeder freien Stelle (oder an der Titelleiste) mit der linken
   Maustaste festhalten und ziehen. Zurück in die Mitte: /crap reset

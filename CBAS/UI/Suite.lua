@@ -332,11 +332,15 @@ Suite.NavItem = NavItem
 function Suite:LayoutNav()
     if not self.navSeq or not self.frame then return end
     local h = rawget(self.frame, "_cbasH") or (PTOP + HEIGHT)
-    if self.navH == h then return end
-    self.navH = h
+    local open = self.navOpen
+    if self.navH == h and self.navLaidOpen == open then return end
+    self.navH, self.navLaidOpen = h, open
+    -- Aufklappmenue (seit 2.38.2): Hauptpunkte stehen fest, Unterpunkte nur beim offenen Bereich
     local nMain, nSub, nGap = 0, 0, 0
     for _, e in ipairs(self.navSeq) do
-        if e.kind == "main" then nMain = nMain + 1 elseif e.kind == "sub" then nSub = nSub + 1 else nGap = nGap + 1 end
+        local vis = e.kind == "main" or e.group == open
+        if e.kind == "main" then nMain = nMain + 1 elseif not vis then -- zugeklappt
+        elseif e.kind == "sub" then nSub = nSub + 1 else nGap = nGap + 1 end
     end
     local avail = h - 64 - 70
     local MAINH, SUBH, GAP = 31, 24, 6
@@ -344,7 +348,14 @@ function Suite:LayoutNav()
     self.navCompact = MAINH < 31
     local y = -64
     for _, e in ipairs(self.navSeq) do
-        if e.kind == "gap" then
+        local vis = e.kind == "main" or e.group == open
+        if e.b then e.b:SetShown(vis) end
+        if e.kind == "main" and e.b.chev then
+            e.b.chev:SetText(e.b.hasSubs and (e.group == open and "–" or "+") or "")
+        end
+        if not vis then
+            -- zugeklappt: nichts
+        elseif e.kind == "gap" then
             y = y - GAP
         else
             local hh = e.kind == "main" and MAINH or SUBH
@@ -416,24 +427,29 @@ function Suite:BuildSidebar(f)
             b:SetScript("OnClick", function() Suite:Select(Suite.lastSub and Suite.lastSub[mod.id] or mod.id) end)
             b.id = mod.id
             self.tabs[mod.id] = b
-            table.insert(self.navSeq, { b = b, kind = "main" })
+            table.insert(self.navSeq, { b = b, kind = "main", group = mod.id })
             local subs = subsOf[mod.id]
             if subs then
+                -- Zeichen rechts: + = aufklappbar, – = offen
+                local chev = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+                chev:SetPoint("RIGHT", -10, 0)
+                b.chev, b.hasSubs = chev, true
+                b.label:SetPoint("RIGHT", -24, 0)
                 local list = {}
                 self.subBtns[mod.id] = list
                 local b0 = NavItem(side, mod.subName or mod.name, nil, true)
                 b0:SetScript("OnClick", function() Suite:Select(mod.id) end)
                 b0.id = mod.id
                 list[1] = b0
-                table.insert(self.navSeq, { b = b0, kind = "sub" })
+                table.insert(self.navSeq, { b = b0, kind = "sub", group = mod.id })
                 for _, sm in ipairs(subs) do
                     local sb = NavItem(side, sm.name, nil, true)
                     sb:SetScript("OnClick", function() Suite:Select(sm.id) end)
                     sb.id = sm.id
                     list[#list + 1] = sb
-                    table.insert(self.navSeq, { b = sb, kind = "sub" })
+                    table.insert(self.navSeq, { b = sb, kind = "sub", group = mod.id })
                 end
-                table.insert(self.navSeq, { kind = "gap" })
+                table.insert(self.navSeq, { kind = "gap", group = mod.id })
             end
         end
     end
@@ -645,10 +661,12 @@ function Suite:Select(id)
     end
     for pid, list in pairs(self.subBtns or {}) do
         for _, b in ipairs(list) do
-            b:SetShown(true)
             if b.id == id then b:LockHighlight() else b:UnlockHighlight() end
         end
     end
+    -- Aufklappmenue: Bereich der gewaehlten Ansicht oeffnen, alle anderen zu
+    if id ~= "settings" then self.navOpen = tabId end
+    self:LayoutNav()
     if self.gear then
         if id == "settings" then self.gear:LockHighlight() else self.gear:UnlockHighlight() end
     end
