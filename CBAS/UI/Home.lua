@@ -254,12 +254,17 @@ local function TrackerRow()
     return ns.Tracker and ns.Tracker.HomeRow() or nil
 end
 
+-- Chars: Erholungsbonus der anderen Chars (UI/Chars.lua)
+local function CharsRow()
+    return ns.Chars and ns.Chars.HomeRow() or nil
+end
+
 -- Tank: Verteidigung, Schmetterschlaege, Verzauberungen (Tank/Tank.lua)
 local function TankRow()
     return ns.Tank and (ns.Tank.HomeRow() or (ns.Tank.FuryHomeRow and ns.Tank.FuryHomeRow())) or nil
 end
 
-local SOURCES = { GroupRow, AHRow, MageRow, TankRow, TrackerRow, CIHIRow, GScoutRow, LayerRow, UpdateRow, AddonsRow }
+local SOURCES = { GroupRow, AHRow, MageRow, TankRow, TrackerRow, CharsRow, CIHIRow, GScoutRow, LayerRow, UpdateRow, AddonsRow }
 
 function H.Collect()
     local list = {}
