@@ -87,20 +87,10 @@ function V.Send(channel, force)
     if not force and lastSent[channel] and now - lastSent[channel] < THROTTLE then return end
     lastSent[channel] = now
     pcall(C_ChatInfo.SendAddonMessage, PREFIX, "V:" .. ns.VERSION, channel)
-    -- eigenes Land fuer die Chat-Flaggen der anderen
-    local c = ns.ChatFlags and ns.ChatFlags.My()
-    if c then pcall(C_ChatInfo.SendAddonMessage, PREFIX, "C:" .. c, channel) end
+    -- seit 2.39.3 kein Laender-Austausch mehr zwischen CBAS-Nutzern (Spielerwunsch) - nur noch die Version
 end
 
--- nach Aendern des eigenen Landes sofort in Gilde/Gruppe bekanntgeben
-function V.SendCountry()
-    local c = ns.ChatFlags and ns.ChatFlags.My()
-    if not c or not CanSend() then return end
-    local chans = {}
-    if IsInGuild and IsInGuild() then chans[#chans + 1] = "GUILD" end
-    if IsInRaid and IsInRaid() then chans[#chans + 1] = "RAID" elseif IsInGroup and IsInGroup() then chans[#chans + 1] = "PARTY" end
-    for _, ch in ipairs(chans) do pcall(C_ChatInfo.SendAddonMessage, PREFIX, "C:" .. c, ch) end
-end
+function V.SendCountry() end   -- abgeschaltet seit 2.39.3 (bleibt als leere Funktion fuer alte Aufrufer)
 
 local function GroupChannel()
     if IsInRaid and IsInRaid() then return "RAID" end
@@ -193,10 +183,7 @@ ev:SetScript("OnEvent", function(_, event, prefix, msg, channel, sender) if ns.O
         if prefix ~= PREFIX then return end
         msg, sender = ns.S(msg), ns.S(sender)
         if type(msg) ~= "string" then return end
-        if msg:sub(1, 2) == "C:" then
-            if ns.ChatFlags then ns.ChatFlags.OnAddon(msg, sender) end
-            return
-        end
+        if msg:sub(1, 2) == "C:" then return end   -- alte CBAS-Laendermeldungen ignorieren (seit 2.39.3)
         local ver = msg:match("^V:(.+)$")
         if not ver then return end
         V.Note(ver, sender and ns.SplitName and ns.SplitName(sender) or sender)

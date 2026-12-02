@@ -83,7 +83,6 @@ function CF.CountryOf(full)
     if CF.me and full == CF.me then return CF.My(), "selbst" end
     local e = ns.db.country and ns.db.country[full]
     if e then
-        if e.s then return e.s, "CBAS" end
         if e.e then return e.e, "eigene Angabe" end
         if e.d then
             local l = LOC2LANG[e.d]
@@ -151,16 +150,8 @@ local function Learn(text, author)
     end
 end
 
-function CF.OnAddon(msg, sender)
-    local c = type(msg) == "string" and msg:match("^C:(%u%u)$")
-    if not c or not VALID[c] or type(sender) ~= "string" then return end
-    local full = ns.NormFull(sender)
-    local db = DB()
-    local e = db[full] or {}
-    e.s, e.t = c, time()
-    db[full] = e
-    CF.Forget(full)
-end
+-- Laender-Austausch zwischen CBAS-Nutzern: abgeschaltet seit 2.39.3 (Spielerwunsch)
+function CF.OnAddon() end
 
 -- DBM-Versionsnachricht: "<leer>\t<Protokoll>\tV\t<Rev>\t<Ver>\t<Anzeige>\t<Locale>\t..."
 -- Nur lesen, nichts antworten. Gleiche Absender hoechstens alle 60 s auswerten.
@@ -187,6 +178,29 @@ function CF.OnDBM(msg, sender)
     db[full] = e
     CF.Forget(full)
     CF.dbmCount = (CF.dbmCount or 0) + 1
+    CF.dbmLast = { full = full, loc = loc, t = time() }
+    if CF.box then pcall(CF.UpdateSettings) end
+end
+
+-- Wie viele Spieler kennt CBAS ueber DBM? (fuer Einstellungen und /crap land)
+function CF.DBMStats()
+    local n, newest, nf, nl = 0, 0
+    for full, e in pairs(DB()) do
+        if e.d then
+            n = n + 1
+            if (e.t or 0) > newest then newest, nf, nl = e.t or 0, full, e.d end
+        end
+    end
+    return n, nf, nl, newest > 0 and newest or nil
+end
+
+function CF.DBMText()
+    local n, nf, nl, t = CF.DBMStats()
+    if n == 0 then
+        return "DBM: noch niemand erkannt. DBM meldet die Spielsprache, wenn jemand einer Gruppe beitritt – nicht in Dungeons/Raids (dort ist der Addon-Funk gesperrt)."
+    end
+    return string.format("DBM: %d Spieler erkannt · zuletzt %s (%s) vor %s · diese Sitzung: %d", n, nf or "?", nl or "?",
+        ns.Ago and ns.Ago(t) or "?", CF.dbmCount or 0)
 end
 
 ---------------------------------------------------------------------------
@@ -389,7 +403,6 @@ function CF.BuildSettings(page, y, width)
         idx = (idx + d - 1) % #CF.CODES + 1
         ns.db.settings.myCountry = CF.CODES[idx]
         wipe(cache)
-        if ns.Version then pcall(ns.Version.SendCountry, true) end
         CF.UpdateSettings()
     end
     prev:SetScript("OnClick", function() Step(-1) end)
@@ -398,10 +411,20 @@ function CF.BuildSettings(page, y, width)
     local tip = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     tip:SetPoint("TOPLEFT", 0, y - 30)
     tip:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
-    tip:SetText("Andere CBAS-Spieler sehen diese Flagge bei dir. Auch per Befehl: /crap land DE")
+    tip:SetText("Nur für deine eigenen Nachrichten. Auch per Befehl: /crap land DE")
     CF.box = box
     CF.UpdateSettings()
-    return y - 56
+    -- DBM-Stand: sieht man, ob ueberhaupt etwas ankommt (seit 2.39.3)
+    y = y - 56
+    local dh = T.Section(page, "Quelle DBM", width)
+    dh:SetPoint("TOPLEFT", 0, y)
+    local dbm = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    dbm:SetPoint("TOPLEFT", 0, y - 22)
+    dbm:SetWidth(width)
+    dbm:SetJustifyH("LEFT")
+    box.dbm = dbm
+    CF.UpdateSettings()
+    return y - 64
 end
 
 function CF.UpdateSettings()
@@ -413,6 +436,7 @@ function CF.UpdateSettings()
     box.lb:SetChecked(ns.db.settings.lfgBadges ~= false)
     local c = CF.My()
     box.cur:SetText(c and (CF.Icon(c, 14) .. " " .. (CF.NAMES[c] or c)) or "|cff888888nicht gesetzt|r")
+    if box.dbm then box.dbm:SetText(CF.DBMText()) end
 end
 
 function CF.Slash(arg)
@@ -420,7 +444,6 @@ function CF.Slash(arg)
     if c and VALID[c] then
         ns.db.settings.myCountry = c
         wipe(cache)
-        if ns.Version then pcall(ns.Version.SendCountry, true) end
         ns.Print("Dein Land: " .. CF.Icon(c, 14) .. " " .. CF.NAMES[c])
     elseif arg == "aus" or arg == "off" then
         ns.db.settings.chatFlags = false
@@ -432,8 +455,23 @@ function CF.Slash(arg)
         local L = {}
         for _, x in ipairs(CF.CODES) do L[#L + 1] = CF.Icon(x, 12) .. x end
         ns.Print("Benutzung: /crap land DE  ·  /crap land an|aus\n" .. table.concat(L, " "))
+        ns.Print(CF.DBMText())
     end
     CF.UpdateSettings()
+end
+
+-- Spieler-Tooltip: "Land: <Flagge> Deutsch (DBM)" - sichtbar auch dort, wo der Chat keine Flaggen bekommt
+function CF.OnTooltip(tooltip)
+    if tooltip ~= GameTooltip or not Enabled() then return end
+    local _, unit = tooltip:GetUnit()
+    unit = S(unit)
+    if not unit or not S(UnitIsPlayer(unit)) or S(UnitIsUnit(unit, "player")) then return end
+    local n, r = UnitName(unit)
+    n, r = S(n), S(r)
+    if not n then return end
+    local c, src = CF.CountryOf(ns.FullName(n, r))
+    if not c then return end
+    tooltip:AddLine(string.format("|cff8f949fLand:|r %s %s |cff8f949f(%s)|r", CF.Icon(c, 12), CF.NAMES[c] or c, src or "?"), 1, 1, 1)
 end
 
 ---------------------------------------------------------------------------
@@ -453,6 +491,9 @@ ev:SetScript("OnEvent", function(_, event, text, author, a3, a4) if ns.Off(event
         -- DBM mithoeren: Prefix anmelden, damit die Nachrichten auch ohne eigenes DBM ankommen
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, "D5") end
         pcall(ev.RegisterEvent, ev, "CHAT_MSG_ADDON")
+        if TooltipDataProcessor and Enum and Enum.TooltipDataType then
+            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt) if ns.off then return end pcall(CF.OnTooltip, tt) end)
+        end
         C_Timer.After(15, function() pcall(CF.Cleanup) end)
     elseif event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" then
         if Enabled() then pcall(CF.OnLFGResults) end

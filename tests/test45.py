@@ -56,7 +56,7 @@ dbm("Jean-Dupont","frFR"); dbm("Ivan-Petrov","ruRU"); dbm("Hans-Huber","deDE"); 
 for n in ["Jean Dupont","Ivan Petrov","Hans Huber","Joe Smith","Ana Silva","Xx Yy"]:
     print("DBM", n, ":", ev(CF+'.CountryOf("%s")'%n))
 la.execute(CF+'.OnAddon("C:AT","Hans-Huber")')
-print("CBAS schlägt DBM:", ev(CF+'.CountryOf("Hans Huber")'))
+print("CBAS-Austausch aus, DBM gilt:", ev(CF+'.CountryOf("Hans Huber")'))
 print("Gespeichert:", ev('CBAS.db.country["Jean Dupont"].d'), "| Zähler:", ev(CF+'.dbmCount'))
 print("Kaputt:", run(CF+'.OnDBM("murks","A-B") '+CF+'.OnDBM(nil,nil) '+CF+'.OnDBM(string.rep("x",400),"A-B")'))
 # feste Kompositionen zoomen
@@ -103,3 +103,8 @@ print("Server in Details:", [l for l in info.split("\n") if "Server" in l or "Re
 print("CSV-Kopf:", run('CBAS.UI:ShowExport()'), "Server" in ev('CBAS.UI.exportFrame.eb:GetText()').split("\n")[0], "Qt" in ev('CBAS.UI.exportFrame.eb:GetText()').split("\n")[1])
 la.execute('GetRealmName=function() return "Qt" end CBAS.serverName=nil')
 print("nie Nachname:", ev('CBAS.ServerName()'))
+# 2.39.3: kein CBAS-Laenderaustausch mehr; DBM-Stand + Tooltip
+la.execute('OUTBOX={}')
+print("DBM-Text:", ev('CBAS.ChatFlags.DBMText()'))
+print("Tooltip:", run('UnitIsPlayer=function() return true end UnitIsUnit=function() return false end UnitName=function(u) if u=="mouseover" then return "Jean","Dupont" end return "Craphunt","Qt" end GameTooltip.GetUnit=function() return "Jean Dupont","mouseover" end LINES={} GameTooltip.AddLine=function(_,t) LINES[#LINES+1]=t end CBAS.ChatFlags.OnTooltip(GameTooltip)'), ev('LINES[1]'))
+print("C: wird ignoriert:", run('CBAS.ChatFlags.OnAddon("C:AT","Neu-Mann")'), ev('CBAS.db.country["Neu Mann"]'))

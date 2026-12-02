@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.39.2 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.39.3 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -553,14 +553,16 @@ LÄNDERFLAGGEN IM CHAT
   table that cannot be accessed while tainted" ausgelöst. Jetzt läuft es
   über den offiziellen Nachrichten-Filter von WoW.
   WoW verrät keinem Addon, wo jemand wirklich sitzt. CBAS leitet es ab:
-  1. CBAS-Spieler nennen ihr Land selbst (sicher)
-  2. eigene Angabe im Chat: "bin aus Österreich", "from Sweden", "[AT]"
-  2b. DBM (neu seit 2.38.0): Deadly Boss Mods schickt bei jedem Gruppen-/
-     Raidbeitritt unsichtbar seine Version samt Spielsprache des Clients an
-     alle. CBAS hört nur mit (fragt nichts, schickt nichts). Weil fast jeder
-     Raider DBM hat, kennt CBAS so die echte Client-Sprache der meisten
-     Mitspieler. Grenze: Deutsch = DE/AT/CH, englische EU-Clients melden
-     sich als Englisch (EN).
+  1. eigene Angabe im Chat: "bin aus Österreich", "from Sweden", "[AT]"
+  2. DBM (seit 2.38.0): Tritt jemand einer Gruppe bei, schicken alle DBMs
+     der Gruppe unsichtbar Version und Spielsprache des Clients. CBAS hört
+     nur mit (fragt nichts, schickt nichts). Grenzen: Deutsch = DE/AT/CH,
+     englische EU-Clients melden sich als Englisch (EN). In Dungeons und
+     Raids schweigt DBM (Addon-Funk gesperrt) - die Sprache kommt also nur
+     bei Gruppen an, die draußen entstehen oder wechseln.
+     Wie viele Spieler DBM schon geliefert hat: Einstellungen > Chat &
+     Flaggen > "Quelle DBM" oder /crap land.
+  (Den Länder-Austausch zwischen CBAS-Nutzern gibt es seit 2.39.3 nicht mehr.)
   3. Sprache der eigenen Chatnachrichten (Deutsch -> DE, Französisch -> FR,
      Spanisch, Italienisch, Portugiesisch, Polnisch, Niederländisch, Russisch)
   3b. Gruppensuche (LFGForever bzw. Blizzard-Gruppensuche): Suchst du nach
@@ -572,7 +574,9 @@ LÄNDERFLAGGEN IM CHAT
   Englisch: keine Länderflagge, sondern die Kennzeichnung EN (abschaltbar:
   Einstellungen > Chat & Flaggen > "Englisch mit EN kennzeichnen").
   Unklar = gar keine Kennzeichnung. Deutsch schreibende Österreicher/Schweizer bekommen
-  erst nach eigener Angabe oder mit CBAS die richtige Flagge.
+  erst nach eigener Angabe die richtige Flagge.
+  Spieler-Tooltip (seit 2.39.3): "Land: <Flagge> Frankreich (DBM)" - auch in
+  Dungeons/Raids, wo der Chat keine Flaggen bekommt.
   Einstellungen > Chat & Flaggen: an/aus und "Mein Land" (Standard: Sprache deines WoW-Clients).
   Ohne CBAS beim anderen gibt es nur die Schätzung aus Chat und Gilde: WoW lässt
   Addons nur mit Addons reden, den Client eines anderen kann man nicht abfragen.
