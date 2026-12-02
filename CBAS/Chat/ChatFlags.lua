@@ -9,7 +9,8 @@
 --  3b) Gruppensuche (LFGForever / Blizzard-Gruppensuche): Client-Sprache der Spieler,
 --      wenn nach genau einer Sprache gesucht wurde; sonst Sprache des Anzeigentextes
 --  4) Sprache der Gilde (GScout)                                                   -> Notnagel
--- Englisch bekommt keine Flagge, sondern die Kennzeichnung "EN" (abschaltbar). Unklar = nichts.
+-- Englisch bekommt wie alle eine kleine Flagge (GB, seit 2.39.5). Unklar = nichts.
+-- Das eigene Land kommt aus der eigenen Client-Sprache - genau das, was DBM auch meldet.
 local ADDON, ns = ...
 local S = ns.S
 local CF = {}
@@ -24,14 +25,14 @@ CF.NAMES = { DE = "Deutschland", AT = "Österreich", CH = "Schweiz", FR = "Frank
     RU = "Russland", UA = "Ukraine", GR = "Griechenland", TR = "Türkei", US = "USA", BR = "Brasilien" }
 local VALID = {}
 for _, c in ipairs(CF.CODES) do VALID[c] = true end
-VALID.EN = true          -- Sprach-Kennzeichnung, kein Land
+VALID.EN = true          -- Altdaten: wird als GB-Flagge gezeigt
 
--- Sprache -> Land (Englisch bewusst nicht)
-local LANG2C = { DE = "DE", FR = "FR", ES = "ES", IT = "IT", PT = "PT", PL = "PL", NL = "NL", RU = "RU", EN = "EN" }
+-- Sprache -> Land (Englisch -> GB-Flagge)
+local LANG2C = { DE = "DE", FR = "FR", ES = "ES", IT = "IT", PT = "PT", PL = "PL", NL = "NL", RU = "RU", EN = "GB" }
 -- Client-Sprache (Gruppensuche) -> Sprache
 local LOC2LANG = { deDE = "DE", enUS = "EN", enGB = "EN", frFR = "FR", esES = "ES", esMX = "ES", itIT = "IT",
     ptBR = "PT", ptPT = "PT", ruRU = "RU" }
-local LOCALE2C = { deDE = "DE", frFR = "FR", esES = "ES", itIT = "IT", ptPT = "PT", ptBR = "BR", ruRU = "RU", enGB = "GB" }
+local LOCALE2C = { deDE = "DE", frFR = "FR", esES = "ES", itIT = "IT", ptPT = "PT", ptBR = "BR", ruRU = "RU", enGB = "GB", enUS = "GB" }
 
 -- eigene Angaben im Chat (klein geschrieben, ohne Muster - schnell)
 local SAYS = {
@@ -55,14 +56,12 @@ local SAYS = {
 local function Enabled() return ns.db and ns.db.settings.chatFlags ~= false end
 
 function CF.My()
-    local s = ns.db and ns.db.settings
-    if s and s.myCountry and VALID[s.myCountry] then return s.myCountry end
     return LOCALE2C[GetLocale and GetLocale() or ""]
 end
 
 function CF.Icon(code, size)
     if not code or not VALID[code] then return "" end
-    if code == "EN" then return "|cff9fc5ffEN|r" end
+    if code == "EN" then code = "GB" end
     size = size or 11
     -- Textur 32x32, Flagge in den oberen 21 Zeilen
     return string.format("|T%s%s:%d:%d:0:0:32:32:0:32:0:21|t", PATH, code:lower(), size, math.floor(size * 1.5 + 0.5))
@@ -83,19 +82,19 @@ function CF.CountryOf(full)
     if CF.me and full == CF.me then return CF.My(), "selbst" end
     local e = ns.db.country and ns.db.country[full]
     if e then
-        if e.e then return e.e, "eigene Angabe" end
+        if e.e then return e.e == "EN" and "GB" or e.e, "eigene Angabe" end
         if e.d then
             local l = LOC2LANG[e.d]
             if e.d == "ptBR" then return "BR", "DBM" end
-            if l and LANG2C[l] and (l ~= "EN" or ns.db.settings.flagEN ~= false) then return LANG2C[l], "DBM" end
+            if l and LANG2C[l] then return LANG2C[l], "DBM" end
         end
-        if e.c and LANG2C[e.c] and (e.c ~= "EN" or ns.db.settings.flagEN ~= false) then return LANG2C[e.c], "Gruppensuche" end
+        if e.c and LANG2C[e.c] then return LANG2C[e.c], "Gruppensuche" end
         if e.v then
             local best, bv, second = nil, 0, 0
             for c, v in pairs(e.v) do
                 if v > bv then second = bv; best, bv = c, v elseif v > second then second = v end
             end
-            if best and bv >= 2 and bv > second * 2 and LANG2C[best] and (best ~= "EN" or ns.db.settings.flagEN ~= false) then
+            if best and bv >= 2 and bv > second * 2 and LANG2C[best] then
                 return LANG2C[best], "Sprache"
             end
         end
@@ -108,9 +107,9 @@ function CF.CountryOf(full)
             if only then only = false break end
             only = c
         end
-        if only and VALID[only] then return only, "Gilde" end
+        if only and VALID[only] then return only == "EN" and "GB" or only, "Gilde" end
         local l = g.langTag or g.lang
-        if l and LANG2C[l] and (l ~= "EN" or ns.db.settings.flagEN ~= false) then return LANG2C[l], "Gilde" end
+        if l and LANG2C[l] then return LANG2C[l], "Gilde" end
     end
 end
 
@@ -377,45 +376,15 @@ function CF.BuildSettings(page, y, width)
     end
     box.cb = Add("Länderflaggen vor Spielernamen", "Im Chat steht vor jedem Namen die Flagge, sobald CBAS das Land kennt.",
         function(c) ns.db.settings.chatFlags = c:GetChecked() and true or false end)
-    box.en = Add("Englisch mit |cff9fc5ffEN|r kennzeichnen", "Englisch verrät kein Land – deshalb gibt es dafür ein blaues EN statt einer Flagge.",
-        function(c) ns.db.settings.flagEN = c:GetChecked() and true or false; wipe(cache) end)
     box.li = Add("CBAS-Infos in der Gruppensuche", "Zusatzfenster unter jedem Eintrag: Warnstufe, Sprachen, Gilden, Geier-Zahlen, gemeinsame Runs.",
         function(c) ns.db.settings.lfgInfo = c:GetChecked() and true or false; if ns.LFGInfo then pcall(ns.LFGInfo.RefreshRows) end end)
     box.lb = Add("Warn-Symbole in der Ergebnisliste", "Rot = Blacklist, markiert oder Geier · gelb = fragwürdiger Bedarf. Streifen links, Symbol rechts oben, Zahl = wie viele Spieler.",
         function(c) ns.db.settings.lfgBadges = c:GetChecked() and true or false; if ns.LFGInfo then pcall(ns.LFGInfo.RefreshRows) end end)
 
-    y = y - 10
-    local h = T.Section(page, "Mein Land", width)
-    h:SetPoint("TOPLEFT", 0, y)
-    y = y - 26
-    local prev = T.Button(page, "<", 26, 22)
-    prev:SetPoint("TOPLEFT", 0, y)
-    local cur = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    cur:SetPoint("LEFT", prev, "RIGHT", 10, 0)
-    cur:SetWidth(170)
-    cur:SetJustifyH("LEFT")
-    local nxt = T.Button(page, ">", 26, 22)
-    nxt:SetPoint("LEFT", prev, "RIGHT", 190, 0)
-    local function Step(d)
-        local c = CF.My()
-        local idx = 0
-        for i, x in ipairs(CF.CODES) do if x == c then idx = i end end
-        idx = (idx + d - 1) % #CF.CODES + 1
-        ns.db.settings.myCountry = CF.CODES[idx]
-        wipe(cache)
-        CF.UpdateSettings()
-    end
-    prev:SetScript("OnClick", function() Step(-1) end)
-    nxt:SetScript("OnClick", function() Step(1) end)
-    box.cur = cur
-    local tip = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    tip:SetPoint("TOPLEFT", 0, y - 30)
-    tip:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
-    tip:SetText("Nur für deine eigenen Nachrichten. Auch per Befehl: /crap land DE")
     CF.box = box
     CF.UpdateSettings()
     -- DBM-Stand: sieht man, ob ueberhaupt etwas ankommt (seit 2.39.3)
-    y = y - 56
+    y = y - 10
     local dh = T.Section(page, "Quelle DBM", width)
     dh:SetPoint("TOPLEFT", 0, y)
     local dbm = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -431,21 +400,13 @@ function CF.UpdateSettings()
     local box = CF.box
     if not box then return end
     box.cb:SetChecked(Enabled())
-    box.en:SetChecked(ns.db.settings.flagEN ~= false)
     box.li:SetChecked(ns.db.settings.lfgInfo ~= false)
     box.lb:SetChecked(ns.db.settings.lfgBadges ~= false)
-    local c = CF.My()
-    box.cur:SetText(c and (CF.Icon(c, 14) .. " " .. (CF.NAMES[c] or c)) or "|cff888888nicht gesetzt|r")
     if box.dbm then box.dbm:SetText(CF.DBMText()) end
 end
 
 function CF.Slash(arg)
-    local c = (arg or ""):upper():match("^(%u%u)$")
-    if c and VALID[c] then
-        ns.db.settings.myCountry = c
-        wipe(cache)
-        ns.Print("Dein Land: " .. CF.Icon(c, 14) .. " " .. CF.NAMES[c])
-    elseif arg == "aus" or arg == "off" then
+    if arg == "aus" or arg == "off" then
         ns.db.settings.chatFlags = false
         ns.Print("Länderflaggen im Chat: aus.")
     elseif arg == "an" or arg == "on" then
@@ -454,7 +415,7 @@ function CF.Slash(arg)
     else
         local L = {}
         for _, x in ipairs(CF.CODES) do L[#L + 1] = CF.Icon(x, 12) .. x end
-        ns.Print("Benutzung: /crap land DE  ·  /crap land an|aus\n" .. table.concat(L, " "))
+        ns.Print("Benutzung: /crap land an|aus\n" .. table.concat(L, " "))
         ns.Print(CF.DBMText())
     end
     CF.UpdateSettings()

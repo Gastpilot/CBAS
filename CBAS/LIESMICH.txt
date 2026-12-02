@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.39.4 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.39.5 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -319,7 +319,7 @@ GRUPPENSUCHE (Blizzard und LFGForever)
   Fährst du mit der Maus über ein Suchergebnis, erscheint unter dem normalen
   Fenster ein CBAS-Fenster - in der Blizzard-Gruppensuche UND in LFGForever:
   - oben: "nichts Auffälliges" / "Hinweis" / "Achtung"
-  - Sprachen der Gruppe (Flaggen bzw. EN mit Anzahl)
+  - Sprachen der Gruppe (Flaggen mit Anzahl)
   - je Spieler: Flagge, Name, <Gilde> mit Leistung und Lootsystem (GScout),
     Blacklist-Gilde, von dir markiert (Geierwacht), x-mal Geier-Bedarf bzw.
     fragwürdiger Bedarf, wie viele Runs ihr schon zusammen hattet.
@@ -488,7 +488,7 @@ MINIMAP-KNOPF & STANDARDS
   Linksklick = Fenster, Umschalt+Klick = Flipper, ziehen = verschieben,
   grüner Punkt = neue Version.
   Rechtsklick = Optionen-Menü: GScout, Geierwacht, Can I have it, Flipper
-  direkt öffnen; Länderflaggen, EN-Kennzeichnung, Gruppensuche-Infos,
+  direkt öffnen; Länderflaggen, Gruppensuche-Infos,
   Layer-Meldungen und Can-I-have-it-Popup an/aus; alle Einstellungen;
   Knopf ausblenden. Rechtsklick im Addon-Fach öffnet dasselbe Menü.
   An/aus: Einstellungen > Allgemein oder /crap minimap.
@@ -560,7 +560,7 @@ LÄNDERFLAGGEN IM CHAT
   2. DBM (seit 2.38.0): Tritt jemand einer Gruppe bei, schicken alle DBMs
      der Gruppe unsichtbar Version und Spielsprache des Clients. CBAS hört
      nur mit (fragt nichts, schickt nichts). Grenzen: Deutsch = DE/AT/CH,
-     englische EU-Clients melden sich als Englisch (EN). In Dungeons und
+     englische Clients bekommen die britische Flagge. In Dungeons und
      Raids schweigt DBM (Addon-Funk gesperrt) - die Sprache kommt also nur
      bei Gruppen an, die draußen entstehen oder wechseln.
      Wie viele Spieler DBM schon geliefert hat: Einstellungen > Chat &
@@ -574,16 +574,15 @@ LÄNDERFLAGGEN IM CHAT
      die Sprache des Anzeigentextes (nur Anführer).
      Tipp: in LFGForever ab und zu nur "Deutsch" bzw. nur "Englisch" suchen.
   4. Sprache der Gilde aus GScout (Notnagel)
-  Englisch: keine Länderflagge, sondern die Kennzeichnung EN (abschaltbar:
-  Einstellungen > Chat & Flaggen > "Englisch mit EN kennzeichnen").
+  Englisch: wie alle anderen eine kleine Flagge (britisch, seit 2.39.5).
   Unklar = gar keine Kennzeichnung. Deutsch schreibende Österreicher/Schweizer bekommen
   erst nach eigener Angabe die richtige Flagge.
   Spieler-Tooltip (seit 2.39.3): "Land: <Flagge> Frankreich (DBM)" - auch in
   Dungeons/Raids, wo der Chat keine Flaggen bekommt.
-  Einstellungen > Chat & Flaggen: an/aus und "Mein Land" (Standard: Sprache deines WoW-Clients).
-  Ohne CBAS beim anderen gibt es nur die Schätzung aus Chat und Gilde: WoW lässt
-  Addons nur mit Addons reden, den Client eines anderen kann man nicht abfragen.
-  /crap land AT  ·  /crap land an|aus  ·  /crap land (alle Flaggen zeigen)
+  Dein eigenes Land muss man nicht einstellen: CBAS nimmt die Sprache deines
+  WoW-Clients - genau das, was DBM auch den anderen meldet (seit 2.39.5).
+  Einstellungen > Chat & Flaggen: Flaggen an/aus und "Quelle DBM".
+  /crap land an|aus  ·  /crap land (alle Flaggen + DBM-Stand zeigen)
 
 VERSION & UPDATES
 - Einstellungen > Allgemein > Version: installierte Version und der Download-Link, der immer

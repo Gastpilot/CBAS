@@ -25,6 +25,6 @@ la.execute('INST=true'); r=f("hallo","Bob-Qt"); print("Filter in Instanz unverä
 la.execute('INST=false')
 print("kein AddMessage-Ersatz:", la.eval('rawget(ChatFrame1 or {}, "AddMessage")') is None)
 print("geheimer Text:", run('issecretvalue=function(x) return x=="GEHEIM" end; assert(CBAS.ChatFlags.Decorate("GEHEIM")=="GEHEIM")'))
-print("Einstellungen:", run('CBAS.Suite:Select("settings")'), la.eval('CBAS.ChatFlags.box.cur:GetText()'))
-print("Land ändern:", run('SlashCmdList["CBAS"]("land at")'), la.eval(CF+'.My()'), list(la.globals().SENT.values())[-1:])
+print("Einstellungen:", run('CBAS.Suite:Select("settings")'), la.eval('CBAS.ChatFlags.box.cur==nil and CBAS.ChatFlags.box.en==nil'))
+print("kein eigenes Land mehr:", run('SlashCmdList["CBAS"]("land at")'), la.eval('CBAS.db.settings.myCountry'))
 print("aus:", run('SlashCmdList["CBAS"]("land aus")'), la.eval('CBAS.db.settings.chatFlags'))

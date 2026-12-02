@@ -18,7 +18,7 @@ print(run('CBASMinimapButton:GetScript("OnClick")(CBASMinimapButton,"RightButton
 for v in la.globals().CALLS.values(): print("  ", v)
 print(run('''
 local c=ROOT["c_Layerwechsel im Chat melden"]; local a=c[1](); c[2](); assert(a==false and CBASDB.settings.layerChat==true)
-local e=ROOT["c_Englisch mit EN kennzeichnen"]; e[2](); assert(CBASDB.settings.flagEN==false)
+assert(ROOT["c_Englisch mit EN kennzeichnen"]==nil)
 local p=ROOT["c_Can-I-have-it-Popup"]; p[2](); assert(CBASDB.settings.cihi.popup==false); p[2](); assert(CBASDB.settings.cihi.popup==true)
 local got; local S=CBASMinimapButton and select(2, nil) ; 
 return "OK"'''))

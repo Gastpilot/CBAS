@@ -27,7 +27,6 @@ local function Toggle(key, default)
     local cur = st[key]
     if cur == nil then cur = default end
     st[key] = not cur
-    if key == "flagEN" and ns.ChatFlags and ns.ChatFlags.ClearCache then ns.ChatFlags.ClearCache() end
     if ns.ChatFlags and ns.ChatFlags.UpdateSettings then pcall(ns.ChatFlags.UpdateSettings) end
 end
 
@@ -57,8 +56,6 @@ function STD.ShowMenu(owner)
         root:CreateTitle("Optionen")
         root:CreateCheckbox("Länderflaggen im Chat", function() return IsOn("chatFlags", true) end,
             function() Toggle("chatFlags", true) end)
-        root:CreateCheckbox("Englisch mit EN kennzeichnen", function() return IsOn("flagEN", true) end,
-            function() Toggle("flagEN", true) end)
         root:CreateCheckbox("Infos in der Gruppensuche", function() return IsOn("lfgInfo", true) end,
             function() Toggle("lfgInfo", true) end)
         root:CreateCheckbox("Warn-Symbole in der Gruppensuche", function() return IsOn("lfgBadges", true) end,
