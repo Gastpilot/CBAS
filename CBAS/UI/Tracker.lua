@@ -670,6 +670,7 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
+ns.TimeFrame(ev, "Tracker")
 ev:SetScript("OnEvent", function(self, event, a1, a2, ...) if ns.Off(event) then return end
     if event == "UNIT_SPELLCAST_SUCCEEDED" then
         -- Studieren gewirkt? Zauber-ID merken (Name aus dem Spiel)

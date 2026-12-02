@@ -482,6 +482,7 @@ local CHAT = { "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_GUILD", "CHAT_MSG_OFFI
     "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_WHISPER", "CHAT_MSG_CHANNEL" }
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
+ns.TimeFrame(ev, "ChatFlags")
 ev:SetScript("OnEvent", function(_, event, text, author, a3, a4) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         for _, e in ipairs(CHAT) do pcall(ev.RegisterEvent, ev, e) end

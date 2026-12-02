@@ -264,6 +264,7 @@ local tev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_ENTERING_WORLD" }) do
     pcall(tev.RegisterEvent, tev, e)
 end
+ns.TimeFrame(tev, "WarriUI")
 tev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end TK.SpecDirty(); TK.Dirty(); if D.panel and D.panel:IsVisible() then D:Refresh() end end)
 
 ---------------------------------------------------------------------------

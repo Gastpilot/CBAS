@@ -364,6 +364,7 @@ for _, e in ipairs({ "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP"
     pcall(ev.RegisterEvent, ev, e)
 end
 local saveQueued = false
+ns.TimeFrame(ev, "Chars")
 ev:SetScript("OnEvent", function(_, event) if ns.Off(event) then return end
     if event == "PLAYER_LOGOUT" then pcall(RC.Save); return end
     if saveQueued then return end

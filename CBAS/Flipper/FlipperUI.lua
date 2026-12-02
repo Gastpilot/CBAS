@@ -386,6 +386,7 @@ function FUI:Create(p)
     p:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     p:RegisterEvent("AUCTION_HOUSE_CLOSED")
     p:RegisterEvent("BAG_UPDATE_DELAYED")
+    ns.TimeFrame(p, "FlipperUI")
     p:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end
         if p:IsVisible() and not FUI.queued then
             FUI.queued = true

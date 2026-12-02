@@ -323,6 +323,7 @@ function CBAS_OnCompartmentLeave() GameTooltip:Hide() end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
+ns.TimeFrame(ev, "Standards")
 ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end
     pcall(STD.CreateMinimapButton)
     pcall(STD.CreateOptionsPanel)

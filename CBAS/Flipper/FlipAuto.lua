@@ -362,6 +362,7 @@ end
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
+ns.TimeFrame(ev, "FlipAuto")
 ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         for _, e in ipairs({ "COMMODITY_PRICE_UPDATED", "COMMODITY_PURCHASE_SUCCEEDED", "COMMODITY_PURCHASE_FAILED",

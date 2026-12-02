@@ -65,7 +65,7 @@ for m in ["home","tracker","chars","gildenlos","geier","cihi","flipper","tank","
     print("  Ansicht", m, run('CBAS.Suite:Select("%s")'%m), ev('CBAS.Suite.panels["%s"]._lw'%m))
 print("Zurück klein:", run('CBAS.Suite:SetFrameSize(1036,577) CBAS.Suite:Layout() CBAS.Suite:Select("warri")'), ev('CBAS.Suite.panels.warri._fit'))
 # 2.38.1: Geierwacht/CIHI im Battleground aus, auch mit bgActive
-la.execute('CBAS.db.settings.bgActive=true IsInInstance=function() return true,"pvp" end CBAS.UpdateBG()')
+la.execute('CBAS.db.settings.bgOff=nil IsInInstance=function() return true,"pvp" end CBAS.UpdateBG()')
 la.execute('CBAS.Geier.lastError=nil N0=#CBAS.Geier.db().history')
 la.eval('function() for _,fr in ipairs(FRAMES) do if fr.h then fr.h(fr,"CHAT_MSG_LOOT","Bedarf-Wurf - 87 für [Schwert] von Hans") end end end')()
 print("BG: aus?", ev('CBAS.off'), "| InBG:", ev('CBAS.InBG()'), "| Verlauf unverändert:", ev('#CBAS.Geier.db().history==N0'))
@@ -108,3 +108,14 @@ la.execute('OUTBOX={}')
 print("DBM-Text:", ev('CBAS.ChatFlags.DBMText()'))
 print("Tooltip:", run('UnitIsPlayer=function() return true end UnitIsUnit=function() return false end UnitName=function(u) if u=="mouseover" then return "Jean","Dupont" end return "Craphunt","Qt" end GameTooltip.GetUnit=function() return "Jean Dupont","mouseover" end LINES={} GameTooltip.AddLine=function(_,t) LINES[#LINES+1]=t end CBAS.ChatFlags.OnTooltip(GameTooltip)'), ev('LINES[1]'))
 print("C: wird ignoriert:", run('CBAS.ChatFlags.OnAddon("C:AT","Neu-Mann")'), ev('CBAS.db.country["Neu Mann"]'))
+
+# 2.39.4: CBAS laeuft im BG (Notschalter bgOff), Lag-Messung
+la.execute('IsInInstance=function() return true,"pvp" end CBAS.db.settings.bgOff=nil CBAS.UpdateBG()')
+print("BG an:", ev('CBAS.off'), "| im BG erkannt:", ev('CBAS.inBGCached'))
+la.execute('for _,fr in ipairs(FRAMES) do if fr.h then fr.h(fr,"GROUP_ROSTER_UPDATE") end end')
+la.execute('CBAS.db.settings.bgOff=true CBAS.UpdateBG()')
+print("Notschalter:", ev('CBAS.off'))
+la.execute('CBAS.db.settings.bgOff=nil IsInInstance=function() return false,"none" end CBAS.UpdateBG()')
+print("Messwerte:", run('SlashCmdList["CBAS"]("perf")'), sorted(list(ev('CBAS.perf.all').keys()))[:6])
+print("BG-Teil:", sorted(ev('CBAS.perf.bg').keys())[:4])
+print("Reset:", run('SlashCmdList["CBAS"]("perf reset")'), len(list(ev('CBAS.perf.all').keys())))

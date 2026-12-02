@@ -534,6 +534,7 @@ function TK.Dirty() cache = nil; if TK.FuryDirty then TK.FuryDirty() end end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 if ev.RegisterUnitEvent then ev:RegisterUnitEvent("UNIT_INVENTORY_CHANGED", "player") else ev:RegisterEvent("UNIT_INVENTORY_CHANGED") end
+ns.TimeFrame(ev, "Tank")
 ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end TK.Dirty() if TK.UI and TK.UI.Changed then TK.UI.Changed() end end)
 
 ---------------------------------------------------------------------------
@@ -630,6 +631,7 @@ do
     local hooked = false
     local f = CreateFrame("Frame")
     f:RegisterEvent("PLAYER_ENTERING_WORLD")
+    ns.TimeFrame(f, "Tank2")
     f:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end
         if hooked then return end
         local cf = _G.CharacterFrame

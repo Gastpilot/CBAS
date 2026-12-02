@@ -233,6 +233,7 @@ end
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
+ns.TimeFrame(ev, "MobRep")
 ev:SetScript("OnEvent", function(_, event, a1) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         DB()

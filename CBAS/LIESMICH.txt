@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.39.3 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.39.4 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -60,7 +60,7 @@ GILDENLOS (Unteransicht von GScout)
 
 GEIERWACHT (Loot-Kontrolle)
 - Nicht in Battleground und Arena (im PvP würfelt jeder Bedarf) - auch dann
-  nicht, wenn "Auch im Battleground aktiv" eingeschaltet ist. Gilt ebenso für
+  nicht, wenn CBAS im Battleground läuft (Standard seit 2.39.4). Gilt ebenso für
   Can I have it.
 - Läuft automatisch in Gruppe und Raid: Jeder Bedarf-Wurf und jede vergebene Beute
   (ab Selten, z.B. per Plündermeister) wird geprüft:
@@ -496,13 +496,16 @@ MINIMAP-KNOPF & STANDARDS
   mit Tooltip, ESC schließt alle CBAS-Fenster, Tastenbelegungen unter
   Tastenbelegung > AddOns.
 
-IM BATTLEGROUND AUS (seit 2.35.0)
-  In Battleground und Arena schaltet sich CBAS komplett ab: keine Chat-
-  Flaggen, keine Tooltips, keine Scans, kein Tank-Overlay, offene CBAS-
-  Fenster gehen zu, /crap öffnet nichts. Deine Daten bleiben erhalten.
-  Nach dem Battleground läuft alles von allein weiter.
-  Wer es trotzdem will: Einstellungen > Allgemein > "Auch im Battleground
-  aktiv".
+BATTLEGROUND & LAG-SUCHE (seit 2.39.4)
+  CBAS läuft wieder überall, auch in Battleground und Arena. Ausnahmen:
+  Geierwacht/Can I have it (im PvP würfelt jeder Bedarf) und Chat-Flaggen in
+  Instanzen (dort sperrt das Spiel den Chat für Addons).
+  Ruckelt es: /crap perf zeigt, welcher CBAS-Teil wie viel Rechenzeit
+  braucht (gesamt, je Sekunde, teuerstes Ereignis) und - wenn WoW das
+  misst - wie CBAS im Vergleich zu deinen anderen Addons dasteht.
+  /crap perf bg = nur die Zeit im Battleground, /crap perf reset = neu
+  messen. Notschalter: Einstellungen > Allgemein > "Im Battleground
+  ausschalten" (dann ist CBAS dort komplett aus, wie früher).
 
 LAGE › CHARS: ERHOLUNGSBONUS ALLER CHARS (seit 2.37.0, /crap chars)
   In der Charakterauswahl laufen keine Addons. Deshalb merkt sich CBAS bei

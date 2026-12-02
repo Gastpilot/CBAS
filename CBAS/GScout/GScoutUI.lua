@@ -2353,6 +2353,9 @@ SlashCmdList["CBAS"] = function(msg)
         ns.Version.Slash()
     elseif cmd == "mem" or cmd == "speicher" then
         ns.MemoryReport()
+    elseif cmd == "perf" or cmd == "lag" then
+        if rest == "reset" then ns.PerfReset(); ns.Print("Lag-Messung neu gestartet.")
+        else ns.PerfReport(rest == "bg") end
     elseif cmd == "kurve" or cmd == "leistung" then
         ns.Suite:Toggle("gscout")
         ns.GuildChart.Toggle()
@@ -2489,6 +2492,7 @@ SlashCmdList["CBAS"] = function(msg)
         print("  /crap resolve - Rekrutierer ohne Gildennamen auflösen")
         print("  /crap export - CSV-Export (Gilden + alle Spieler)")
         print("  /crap sheet [spieler] - Tabelle für Google Sheets (kopieren, in A1 einfügen)")
+        print("  /crap perf [bg|reset] - Lag-Suche: welche CBAS-Teile wie viel Rechenzeit brauchen")
         print("  /crap log - erkannte Rekrutierungen im Chat anzeigen")
         print("  /crap debug - jede erkannte Chat-Nachricht im Chat melden")
         print("  /crap test <Text> - prüfen, ob ein Text als Rekrutierung erkannt wird")

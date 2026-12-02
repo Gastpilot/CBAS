@@ -267,6 +267,7 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
+ns.TimeFrame(ev, "FlipStock")
 ev:SetScript("OnEvent", function(_, event) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         for _, e in ipairs({ "AUCTION_HOUSE_AUCTION_CREATED", "OWNED_AUCTIONS_UPDATED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }) do

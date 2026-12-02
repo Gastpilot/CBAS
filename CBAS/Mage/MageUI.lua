@@ -322,6 +322,7 @@ function UI:Create(p)
     local ev = CreateFrame("Frame")
     pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
     pcall(ev.RegisterEvent, ev, "UPDATE_BINDINGS")
+    ns.TimeFrame(ev, "MageUI")
     ev:SetScript("OnEvent", function(_, e) if ns.Off(e) then return end
         if e == "PLAYER_REGEN_ENABLED" and pendingDock ~= nil then Dock(pendingDock) end
         if UI.panel and UI.panel:IsVisible() then UI:Refresh() end

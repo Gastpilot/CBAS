@@ -476,6 +476,7 @@ function H:Create(p)
     for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "ZONE_CHANGED_NEW_AREA" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
+    ns.TimeFrame(ev, "Home")
     ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end
         if H.panel and H.panel:IsVisible() and C_Timer and C_Timer.After then
             C_Timer.After(0.2, function() pcall(H.Refresh, H) end)

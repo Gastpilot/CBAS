@@ -163,6 +163,7 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
+ns.TimeFrame(ev, "FlipSnipe")
 ev:SetScript("OnEvent", function(_, event, a1, a2) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         for _, e in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" }) do

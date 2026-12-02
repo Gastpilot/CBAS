@@ -605,6 +605,7 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 local pend
+ns.TimeFrame(ev, "TankBiS")
 ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end
     if pend then return end
     pend = true

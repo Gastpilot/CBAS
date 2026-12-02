@@ -159,6 +159,7 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
+ns.TimeFrame(ev, "Inspect")
 ev:SetScript("OnEvent", function(_, event, arg1) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         pcall(ev.RegisterEvent, ev, "INSPECT_READY")

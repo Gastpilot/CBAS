@@ -1,3 +1,4 @@
+debugprofilestop = debugprofilestop or function() return os.clock() * 1000 end
 -- generisches Frame-Mock: jede Methode existiert
 local function newObj()
   local o = { _shown = true, _text = "", _scripts = {}, _checked = false }

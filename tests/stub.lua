@@ -1,3 +1,4 @@
+debugprofilestop = debugprofilestop or function() return os.clock() * 1000 end
 string.join=function(sep,...) return table.concat({...},sep) end
 tostringall=function(...) local t={...} for i=1,select('#',...) do t[i]=tostring(t[i]) end return table.unpack(t,1,select('#',...)) end
 wipe=function(t) for k in pairs(t) do t[k]=nil end return t end

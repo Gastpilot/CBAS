@@ -326,6 +326,7 @@ end
 -- nur eigene Zauber (sonst feuert das in Raid/BG bei jedem Zauber jedes Spielers)
 if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player")
 else pcall(ev.RegisterEvent, ev, "UNIT_SPELLCAST_SUCCEEDED") end
+ns.TimeFrame(ev, "TankHUD")
 ev:SetScript("OnEvent", function(_, e, unit, _, spellID) if ns.Off(e) then return end
     if e == "UNIT_SPELLCAST_SUCCEEDED" then
         if unit ~= "player" then return end

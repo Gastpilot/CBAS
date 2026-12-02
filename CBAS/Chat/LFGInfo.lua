@@ -365,6 +365,7 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("ADDON_LOADED")
 for _, e in ipairs({ "LFG_LIST_SEARCH_RESULTS_RECEIVED", "LFG_LIST_SEARCH_RESULT_UPDATED" }) do pcall(ev.RegisterEvent, ev, e) end
+ns.TimeFrame(ev, "LFGInfo")
 ev:SetScript("OnEvent", function(self, event, arg1) if ns.Off(event) then return end
     if event == "LFG_LIST_SEARCH_RESULT_UPDATED" then
         -- eine einzelne Gruppe hat sich geaendert: nur deren Urteil verwerfen, der Waechter zeichnet neu

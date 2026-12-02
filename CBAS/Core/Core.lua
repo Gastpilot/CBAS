@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.CBAS = ns
 
-ns.VERSION = "2.39.3"
+ns.VERSION = "2.39.4"
 local PREFIX = "|cff33ccffCBAS|r: "
 
 function ns.Print(...)
@@ -20,13 +20,100 @@ end
 ns.S = S
 
 ---------------------------------------------------------------------------
--- Battleground-Aus (seit 2.35.0): In Battleground und Arena schaltet sich CBAS
--- komplett ab. Alle Ereignisse, Ticker, Tooltip- und Chat-Haken fragen ns.Off().
--- Nur ADDON_LOADED/PLAYER_LOGIN/PLAYER_LOGOUT laufen weiter (Daten laden/speichern).
--- Schalter: Einstellungen > Allgemein > "Auch im Battleground aktiv" (settings.bgActive).
+-- Battleground-Notschalter: Seit 2.39.4 laeuft CBAS auch in Battleground und Arena
+-- (Spielerwunsch: Lag-Verursacher gezielt finden statt alles abschalten, siehe /crap perf).
+-- Nur wer "Im Battleground ausschalten" anmacht (settings.bgOff), bekommt das alte Verhalten:
+-- alle Ereignisse, Ticker, Tooltip- und Chat-Haken fragen ns.Off().
+-- ADDON_LOADED/PLAYER_LOGIN/PLAYER_LOGOUT laufen immer (Daten laden/speichern).
 ---------------------------------------------------------------------------
 ns.off = false
 local PASS = { ADDON_LOADED = true, PLAYER_LOGIN = true, PLAYER_LOGOUT = true, VARIABLES_LOADED = true }
+---------------------------------------------------------------------------
+-- Lag-Suche (seit 2.39.4): jede CBAS-Datei misst die Rechenzeit ihrer Ereignisse.
+-- ns.TimeFrame(frame, label) vor frame:SetScript("OnEvent", ...) - nur CBAS-eigene Frames.
+-- /crap perf zeigt die groessten Verbraucher (gesamt, im BG getrennt), /crap perf reset
+---------------------------------------------------------------------------
+ns.perf = { since = 0, all = {}, bg = {} }
+local dps = debugprofilestop
+local function Rec(tab, label, event, dt)
+    local p = tab[label]
+    if not p then p = { ms = 0, n = 0, max = 0, ev = {} }; tab[label] = p end
+    p.ms, p.n = p.ms + dt, p.n + 1
+    if dt > p.max then p.max, p.maxEv = dt, event end
+    local e = p.ev[event]
+    if not e then e = { ms = 0, n = 0 }; p.ev[event] = e end
+    e.ms, e.n = e.ms + dt, e.n + 1
+end
+function ns.PerfRecord(label, event, dt)
+    Rec(ns.perf.all, label, event, dt)
+    if ns.inBGCached then Rec(ns.perf.bg, label, event, dt) end
+end
+function ns.TimeFrame(frame, label)
+    if not frame or not dps or rawget(frame, "_cbasTimed") then return end
+    rawset(frame, "_cbasTimed", true)
+    local orig = frame.SetScript
+    rawset(frame, "SetScript", function(self, kind, fn, ...)
+        if kind == "OnEvent" and type(fn) == "function" then
+            local inner = fn
+            fn = function(f, event, ...)
+                local t0 = dps()
+                inner(f, event, ...)
+                ns.PerfRecord(label, event or "?", dps() - t0)
+            end
+        end
+        return orig(self, kind, fn, ...)
+    end)
+end
+-- Bericht: groesste Verbraucher in CBAS (+ Vergleich mit anderen Addons, wenn WoW das misst)
+function ns.PerfReport(bgOnly)
+    local tab = bgOnly and ns.perf.bg or ns.perf.all
+    local list = {}
+    for label, p in pairs(tab) do list[#list + 1] = { label = label, p = p } end
+    table.sort(list, function(a, b) return a.p.ms > b.p.ms end)
+    local secs = math.max(1, (GetTime and GetTime() or 0) - (ns.perf.since or 0))
+    local out = {}
+    out[#out + 1] = string.format("|cffff40a0CBAS Lag-Suche|r%s · seit %d s gemessen%s", bgOnly and " (nur Battleground)" or "",
+        math.floor(secs), ns.inBGCached and " · |cffffc738du bist im BG|r" or "")
+    if #list == 0 then out[#out + 1] = "  noch keine Messwerte" end
+    for i = 1, math.min(8, #list) do
+        local p = list[i].p
+        local evs = {}
+        for e, x in pairs(p.ev) do evs[#evs + 1] = { e = e, x = x } end
+        table.sort(evs, function(a, b) return a.x.ms > b.x.ms end)
+        local top = {}
+        for j = 1, math.min(2, #evs) do top[#top + 1] = string.format("%s %.0f ms/%dx", evs[j].e, evs[j].x.ms, evs[j].x.n) end
+        out[#out + 1] = string.format("  %d. |cffffd100%s|r  %.0f ms gesamt (%.2f ms/s) · %dx · max %.1f ms (%s)  |cff8f949f%s|r",
+            i, list[i].label, p.ms, p.ms / secs, p.n, p.max, p.maxEv or "?", table.concat(top, ", "))
+    end
+    -- WoW-eigene Addon-Messung (Midnight: C_AddOnProfiler), falls vorhanden
+    local P = C_AddOnProfiler
+    local M = Enum and Enum.AddOnProfilerMetric
+    if P and P.GetAddOnMetric and M and M.RecentAverageTime then
+        local addons = {}
+        local n = (C_AddOns and C_AddOns.GetNumAddOns and C_AddOns.GetNumAddOns()) or 0
+        for i = 1, n do
+            local name = C_AddOns.GetAddOnInfo(i)
+            local ok, v = pcall(P.GetAddOnMetric, name, M.RecentAverageTime)
+            local ok2, pk = pcall(P.GetAddOnMetric, name, M.PeakTime or M.RecentAverageTime)
+            if ok and type(v) == "number" and v > 0 then addons[#addons + 1] = { name = name, v = v, pk = ok2 and pk or 0 } end
+        end
+        table.sort(addons, function(a, b) return a.v > b.v end)
+        local t = {}
+        for i = 1, math.min(6, #addons) do
+            t[#t + 1] = string.format("%s%s %.2f ms (Spitze %.0f)|r", addons[i].name == ADDON and "|cffff40a0" or "|cffcccccc",
+                addons[i].name, addons[i].v, addons[i].pk or 0)
+        end
+        if #t > 0 then out[#out + 1] = "  WoW-Messung je Bild (zuletzt): " .. table.concat(t, " · ") end
+    end
+    out[#out + 1] = "  |cff8f949f/crap perf reset = neu messen · /crap perf bg = nur Battleground · Notschalter: Einstellungen > Allgemein|r"
+    for _, l in ipairs(out) do ns.Print(l) end
+    return out
+end
+
+function ns.PerfReset()
+    ns.perf = { since = GetTime and GetTime() or 0, all = {}, bg = {} }
+end
+
 function ns.Off(event)
     if not ns.off then return false end
     if type(event) == "string" and PASS[event] then return false end
@@ -42,8 +129,9 @@ function ns.InBG()
 end
 function ns.UpdateBG()
     local was = ns.off
-    local active = ns.db and ns.db.settings and ns.db.settings.bgActive
-    ns.off = ns.InBG() and not active
+    local bgOff = ns.db and ns.db.settings and ns.db.settings.bgOff
+    ns.inBGCached = ns.InBG()
+    ns.off = (bgOff and ns.inBGCached) and true or false
     if ns.off and not was then
         for _, name in ipairs({ "CBASFrame", "CBASTankHUD" }) do
             local f = _G[name]
@@ -76,6 +164,7 @@ end
 do
     local bg = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do bg:RegisterEvent(e) end
+    ns.TimeFrame(bg, "Core")
     bg:SetScript("OnEvent", function() pcall(ns.UpdateBG) end)
 end
 
@@ -1295,6 +1384,7 @@ ev:RegisterEvent("PLAYER_LOGIN")
 
 local function SafeRegister(e) pcall(ev.RegisterEvent, ev, e) end
 
+ns.TimeFrame(ev, "Core2")
 ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
     if event == "ADDON_LOADED" then
         if ... == ADDON then ns.InitDB() end
