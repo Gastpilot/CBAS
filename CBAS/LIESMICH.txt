@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.38.3 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.39.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -529,6 +529,20 @@ RAID / GROSSE GRUPPEN (seit 2.35.1)
   nach Gildenwerbung durchsucht. Geierwacht (Loot) und Anvisieren laufen
   normal. Tank-Overlay und Tank-Werte hören nur noch auf dich selbst statt
   auf alle 40 Spieler.
+
+RUF IM MOB-TOOLTIP (neu seit 2.39.0)
+- Beim Überfahren eines Mobs steht im Tooltip, ob er Ruf bringt:
+    Ruf: +5 Holzschlundfeste · du: Freundlich      (grün = bringt Ruf)
+    Ruf: Holzschlundfeste – kein Ruf mehr (ab Wohlwollend)   (grau)
+    Ruf: keiner (3x getötet)                        (grau)
+- WoW verrät keinem Addon, welcher Mob Ruf gibt. CBAS lernt es selbst: Stirbt
+  dein Ziel und kommt kurz danach "Euer Ruf bei ... hat sich verbessert",
+  merkt es sich den Mob samt Menge und deinem Rang. Bleibt der Ruf danach
+  zweimal aus, gilt "kein Ruf mehr" ab deinem aktuellen Rang.
+  Am Anfang steht also noch nichts - nach dem ersten Kill einer Mob-Art schon.
+- Zählt nur Mobs, die du als Ziel hattest und die dir gehören (nicht grau
+  markiert). Leichtgewichtig: kein Kampflog, max. 3000 Mobs, 180 Tage.
+- An/aus: Einstellungen > Allgemein > "Ruf im Mob-Tooltip".
 
 LÄNDERFLAGGEN IM CHAT
   [Gruppe] Name: <Flagge> ...  - vor dem Nachrichtentext (seit 2.34.1).
