@@ -89,3 +89,9 @@ print("Einstellungen-Chips:", run('CBAS.Suite:Select("settings") CBAS.Settings.S
 print("Rechtsklick ohne MenuUtil:", run('CBAS.Suite:Select("gscout") CBAS.UI.kpis[3]:GetScript("OnClick")(CBAS.UI.kpis[3],"RightButton")'), ev('CBAS.Suite.current'))
 la.execute('CBAS.UI.ToggleMyClass("WARRIOR") CBAS.UI.ToggleMyClass("MAGE")')
 print("alles ab = automatisch:", ev('CBAS.db.settings.gsClasses'))
+# 2.39.1: Hauptpunkt nochmal klicken = zuklappen
+la.execute('CBAS.Suite:Select("tracker")')
+print("zweiter Klick Lage:", run('CBAS.Suite.tabs.home:GetScript("OnClick")(CBAS.Suite.tabs.home)'), "| Tracker:", vis("tracker"), "| Ansicht:", ev('CBAS.Suite.current'), "| Zeichen:", ev('CBAS.Suite.tabs.home.chev:GetText()'))
+print("dritter Klick Lage:", run('CBAS.Suite.tabs.home:GetScript("OnClick")(CBAS.Suite.tabs.home)'), "| Tracker:", vis("tracker"), "| Zeichen:", ev('CBAS.Suite.tabs.home.chev:GetText()'))
+print("Klick GScout von Lage aus:", run('CBAS.Suite.tabs.gscout:GetScript("OnClick")(CBAS.Suite.tabs.gscout)'), ev('CBAS.Suite.current'), "| Gildenlose:", vis("gildenlos"), "| Tracker:", vis("tracker"))
+print("Fenster zu/auf:", run('CBASFrame:Hide() CBASFrame:Show() if CBASFrame._scripts.OnShow then CBASFrame._scripts.OnShow(CBASFrame) end'), "| Gildenlose:", vis("gildenlos"), "| Tracker:", vis("tracker"))

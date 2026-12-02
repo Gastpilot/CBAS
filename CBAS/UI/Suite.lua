@@ -328,12 +328,27 @@ end
 
 Suite.NavItem = NavItem
 
+-- Klick auf einen Hauptpunkt (Aufklappmenue):
+--   zu  -> aufklappen und die zuletzt benutzte Ansicht des Bereichs oeffnen
+--   offen (man ist gerade in diesem Bereich) -> nur zuklappen, Ansicht bleibt
+function Suite:NavClick(id, hasSubs)
+    local mod = self.byId and self.byId[self.current]
+    local curGroup = (mod and mod.parent) or self.current
+    if hasSubs and self.navOpen == id and curGroup == id then
+        self.navOpen = false
+        self:LayoutNav(true)
+        return
+    end
+    self.navOpen = id
+    self:Select(self.lastSub and self.lastSub[id] or id)
+end
+
 -- Seitenleiste nach verfuegbarer Hoehe setzen: bei wenig Platz kompakter, bei viel Platz luftiger
-function Suite:LayoutNav()
+function Suite:LayoutNav(force)
     if not self.navSeq or not self.frame then return end
     local h = rawget(self.frame, "_cbasH") or (PTOP + HEIGHT)
     local open = self.navOpen
-    if self.navH == h and self.navLaidOpen == open then return end
+    if not force and self.navH == h and self.navLaidOpen == open then return end
     self.navH, self.navLaidOpen = h, open
     -- Aufklappmenue (seit 2.38.2): Hauptpunkte stehen fest, Unterpunkte nur beim offenen Bereich
     local nMain, nSub, nGap = 0, 0, 0
@@ -424,7 +439,7 @@ function Suite:BuildSidebar(f)
     for _, mod in ipairs(self.modules) do
         if not mod.parent and mod.id ~= "settings" then
             local b = NavItem(side, mod.name, mod.icon or ICONS[mod.id])
-            b:SetScript("OnClick", function() Suite:Select(Suite.lastSub and Suite.lastSub[mod.id] or mod.id) end)
+            b:SetScript("OnClick", function() Suite:NavClick(mod.id, b.hasSubs) end)
             b.id = mod.id
             self.tabs[mod.id] = b
             table.insert(self.navSeq, { b = b, kind = "main", group = mod.id })
@@ -626,6 +641,8 @@ function Suite:Create()
     self:UpdateHeader()
     if C_Timer.NewTicker then C_Timer.NewTicker(3, function() if ns.off then return end pcall(Suite.UpdateHeader, Suite) end) end
     f:HookScript("OnSizeChanged", function() Suite:QueueLayout() end)
+    -- beim Oeffnen die Seitenleiste immer frisch setzen (nichts vom alten Zustand stehen lassen)
+    f:HookScript("OnShow", function() pcall(Suite.LayoutNav, Suite, true) end)
 
     local last = ns.db and ns.db.settings.lastTab
     self:Select((last and self.panels[last]) and last or "home")
