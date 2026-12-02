@@ -95,3 +95,11 @@ print("zweiter Klick Lage:", run('CBAS.Suite.tabs.home:GetScript("OnClick")(CBAS
 print("dritter Klick Lage:", run('CBAS.Suite.tabs.home:GetScript("OnClick")(CBAS.Suite.tabs.home)'), "| Tracker:", vis("tracker"), "| Zeichen:", ev('CBAS.Suite.tabs.home.chev:GetText()'))
 print("Klick GScout von Lage aus:", run('CBAS.Suite.tabs.gscout:GetScript("OnClick")(CBAS.Suite.tabs.gscout)'), ev('CBAS.Suite.current'), "| Gildenlose:", vis("gildenlos"), "| Tracker:", vis("tracker"))
 print("Fenster zu/auf:", run('CBASFrame:Hide() CBASFrame:Show() if CBASFrame._scripts.OnShow then CBASFrame._scripts.OnShow(CBASFrame) end'), "| Gildenlose:", vis("gildenlos"), "| Tracker:", vis("tracker"))
+# 2.39.2: "Realm: Qt" -> echter Server
+la.execute('GetNormalizedRealmName=function() return "Qt" end GetRealmName=function() return "CAMWOW EU4 Realm 7" end UnitFullName=function() return "Craphunt","Qt" end CBAS.serverName=nil CBAS.mySurname=nil')
+la.execute('CBAS.Suite:Select("gscout") CBAS.UI.selected=CBAS.UI.list[1].key CBAS.UI.tab="profile" CBAS.UI:UpdateDetail()')
+info=ev('CBAS.UI.dInfo:GetText()')
+print("Server in Details:", [l for l in info.split("\n") if "Server" in l or "Realm" in l])
+print("CSV-Kopf:", run('CBAS.UI:ShowExport()'), "Server" in ev('CBAS.UI.exportFrame.eb:GetText()').split("\n")[0], "Qt" in ev('CBAS.UI.exportFrame.eb:GetText()').split("\n")[1])
+la.execute('GetRealmName=function() return "Qt" end CBAS.serverName=nil')
+print("nie Nachname:", ev('CBAS.ServerName()'))

@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.CBAS = ns
 
-ns.VERSION = "2.39.1"
+ns.VERSION = "2.39.2"
 local PREFIX = "|cff33ccffCBAS|r: "
 
 function ns.Print(...)
@@ -145,10 +145,28 @@ function ns.MyRealm()
     return ns.myRealm
 end
 
+-- Echter Server-Name fuer die ANZEIGE (seit 2.39.2), z. B. "CAMWOW EU4 Realm 7".
+-- Nicht ns.MyRealm() anzeigen: Forever liefert bei GetNormalizedRealmName den Nachnamen
+-- (z. B. "Qt"). MyRealm bleibt nur interner Schluessel (alte Daten, Austausch).
+function ns.ServerName()
+    if ns.serverName then return ns.serverName end
+    local r = GetRealmName and GetRealmName()
+    if type(r) ~= "string" or r == "" then return "?" end
+    local sur = ns.MySurname and ns.MySurname()
+    if sur and r:gsub("[%s%-]", "") == sur:gsub("[%s%-]", "") then return "?" end   -- nie einen Nachnamen zeigen
+    ns.serverName = r
+    return r
+end
+
 -- eigener Nachname (Forever liefert ihn bei UnitFullName im Realm-Feld)
 function ns.MySurname()
     if ns.mySurname ~= nil then return ns.mySurname or nil end
-    local _, s = UnitFullName and UnitFullName("player")
+    -- Achtung: "a and f()" schneidet auf EINEN Rueckgabewert -> zweiten Wert so holen (Fehler bis 2.39.1)
+    local s
+    if UnitFullName then
+        local _, sur = UnitFullName("player")
+        s = sur
+    end
     if s and s ~= "" then ns.mySurname = s; return s end
     return nil
 end

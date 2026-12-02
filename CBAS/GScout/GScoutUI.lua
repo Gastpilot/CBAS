@@ -1233,7 +1233,9 @@ function UI:DetailText(g)
         end
         add(" ")
     end
-    add("|cffaaaaaaRealm:|r " .. (g.realm or "?") .. "   |cffaaaaaaFraktion:|r " ..
+    -- Forever: alle Gilden stehen auf deinem Server; g.realm ist nur ein interner Schluessel
+    -- (frueher oft ein Nachname wie "Qt") und wird nicht angezeigt
+    add("|cffaaaaaaServer:|r " .. ns.ServerName() .. "   |cffaaaaaaFraktion:|r " ..
         (g.faction == "Alliance" and "Allianz" or g.faction == "Horde" and "Horde" or "?"))
     if g.unverified then add("|cffff9900Name nur aus Chat erkannt (noch kein Mitglied gesehen)|r") end
     if g.pseudo then
@@ -1920,7 +1922,7 @@ function UI:ShowChatLog()
             ns.chatEvents or 0, ns.chatSeen or 0, ns.chatSecret or 0, ns.chatInInstance or 0),
         string.format("Als Rekrutierung erkannt: %d | Fehler: %d%s", ns.chatHits or 0, ns.chatErrors or 0,
             ns.lastChatError and (" (letzter: " .. ns.lastChatError .. ")") or ""),
-        "Realm laut Addon: " .. tostring(ns.MyRealm()) .. " | Chat-Erkennung: " .. (ns.db.settings.chatScan and "an" or "AUS (/crap chat)"),
+        "Server: " .. ns.ServerName() .. " | Chat-Erkennung: " .. (ns.db.settings.chatScan and "an" or "AUS (/crap chat)"),
         "",
         "==== ERKANNTE REKRUTIERUNGEN (neueste oben) ====",
     }
@@ -1991,7 +1993,7 @@ function UI:ShowExport(titleText, bodyText)
         return
     end
     f.title:SetText("Export - Strg+A, Strg+C, dann z.B. in Excel einfügen")
-    local lines = { "Gilde;Leistung;Lootsystem;LootSicherheit;Realm;Fraktion;Sprache;Laender;EchteGroesse;Gesehen;AufMaxLevel;Gildenmeister;WhoOnlineMax;GildenfinderMitglieder;RekrutiertZuletzt;Posts;Loot;Raidtage;Zeiten;Fokus;Sucht;Wertung;Favorit;Blacklist;Notiz" }
+    local lines = { "Gilde;Leistung;Lootsystem;LootSicherheit;Server;Fraktion;Sprache;Laender;EchteGroesse;Gesehen;AufMaxLevel;Gildenmeister;WhoOnlineMax;GildenfinderMitglieder;RekrutiertZuletzt;Posts;Loot;Raidtage;Zeiten;Fokus;Sucht;Wertung;Favorit;Blacklist;Notiz" }
     self:BuildList()
     for _, e in ipairs(self.list) do
         local g = e.g
@@ -2002,7 +2004,7 @@ function UI:ShowExport(titleText, bodyText)
         lines[#lines + 1] = table.concat({
             csv(g.name), (ns.PerformanceScore and ns.PerformanceScore(g)) or "",
             csv((ns.LootShort and ns.LootShort(g)) or ""), csv(select(2, ns.LootShort(g)) or ""),
-            csv(g.realm), csv(g.faction), csv(g.lang), csv(ns.CountryList(g)),
+            csv(ns.ServerName()), csv(g.faction), csv(g.lang), csv(ns.CountryList(g)),
             g.inspect and g.inspect.members or "", g.memberCount, e.atMax,
             csv(g.leader and ns.SplitName(g.leader) or ""), g.whoMaxOnline or "",
             g.finder and g.finder.members or "", g.recruit.last and date("%Y-%m-%d", g.recruit.last) or "",

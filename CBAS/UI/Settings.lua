@@ -398,6 +398,6 @@ function Settings.Show(p)
             m = m + (gg.memberCount or 0)
         end
         p.stats:SetText(string.format("%d Gilden  ·  %d Spieler\n|cff8f949fRegion %s  ·  Server %s|r",
-            g, m, ns.region or "?", tostring(ns.MyRealm())))
+            g, m, ns.region or "?", ns.ServerName()))
     end
 end
