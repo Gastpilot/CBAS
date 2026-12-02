@@ -812,6 +812,7 @@ local function Column(p, x, title)
     big:SetPoint("TOPRIGHT", p, "TOPLEFT", x + COLW, -50)
     col.big = big
     for i = 1, NROWS do col.rows[i] = MakeRow(p, x, -78 - (i - 1) * ROW_H) end
+    col.x = x
     local empty = p:CreateFontString(nil, "OVERLAY", "GameFontDisable")
     empty:SetPoint("TOPLEFT", x + 8, -86)
     empty:SetWidth(COLW - 16)
@@ -833,6 +834,7 @@ function UI:Create(p)
     local y = -78 - NROWS * ROW_H - 8
     local rl = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     rl:SetPoint("TOPLEFT", 16 + COLW + 20, y - 4)
+    self.raidLbl = rl
     rl:SetText("Raids verfolgen:")
     rl:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
     self.raidBtns = {}
@@ -851,10 +853,12 @@ function UI:Create(p)
     -- GScout-Ziel (linke Spalte unten)
     local gl = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     gl:SetPoint("TOPLEFT", 16, y - 4)
+    self.goalLbl = gl
     gl:SetText("Scan-Ziel pro Tag:")
     gl:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
     local minus = T.Button(p, "-", 22, 20, "quiet")
     minus:SetPoint("TOPLEFT", 128, y)
+    self.goalMinus = minus
     local goal = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     goal:SetPoint("LEFT", minus, "RIGHT", 6, 0)
     goal:SetWidth(24)
@@ -868,6 +872,7 @@ function UI:Create(p)
     local card = T.Card(p)
     card:SetPoint("BOTTOMLEFT", 16, 14)
     card:SetSize(828, 46)
+    self.card = card
     local e = CreateFrame("EditBox", nil, card, "InputBoxTemplate")
     e:SetSize(470, 22)
     e:SetPoint("LEFT", 20, 0)
@@ -907,6 +912,55 @@ function UI:Create(p)
     end
 end
 
+-- Groesse (seit 2.38.0): Spalten teilen sich die Breite, Zeilen folgen der Hoehe,
+-- Raid-Knoepfe, Scan-Ziel und Eingabe haengen unten
+local function PlaceCol(p, col, x, w, n)
+    col.x = x
+    col.head:ClearAllPoints()
+    col.head:SetPoint("TOPLEFT", x, -36)
+    if col.head.line then col.head.line:SetWidth(math.max(20, w - (col.head:GetStringWidth() or 60) - 10)) end
+    col.reset:ClearAllPoints()
+    col.reset:SetPoint("TOPLEFT", x, -54)
+    col.big:ClearAllPoints()
+    col.big:SetPoint("TOPRIGHT", p, "TOPLEFT", x + w, -50)
+    for i = #col.rows + 1, n do col.rows[i] = MakeRow(p, x, -78 - (i - 1) * ROW_H) end
+    for i, r in ipairs(col.rows) do
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", x, -78 - (i - 1) * ROW_H)
+        r:SetWidth(w)
+        if i > n then r:Hide() end
+    end
+    col.n = n
+    col.empty:ClearAllPoints()
+    col.empty:SetPoint("TOPLEFT", x + 8, -86)
+    col.empty:SetWidth(w - 16)
+end
+
+function UI:Layout(w, h)
+    if not self.panel then return end
+    w, h = w or 860, h or 545
+    local colw = math.floor((w - 32 - 20) / 2)
+    local n = math.max(NROWS, math.floor((h - 78 - 104) / ROW_H))
+    PlaceCol(self.panel, self.day, 16, colw, n)
+    PlaceCol(self.panel, self.week, 16 + colw + 20, colw, n)
+    local y = -78 - n * ROW_H - 8
+    self.raidLbl:ClearAllPoints()
+    self.raidLbl:SetPoint("TOPLEFT", 16 + colw + 20, y - 4)
+    local rx = 16 + colw + 20 + 92
+    for _, b in ipairs(self.raidBtns) do
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", rx, y)
+        rx = rx + 44
+    end
+    self.goalLbl:ClearAllPoints()
+    self.goalLbl:SetPoint("TOPLEFT", 16, y - 4)
+    self.goalMinus:ClearAllPoints()
+    self.goalMinus:SetPoint("TOPLEFT", 128, y)
+    self.card:SetWidth(w - 32)
+    self.edit:SetWidth(math.max(300, w - 32 - 20 - 12 - 110 - 8 - 160 - 24))
+    self:Refresh()
+end
+
 local function Fill(col, list, untilReset, label)
     local T = ns.T
     local C = T.C
@@ -914,7 +968,7 @@ local function Fill(col, list, untilReset, label)
     col.big:SetText((d == n and n > 0 and T.HEX.ok or T.HEX.text) .. d .. "/" .. n .. "|r")
     col.reset:SetText(label .. " in " .. Dur(untilReset))
     for i, r in ipairs(col.rows) do
-        local e = list[i]
+        local e = i <= (col.n or NROWS) and list[i] or nil
         r.e = e
         if e then
             local c = e.done and C.ok or (e.partial and C.warn or C.dim)
@@ -959,4 +1013,5 @@ ns.Suite:RegisterModule({
     desc = "Heute und diese Woche: was ist erledigt, was fehlt noch?",
     create = function(p) UI:Create(p) end,
     onShow = function() TR.DirtyRaids() if RequestRaidInfo then pcall(RequestRaidInfo) end UI:Refresh() end,
+    onResize = function(p, w, h) UI:Layout(w, h) end,
 })

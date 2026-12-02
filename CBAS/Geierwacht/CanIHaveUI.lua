@@ -8,7 +8,7 @@ CI.UI = UI
 local ROWS, ROW_H = 13, 20
 local COLS = {
     { label = "Zeit", w = 44 },
-    { label = "Gegenstand", w = 200, align = "LEFT" },
+    { key = "item", label = "Gegenstand", w = 200, align = "LEFT" },
     { label = "Für", w = 70 },
     { label = "Bedarf?", w = 150, align = "LEFT" },
     { label = "MS-Bedarf bei", w = 150, align = "LEFT" },
@@ -103,8 +103,11 @@ function UI:Create(p)
     local head = CreateFrame("Frame", nil, p)
     head:SetPoint("TOPLEFT", 14, -116)
     head:SetSize(830, 18)
+    self.head = head
+    self.heads = {}
     for _, c in ipairs(COLS) do
         local fs = head:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        table.insert(self.heads, fs)
         fs:SetPoint("LEFT", x + 2, 0)
         fs:SetWidth(c.w - 4)
         fs:SetJustifyH(c.align or "CENTER")
@@ -112,7 +115,7 @@ function UI:Create(p)
         x = x + c.w + 2
     end
     self.rows = {}
-    for i = 1, ROWS do
+    local function MakeRow(i)
         local r = CreateFrame("Button", nil, p)
         r:SetSize(x, ROW_H)
         r:SetPoint("TOPLEFT", 14, -134 - (i - 1) * ROW_H)
@@ -143,7 +146,10 @@ function UI:Create(p)
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
         self.rows[i] = r
+        return r
     end
+    self.makeRow = MakeRow
+    for i = 1, ROWS do MakeRow(i) end
 
     local det = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     det:SetPoint("TOPLEFT", 16, -134 - ROWS * ROW_H - 8)
@@ -196,14 +202,36 @@ function UI:Create(p)
     CI.Refresh = function() if p:IsVisible() then UI:Refresh() end end
 end
 
+-- Groesse (seit 2.38.0): "Gegenstand" waechst, mehr Zeilen, Details darunter
+function UI:Layout(w, h)
+    if not self.head then return end
+    local T = ns.T
+    local pos, total = T.FlexCols(COLS, math.max(830, w - 30), "item", 2)
+    local n = math.max(ROWS, math.floor((h - 134 - 110) / ROW_H))
+    for i = #self.rows + 1, n do self.makeRow(i) end
+    for i, r in ipairs(self.rows) do if i > n then r:Hide() end end
+    self.nRows = n
+    T.ApplyCols(nil, self.rows, pos, 0, 0, ROW_H, 2, total)
+    self.head:SetWidth(total)
+    for i, fs in ipairs(self.heads) do
+        fs:ClearAllPoints()
+        fs:SetPoint("LEFT", pos[i].x + 2, 0)
+        fs:SetWidth(pos[i].w - 4)
+    end
+    self.det:ClearAllPoints()
+    self.det:SetPoint("TOPLEFT", 16, -134 - n * ROW_H - 8)
+    self.det:SetPoint("TOPRIGHT", -16, -134 - n * ROW_H - 8)
+    self:Refresh()
+end
+
 function UI:Refresh()
     if not self.frame or not self.frame:IsVisible() then return end
     for _, u in ipairs(self.upd) do u() end
     self.cbPopup:SetChecked(CI.db().popup ~= false)
     local _, list = CI.db()
-    for i = 1, ROWS do
+    for i = 1, #self.rows do
         local r = self.rows[i]
-        local e = list[i]
+        local e = i <= (self.nRows or ROWS) and list[i] or nil
         r.e = e
         if e then
             local c = r.cells
@@ -249,4 +277,5 @@ ns.Suite:RegisterModule({
     hidden = true,
     create = function(p) UI:Create(p) end,
     onShow = function() UI:Refresh() end,
+    onResize = function(p, w, h) UI:Layout(w, h) end,
 })

@@ -2,6 +2,9 @@
 -- WoW verraet keinem Addon, wo ein Spieler wirklich sitzt. Das Land wird abgeleitet, in dieser Rangfolge:
 --  1) CBAS-Spieler nennen ihr Land selbst (unsichtbare Addon-Nachricht)          -> sicher
 --  2) eigene Angabe im Chat ("bin aus Oesterreich", "from Sweden", "[AT]")         -> sehr wahrscheinlich
+--  2b) Client-Sprache aus DBM (seit 2.38.0): DBM schickt bei jedem Gruppen-/Raid-Beitritt seine Version
+--      samt GetLocale() an alle (Kanal "D5", Nachricht "V"). CBAS hoert nur mit.     -> Sprache sicher, Land nicht
+--      (deDE = DE/AT/CH, englische EU-Clients melden sich als enUS)
 --  3) Sprache der eigenen Chatnachrichten (Deutsch -> DE, Franzoesisch -> FR ...)  -> wahrscheinlich
 --  3b) Gruppensuche (LFGForever / Blizzard-Gruppensuche): Client-Sprache der Spieler,
 --      wenn nach genau einer Sprache gesucht wurde; sonst Sprache des Anzeigentextes
@@ -82,6 +85,11 @@ function CF.CountryOf(full)
     if e then
         if e.s then return e.s, "CBAS" end
         if e.e then return e.e, "eigene Angabe" end
+        if e.d then
+            local l = LOC2LANG[e.d]
+            if e.d == "ptBR" then return "BR", "DBM" end
+            if l and LANG2C[l] and (l ~= "EN" or ns.db.settings.flagEN ~= false) then return LANG2C[l], "DBM" end
+        end
         if e.c and LANG2C[e.c] and (e.c ~= "EN" or ns.db.settings.flagEN ~= false) then return LANG2C[e.c], "Gruppensuche" end
         if e.v then
             local best, bv, second = nil, 0, 0
@@ -152,6 +160,33 @@ function CF.OnAddon(msg, sender)
     e.s, e.t = c, time()
     db[full] = e
     CF.Forget(full)
+end
+
+-- DBM-Versionsnachricht: "<leer>\t<Protokoll>\tV\t<Rev>\t<Ver>\t<Anzeige>\t<Locale>\t..."
+-- Nur lesen, nichts antworten. Gleiche Absender hoechstens alle 60 s auswerten.
+local dbmSeen, dbmN = {}, 0
+function CF.OnDBM(msg, sender)
+    if type(msg) ~= "string" or type(sender) ~= "string" or #msg > 255 then return end
+    local f = {}
+    for part in (msg .. "\t"):gmatch("([^\t]*)\t") do
+        f[#f + 1] = part
+        if #f > 8 then break end
+    end
+    if f[3] ~= "V" then return end
+    local loc = f[7]
+    if not (loc and LOC2LANG[loc]) then return end
+    local full = ns.NormFull(sender)
+    local now = GetTime()
+    if dbmSeen[full] and now - dbmSeen[full] < 60 then return end
+    dbmSeen[full] = now
+    dbmN = dbmN + 1
+    if dbmN > 500 then dbmN = 0; wipe(dbmSeen) end
+    local db = DB()
+    local e = db[full] or {}
+    e.d, e.t = loc, time()
+    db[full] = e
+    CF.Forget(full)
+    CF.dbmCount = (CF.dbmCount or 0) + 1
 end
 
 ---------------------------------------------------------------------------
@@ -409,15 +444,22 @@ local CHAT = { "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_GUILD", "CHAT_MSG_OFFI
     "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_WHISPER", "CHAT_MSG_CHANNEL" }
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
-ev:SetScript("OnEvent", function(_, event, text, author) if ns.Off(event) then return end
+ev:SetScript("OnEvent", function(_, event, text, author, a3, a4) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         for _, e in ipairs(CHAT) do pcall(ev.RegisterEvent, ev, e) end
         HookAll()
         if hooksecurefunc and C_LFGList and C_LFGList.Search then pcall(hooksecurefunc, C_LFGList, "Search", OnLFGSearch) end
         pcall(ev.RegisterEvent, ev, "LFG_LIST_SEARCH_RESULTS_RECEIVED")
+        -- DBM mithoeren: Prefix anmelden, damit die Nachrichten auch ohne eigenes DBM ankommen
+        if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, "D5") end
+        pcall(ev.RegisterEvent, ev, "CHAT_MSG_ADDON")
         C_Timer.After(15, function() pcall(CF.Cleanup) end)
     elseif event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" then
         if Enabled() then pcall(CF.OnLFGResults) end
+    elseif event == "CHAT_MSG_ADDON" then
+        -- Argumente hier: prefix, msg, channel, sender
+        -- geschuetzte (secret) Werte nie vergleichen: erst S() pruefen
+        if S(text) == "D5" and Enabled() then pcall(CF.OnDBM, S(author), S(a4)) end
     elseif Enabled() then
         pcall(Learn, text, author)
     end

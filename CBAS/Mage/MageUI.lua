@@ -150,6 +150,33 @@ local function MoneyEdit(p, label, key, y, isCount)
     return e
 end
 
+-- Groesse (seit 2.38.0): Kundenliste breiter und laenger, rechte Spalte haengt am rechten Rand
+function UI:Layout(w, h)
+    if not self.panel then return end
+    local RW = 828 - LW - 20
+    local lw = math.max(LW, w - 32 - 20 - RW)
+    self.card:SetWidth(w - 32)
+    if self.secKunden.line then self.secKunden.line:SetWidth(math.max(20, lw - (self.secKunden:GetStringWidth() or 60) - 10)) end
+    self.sub:SetWidth(lw)
+    self.empty:SetWidth(lw - 24)
+    local n = math.max(ROWS, math.min(20, math.floor((h - 196 - 80) / ROW_H)))
+    for i = #self.rows + 1, n do self.rows[i] = MakeRow(self.panel, i) end
+    for i, r in ipairs(self.rows) do
+        r:SetWidth(lw)
+        if i > n then r:Hide() end
+    end
+    self.nRows = n
+    self.selBar:ClearAllPoints()
+    self.selBar:SetPoint("TOPLEFT", 16, -196 - n * ROW_H - 6)
+    self.selBar:SetWidth(lw)
+    local RX = w - 16 - RW
+    self.stockCard:ClearAllPoints()
+    self.stockCard:SetPoint("TOPLEFT", RX, -150)
+    self.priceCard:ClearAllPoints()
+    self.priceCard:SetPoint("TOPLEFT", RX, -286)
+    self:Refresh()
+end
+
 function UI:Create(p)
     if self.panel then return end
     self.panel = p
@@ -191,6 +218,7 @@ function UI:Create(p)
     -- Kundenliste
     local h = T.Section(p, "Kunden", LW)
     h:SetPoint("TOPLEFT", 16, -150)
+    self.secKunden = h
     local sub = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     sub:SetPoint("TOPLEFT", 16, -170)
     sub:SetWidth(LW)
@@ -237,6 +265,7 @@ function UI:Create(p)
     -- rechte Spalte
     local RX, RW = 16 + LW + 20, 828 - LW - 20
     local stock = T.Card(p)
+    self.stockCard = stock
     stock:SetPoint("TOPLEFT", RX, -150)
     stock:SetSize(RW, 126)
     local sh = stock:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -251,6 +280,7 @@ function UI:Create(p)
     self.stockText = st
 
     local price = T.Card(p)
+    self.priceCard = price
     price:SetPoint("TOPLEFT", RX, -286)
     price:SetSize(RW, 170)
     local ph = price:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -319,7 +349,7 @@ function UI:Refresh()
     local cur = MG.Current()
     local list = MG.customers
     for i, r in ipairs(self.rows) do
-        local c = list[i]
+        local c = i <= (self.nRows or ROWS) and list[i] or nil
         r.c = c
         if c then
             r.sel = (c == cur)
@@ -391,4 +421,5 @@ ns.Suite:RegisterModule({
     desc = "Portale, Wasser & Essen verkaufen – eine Taste pro Schritt",
     create = function(p) UI:Create(p) end,
     onShow = function() UI:Refresh() end,
+    onResize = function(p, w, h) UI:Layout(w, h) end,
 })

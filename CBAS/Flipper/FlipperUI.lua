@@ -202,41 +202,46 @@ function FUI:Create(p)
     self.area:SetSize(830, ROWS * ROW_H)
     self.area:EnableMouseWheel(true)
     self.area:SetScript("OnMouseWheel", function(_, d)
-        FUI.offset = math.max(0, math.min(math.max(0, #FUI.list - ROWS), FUI.offset - d * 3))
+        FUI.offset = math.max(0, math.min(math.max(0, #FUI.list - (FUI.nRows or ROWS)), FUI.offset - d * 3))
         FUI:UpdateRows()
     end)
 
-    -- Unterer Bereich: Einstellungen je Ansicht
+    -- Unterer Bereich: Einstellungen je Ansicht (in eigenem Rahmen, der mit der Listenhoehe nach unten rueckt)
+    local low = CreateFrame("Frame", nil, p)
+    low:SetPoint("TOPLEFT", 0, 0)
+    low:SetPoint("TOPRIGHT", 0, 0)
+    low:SetHeight(1)
+    self.low = low
     local Y1, Y2 = -390, -414
     -- Kaufen + Lager
-    local l1 = Group(Label(p, "Min. Gewinn %:"), "kaufen")
+    local l1 = Group(Label(low, "Min. Gewinn %:"), "kaufen")
     l1:SetPoint("TOPLEFT", 16, Y1)
-    self.minPct = Group(Edit(p, 36), "kaufen")
+    self.minPct = Group(Edit(low, 36), "kaufen")
     self.minPct:SetPoint("LEFT", l1, "RIGHT", 6, 0)
     self.minPct:SetScript("OnTextChanged", function(e, user)
         local n = tonumber(e:GetText())
         if user and n then F.db().settings.minProfitPct = n end
     end)
     Tip(self.minPct, "Mindestgewinn nach 5 % AH-Gebühr für eigene Analysen und die Merkliste (Claude-Tipps rechnen mit 15 %).")
-    local l2 = Group(Label(p, "Budget pro Gegenstand (Gold):"), "kaufen")
+    local l2 = Group(Label(low, "Budget pro Gegenstand (Gold):"), "kaufen")
     l2:SetPoint("LEFT", self.minPct, "RIGHT", 18, 0)
-    self.budget = Group(Edit(p, 50), "kaufen")
+    self.budget = Group(Edit(low, 50), "kaufen")
     self.budget:SetPoint("LEFT", l2, "RIGHT", 6, 0)
     self.budget:SetScript("OnTextChanged", function(e, user)
         local n = tonumber(e:GetText())
         if user and n then F.db().settings.maxSpend = math.floor(n * 10000) end
     end)
     Tip(self.budget, "Höchstens so viel Gold pro Gegenstand ausgeben. 0 = kein Limit.")
-    local l3 = Group(Label(p, "Einstellen frühestens nach (Std.):"), "kaufen", "lager")
+    local l3 = Group(Label(low, "Einstellen frühestens nach (Std.):"), "kaufen", "lager")
     l3:SetPoint("TOPLEFT", 470, Y1)
-    self.hours = Group(Edit(p, 30), "kaufen", "lager")
+    self.hours = Group(Edit(low, 30), "kaufen", "lager")
     self.hours:SetPoint("LEFT", l3, "RIGHT", 6, 0)
     self.hours:SetScript("OnTextChanged", function(e, user)
         local n = tonumber(e:GetText())
         if user and n and n >= 0 then F.db().settings.sellAfterH = n; FUI:Build(true) end
     end)
     Tip(self.hours, "0 = sofort wieder einstellen (empfohlen für 2h-Ware).\nMehr = erst nach so vielen Stunden, z.B. wenn du zur Raid-Zeit teurer verkaufen willst. CBAS erinnert dich dann (Ton + Chat).")
-    local cj = Group(CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate"), "kaufen")
+    local cj = Group(CreateFrame("CheckButton", nil, low, "UICheckButtonTemplate"), "kaufen")
     cj:SetSize(22, 22)
     cj:SetPoint("LEFT", self.hours, "RIGHT", 14, 0)
     local cjt = cj:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -247,7 +252,7 @@ function FUI:Create(p)
     self.hideJunk = cj
 
     -- Merkliste: Ablage, Link, eigene Preise
-    local drop = Group(CreateFrame("Button", nil, p, "BackdropTemplate"), "watch")
+    local drop = Group(CreateFrame("Button", nil, low, "BackdropTemplate"), "watch")
     drop:SetSize(210, 44)
     drop:SetPoint("TOPLEFT", 14, Y1 + 2)
     if drop.SetBackdrop then
@@ -267,7 +272,7 @@ function FUI:Create(p)
     end
     drop:SetScript("OnReceiveDrag", TakeCursor)
     drop:SetScript("OnClick", TakeCursor)
-    local addEdit = Group(Edit(p, 200), "watch")
+    local addEdit = Group(Edit(low, 200), "watch")
     addEdit:SetPoint("LEFT", drop, "RIGHT", 14, 6)
     addEdit:SetScript("OnEnterPressed", function(e)
         local t = e:GetText()
@@ -276,16 +281,16 @@ function FUI:Create(p)
         e:ClearFocus()
     end)
     Tip(addEdit, "Hier klicken, dann einen Gegenstand mit Shift-Klick verlinken und Enter drücken.")
-    local al = Group(p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"), "watch")
+    local al = Group(low:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall"), "watch")
     al:SetPoint("TOPLEFT", addEdit, "BOTTOMLEFT", -4, -2)
     al:SetText("Link einfügen + Enter")
-    local bl = Group(Label(p, "Eigener Kaufpreis:"), "watch")
+    local bl = Group(Label(low, "Eigener Kaufpreis:"), "watch")
     bl:SetPoint("TOPLEFT", 470, Y1)
-    self.buyEdit = Group(Edit(p, 80), "watch")
+    self.buyEdit = Group(Edit(low, 80), "watch")
     self.buyEdit:SetPoint("LEFT", bl, "RIGHT", 8, 0)
-    local sl = Group(Label(p, "Eigener Verkaufspreis:"), "watch")
+    local sl = Group(Label(low, "Eigener Verkaufspreis:"), "watch")
     sl:SetPoint("TOPLEFT", 470, Y2)
-    self.sellEdit = Group(Edit(p, 80), "watch")
+    self.sellEdit = Group(Edit(low, 80), "watch")
     self.sellEdit:SetPoint("LEFT", sl, "RIGHT", 8, 0)
     for _, pair in ipairs({ { self.buyEdit, "buyAt" }, { self.sellEdit, "sellAt" } }) do
         local e, field = pair[1], pair[2]
@@ -297,9 +302,9 @@ function FUI:Create(p)
         Tip(e, "Leer = automatisch aus Markt und Mindestgewinn.\nEingabe z.B. 12g50s oder 12.5 (= Gold).")
     end
     -- Haendler-Flips
-    local vl = Group(Label(p, "Min. Händler-Gewinn:"), "found")
+    local vl = Group(Label(low, "Min. Händler-Gewinn:"), "found")
     vl:SetPoint("TOPLEFT", 16, Y1)
-    self.minVendor = Group(Edit(p, 50), "found")
+    self.minVendor = Group(Edit(low, 50), "found")
     self.minVendor:SetPoint("LEFT", vl, "RIGHT", 6, 0)
     self.minVendor:SetScript("OnTextChanged", function(e, user)
         local c = ParseMoney(e:GetText())
@@ -307,7 +312,7 @@ function FUI:Create(p)
     end)
     Tip(self.minVendor, "Gewinn pro Stück, z.B. 50s oder 0.5 (= Gold)")
 
-    local det = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local det = low:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     det:SetPoint("TOPLEFT", 16, -440)
     det:SetPoint("TOPRIGHT", -16, -440)
     det:SetJustifyH("LEFT")
@@ -437,7 +442,7 @@ function FUI:MakeColumns()
         self.headers[#self.headers + 1] = h
         x = x + c.w + 2
     end
-    for i = 1, ROWS do
+    for i = 1, (self.nRows or ROWS) do
         local r = CreateFrame("Button", nil, self.area)
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r:SetSize(x, ROW_H)
@@ -486,7 +491,35 @@ function FUI:MakeColumns()
         end)
         self.rows[i] = r
     end
+    self:ApplyWidth()
     return cols
+end
+
+-- Groesse (seit 2.38.0): Spalte "Gegenstand" waechst, Zeilen folgen der Hoehe,
+-- der Einstellungsbereich rueckt unter die Liste
+function FUI:ApplyWidth()
+    if not self.headers or not self.view then return end
+    local T = ns.T
+    local cols = VIEWS[self.view].cols
+    local pos, total = T.FlexCols(cols, math.max(830, (self.W or 860) - 30), "name", 2)
+    T.ApplyCols(self.headers, self.rows, pos, 0, 0, ROW_H, 2, total)
+    self.headerArea:SetWidth(total)
+    self.area:SetWidth(total)
+end
+
+function FUI:Layout(w, h)
+    if not self.area then return end
+    self.W, self.H = w, h
+    local n = math.max(ROWS, math.floor((h - 80 - 165) / ROW_H))
+    if n ~= self.nRows then
+        self.nRows = n
+        self.builtView = nil          -- Zeilen neu anlegen
+    end
+    self.area:SetHeight(n * ROW_H)
+    self.low:ClearAllPoints()
+    self.low:SetPoint("TOPLEFT", 0, -(n - ROWS) * ROW_H)
+    self.low:SetPoint("TOPRIGHT", 0, -(n - ROWS) * ROW_H)
+    self:Build(true)
 end
 
 ---------------------------------------------------------------------------
@@ -633,7 +666,7 @@ local function ModeTxt(m) return m == "2h" and "|cff66ccff2h|r" or "|cffccccccLa
 function FUI:UpdateRows()
     local M = F.Money
     local v = self.view
-    for i = 1, ROWS do
+    for i = 1, #self.rows do
         local r = self.rows[i]
         local x = self.list[self.offset + i]
         if x then
@@ -776,7 +809,7 @@ function FUI:Build(keepCols)
         h:Show()
     end
     self:BuildList()
-    self.offset = math.min(self.offset, math.max(0, #self.list - ROWS))
+    self.offset = math.min(self.offset, math.max(0, #self.list - (self.nRows or ROWS)))
     self:UpdateRows()
     self:UpdateDetail()
     local s = {}
@@ -827,4 +860,5 @@ ns.Suite:RegisterModule({
     name = "Flipper",
     create = function(p) FUI:Create(p) end,
     onShow = function() FUI:Build() end,
+    onResize = function(p, w, h) FUI:Layout(w, h) end,
 })

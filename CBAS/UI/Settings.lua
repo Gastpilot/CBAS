@@ -147,7 +147,7 @@ function Settings.WindowBlock(page, y)
     local p = Settings.panel
     local lbl = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     lbl:SetPoint("TOPLEFT", 0, y - 4)
-    lbl:SetText("Größe")
+    lbl:SetText("Zoom")
     local minus = T.Button(page, "–", 26, 22)
     minus:SetPoint("TOPLEFT", 120, y)
     minus:SetScript("OnClick", function() Suite:SetFrameScale((Suite.frame:GetScale() or 1) - 0.1) end)
@@ -161,13 +161,27 @@ function Settings.WindowBlock(page, y)
     local reset = T.Button(page, "Position & Größe zurücksetzen", 210, 22, "quiet")
     reset:SetPoint("LEFT", plus, "RIGHT", 16, 0)
     reset:SetScript("OnClick", function() Suite:ResetPosition() end)
+    -- Flaeche des Fensters (seit 2.38.0 frei ziehbar)
+    local lbl2 = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    lbl2:SetPoint("TOPLEFT", 0, y - 34)
+    lbl2:SetText("Fenstergröße")
+    local wh = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    wh:SetPoint("TOPLEFT", 120, y - 34)
+    wh:SetWidth(120)
+    wh:SetJustifyH("LEFT")
+    p.whLbl = wh
+    local std = T.Button(page, "Standardgröße", 120, 22, "quiet")
+    std:SetPoint("TOPLEFT", 250, y - 30)
+    std:SetScript("OnClick", function() Suite:SetFrameSize(Suite.MINW, Suite.MINH) end)
     local d = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    d:SetPoint("TOPLEFT", 0, y - 28)
+    d:SetPoint("TOPLEFT", 0, y - 60)
     d:SetWidth(CW)
     d:SetJustifyH("LEFT")
     d:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
-    d:SetText("Verschieben: an jeder freien Stelle ziehen  ·  Größe: auch mit dem Griff unten rechts (Rechtsklick = 100 %)")
-    return y - 54
+    d:SetText("Griff unten rechts ziehen = mehr Platz: Listen zeigen mehr Zeilen, Spalten und Bereiche wachsen mit.\nUmschalt+Ziehen = Zoom  ·  Rechtsklick auf den Griff = Standardgröße  ·  Verschieben: an jeder freien Stelle ziehen")
+    Settings.widths = Settings.widths or {}
+    table.insert(Settings.widths, d)
+    return y - 92
 end
 
 function Settings.VersionBlock(page, y)
@@ -242,7 +256,7 @@ local function BuildPage(p, cat)
     local T = ns.T
     local page = CreateFrame("Frame", nil, p)
     page:SetPoint("TOPLEFT", CX, 0)
-    page:SetSize(CW, 540)
+    page:SetPoint("BOTTOMRIGHT", -16, 0)
     page:Hide()
     local y = TOPY
     for _, it in ipairs(cat) do
@@ -261,6 +275,8 @@ local function BuildPage(p, cat)
             end, CW)
             cb:SetPoint("TOPLEFT", 0, y)
             cb.key, cb.get = it.key, it.get
+            p.toggles = p.toggles or {}
+            table.insert(p.toggles, cb)
             table.insert(p.checks, cb)
             y = y - cb.rowHeight
         end
@@ -305,8 +321,25 @@ local function UpdateSizeLabel(p)
     if p and p.sizeLbl and ns.Suite.frame then
         p.sizeLbl:SetText(string.format("%d %%", math.floor((ns.Suite.frame:GetScale() or 1) * 100 + 0.5)))
     end
+    if p and p.whLbl and ns.Suite.frame then
+        local f = ns.Suite.frame
+        p.whLbl:SetText(string.format("%d × %d", rawget(f, "_cbasW") or ns.Suite.MINW, rawget(f, "_cbasH") or ns.Suite.MINH))
+    end
 end
 function ns.Suite:OnScaleChanged() UpdateSizeLabel(Settings.panel) end
+function ns.Suite:OnSizeChanged() UpdateSizeLabel(Settings.panel) end
+
+-- Breite der Inhaltsspalte folgt dem Fenster (Erklaerzeilen umbrechen spaeter)
+function Settings.Resize(p, w, h)
+    local cw = math.max(CW, w - CX - 30)
+    for _, cb in ipairs(p.toggles or {}) do
+        if cb.desc then cb.desc:SetWidth(cw - 44) end
+        if cb.SetHitRectInsets then cb:SetHitRectInsets(0, -(cw - 30), -4, -4) end
+    end
+    for _, fs in ipairs(Settings.widths or {}) do fs:SetWidth(cw) end
+    if p.partnerEdit then p.partnerEdit:SetWidth(cw - 10) end
+    if p.stats then p.stats:SetWidth(cw) end
+end
 
 function Settings.Show(p)
     p = p or Settings.panel

@@ -27,7 +27,9 @@ local function newObj()
       HasFocus = function() return false end,
       SetScale = function(s, v) rawset(s, "_scale", v) end, GetScale = function(s) return rawget(s, "_scale") or 1 end,
       GetEffectiveScale = function(s) return rawget(s, "_scale") or 1 end,
-      GetWidth = function() return 860 end, GetHeight = function() return 573 end,
+      GetWidth = function(s) return rawget(s, "_w") or 860 end, GetHeight = function(s) return rawget(s, "_h") or 573 end,
+      SetSize = function(s, w, h) rawset(s, "_w", w); rawset(s, "_h", h); if s._scripts.OnSizeChanged then s._scripts.OnSizeChanged(s, w, h) end end,
+      SetWidth = function(s, w) rawset(s, "_w", w) end, SetHeight = function(s, h) rawset(s, "_h", h) end,
       GetLeft = function() return 100 end, GetTop = function() return 700 end, GetValue = function() return 0 end,
     }
     if fixed[k] then return fixed[k] end

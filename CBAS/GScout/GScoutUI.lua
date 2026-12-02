@@ -3,7 +3,7 @@ local ADDON, ns = ...
 local UI = {}
 ns.UI = UI
 
-local ROWS, ROW_H = 18, 20
+local ROW_H = 20
 local COLS = {
     { key = "name",    label = "Gilde",    w = 112, align = "LEFT" },
     { key = "faction", label = "Fr.",      w = 18 },
@@ -16,6 +16,16 @@ local COLS = {
     { key = "loot",    label = "Loot",     w = 56, align = "LEFT" },
     { key = "rating",  label = "Wert.",    w = 30 },
 }
+-- Zusatzspalten: erscheinen erst, wenn das Fenster breit genug ist (Gilde behaelt mind. minName px)
+local COLS_X = {
+    { key = "days",    label = "Raidtage", w = 96, align = "LEFT", minName = 150, tip = "Raidtage und -zeiten aus der Werbung" },
+    { key = "seen",    label = "Gesehen",  w = 58, minName = 150, tip = "Wann zuletzt ein Mitglied gesehen wurde" },
+    { key = "ilvl",    label = "Ø iLvl",   w = 44, minName = 160, tip = "Durchschnittliches Itemlevel der inspizierten Mitglieder" },
+}
+UI.COLS, UI.COLS_X = COLS, COLS_X
+UI.ALLCOLS = {}
+for _, c in ipairs(COLS) do table.insert(UI.ALLCOLS, c) end
+for _, c in ipairs(COLS_X) do table.insert(UI.ALLCOLS, c) end
 
 UI.sortKey = "recruit"
 UI.sortDesc = true
@@ -111,6 +121,9 @@ local function SortValue(e, key)
     if key == "rating" then
         return (g.blacklist and -10 or 0) + (g.favorite and 10 or 0) + (g.rating or 0)
     end
+    if key == "days" then return ((g.days or "") .. " " .. (g.times or "")):lower() end
+    if key == "seen" then return g.lastSeen or 0 end
+    if key == "ilvl" then return (UI.Ilvl and UI.Ilvl(g)) or 0 end
     return 0
 end
 
@@ -184,10 +197,22 @@ function UI:BuildList()
     local hideMini = self.cbMini and self.cbMini:GetChecked()
     local myFaction = UnitFactionGroup("player")
     local nRecruit, nMini = 0, 0
+    local quick = self.quick or "all"
+    local myClass = UI.MyClass()
+    local now = time()
+    local qc = { all = 0, hot = 0, me = 0, new = 0, fav = 0 }
     for key, g in pairs(all) do
         local recruiting = ns.IsRecruiting(g)
         if recruiting then nRecruit = nRecruit + 1 end
+        -- Zaehler der Kennzahlen-Leiste (unabhaengig von den Filtern, ohne Platzhalter)
+        if not g.pseudo then
+            qc.all = qc.all + 1
+            for _, k in ipairs({ "hot", "me", "new", "fav" }) do
+                if UI.QuickMatch(k, g, myClass, now) then qc[k] = qc[k] + 1 end
+            end
+        end
         local ok = true
+        if quick ~= "all" and not UI.QuickMatch(quick, g, myClass, now) then ok = false end
         if onlyRecruit and not recruiting then ok = false end
         if ok and onlyFaction and g.faction and g.faction ~= myFaction then ok = false end
         if ok and self.instFilter and not ns.HasInstance(g, self.instFilter) then ok = false end
@@ -216,6 +241,7 @@ function UI:BuildList()
         return va < vb
     end)
     self.list = list
+    self.quickCount = qc
     self.totalRecruit = nRecruit
     self.hiddenMini = nMini
 end
@@ -223,48 +249,6 @@ end
 ---------------------------------------------------------------------------
 -- Widgets
 ---------------------------------------------------------------------------
-local function MakeButton(parent, text, w, h)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w, h or 22)
-    b:SetText(text)
-    return b
-end
-
-local function MakeCheck(parent, label, tip)
-    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    cb:SetSize(24, 24)
-    local fs = (type(cb.Text) == "table" and cb.Text) or (type(cb.text) == "table" and cb.text) or nil
-    if not fs then
-        fs = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        fs:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-    end
-    fs:SetFontObject("GameFontHighlightSmall")
-    fs:SetText(label)
-    cb.label = fs
-    if tip then
-        cb:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(tip, 1, 1, 1, 1, true)
-            GameTooltip:Show()
-        end)
-        cb:SetScript("OnLeave", GameTooltip_Hide)
-    end
-    return cb
-end
-
-local function Backdrop(f)
-    if f.SetBackdrop then
-        f:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            edgeSize = 12,
-            insets = { left = 3, right = 3, top = 3, bottom = 3 },
-        })
-        f:SetBackdropColor(0, 0, 0, 0.5)
-        f:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
-    end
-end
-
 local function Tip(widget, text)
     widget:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -274,6 +258,160 @@ local function Tip(widget, text)
     widget:HookScript("OnLeave", GameTooltip_Hide)
 end
 
+local function Chip(parent, label, tip)
+    local cb = ns.T.Chip(parent, label)
+    if tip then Tip(cb, tip) end
+    return cb
+end
+
+---------------------------------------------------------------------------
+-- Aufbau (seit 2.38.0 neu gestaltet und dynamisch):
+--   oben   Kennzahlen-Leiste = Schnellfilter (Alle / Rekrutieren jetzt / Suchen <Klasse> / Neu / Favoriten)
+--   darunter Suche, Filter-Chips, Instanz
+--   links  Gildenliste: Zeilen und Zusatzspalten richten sich nach der Fenstergroesse
+--   rechts Karteikarte der Gilde: Kopf mit Leistung, Reiter Profil / Mitglieder / Nachrichten / Notiz
+--   unten  Weiter scannen · Gezielt · Liste scannen · Werkzeuge (Kurve, Chat-Log, Export)
+---------------------------------------------------------------------------
+local TOP_KPI, KPI_H = -32, 50
+local TOP_FILTER = -92
+local TOP_HEAD = -124
+local TOP_ROWS = -144
+local BOTTOM_LIST = 74       -- Platz unter der Liste: Statuszeilen + Fussleiste
+local function DetailWidth(w) return math.max(300, math.min(480, math.floor(w * 0.36))) end
+
+UI.QUICK = {
+    { key = "all", label = "Alle Gilden", tip = "Alle gespeicherten Gilden (Filter darunter gelten weiter)." },
+    { key = "hot", label = "Rekrutieren jetzt", tip = "Gilden mit Rekrutierungsnachricht in den letzten 7 Tagen." },
+    { key = "me", label = "Suchen dich", tip = "Gilden, die in den letzten 30 Tagen deine Klasse gesucht haben." },
+    { key = "new", label = "Neu seit gestern", tip = "Gilden, die CBAS in den letzten 24 Std. zum ersten Mal gesehen hat." },
+    { key = "fav", label = "Favoriten", tip = "Favoriten und Gilden, die du bewertet hast." },
+}
+
+function UI.MyClass()
+    if not UnitClass then return nil end
+    local _, c = UnitClass("player")
+    return c
+end
+
+function UI.QuickMatch(key, g, my, now)
+    if key == "hot" then return ns.IsRecruiting(g, 7) and true or false end
+    if key == "me" then
+        return (my and g.wanted and g.wanted[my] and (g.wantedTime or 0) >= now - 30 * 86400) and true or false
+    end
+    if key == "new" then return (g.firstSeen or 0) > now - 86400 end
+    if key == "fav" then return (g.favorite or (g.rating or 0) > 0) and true or false end
+    return true
+end
+
+function UI:SetQuick(key)
+    if self.quick == key or not key then key = "all" end
+    self.quick = key
+    self.offset = 0
+    self:Refresh()
+end
+
+function UI:CreateKPIs(f)
+    local T = ns.T
+    local C = T.C
+    self.kpis = {}
+    for i, q in ipairs(UI.QUICK) do
+        local b = CreateFrame("Button", nil, f)
+        b:SetHeight(KPI_H)
+        T.Box(b, C.card, C.line)
+        local num = b:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+        num:SetPoint("TOPLEFT", 12, -8)
+        num:SetTextColor(1, 1, 1)
+        b.num = num
+        local lbl = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        lbl:SetPoint("BOTTOMLEFT", 12, 8)
+        lbl:SetPoint("RIGHT", -8, 0)
+        lbl:SetJustifyH("LEFT")
+        lbl:SetWordWrap(false)
+        lbl:SetText(T.Upper(q.label))
+        lbl:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+        b.lbl = lbl
+        local bar = b:CreateTexture(nil, "ARTWORK")
+        bar:SetTexture(T.WHITE)
+        bar:SetHeight(2)
+        bar:SetPoint("BOTTOMLEFT", 1, 1)
+        bar:SetPoint("BOTTOMRIGHT", -1, 1)
+        bar:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1)
+        bar:Hide()
+        b.bar = bar
+        if q.key == "me" then
+            -- Signatur: leuchtet weich, wenn gerade Gilden deine Klasse suchen
+            local glow = b:CreateTexture(nil, "BACKGROUND", nil, -4)
+            glow:SetTexture(T.WHITE)
+            glow:SetAllPoints()
+            glow:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0)
+            b.glow = glow
+            local ic = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+            ic:SetPoint("TOPRIGHT", -10, -10)
+            b.icon = ic
+        end
+        b:SetScript("OnClick", function() UI:SetQuick(q.key) end)
+        b:SetScript("OnEnter", function(s)
+            if not s.active then T.Box(s, { 1, 1, 1, 0.06 }, C.lineHi) end
+            GameTooltip:SetOwner(s, "ANCHOR_BOTTOM")
+            GameTooltip:SetText(q.key == "me" and ("Suchen " .. (UI.myClassName or "dich")) or q.label, 1, 1, 1)
+            GameTooltip:AddLine(q.tip, C.dim[1], C.dim[2], C.dim[3], true)
+            GameTooltip:AddLine(s.active and "Klick: Filter aufheben" or "Klick: nur diese zeigen", C.accentHi[1], C.accentHi[2], C.accentHi[3])
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(s) UI:PaintKPI(s); GameTooltip_Hide() end)
+        b.key = q.key
+        self.kpis[i] = b
+    end
+    -- Puls nur solange sichtbar und nur, wenn es etwas zu sehen gibt
+    local acc = 0
+    local me = self.kpis[3]
+    me:SetScript("OnUpdate", function(s, el)
+        acc = acc + el
+        if acc < 0.05 then return end
+        acc = 0
+        if (s.count or 0) > 0 and not s.active then
+            s.glow:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0.06 + 0.07 * (0.5 + 0.5 * math.sin(GetTime() * 2.4)))
+        else
+            s.glow:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], s.active and 0.10 or 0)
+        end
+    end)
+end
+
+function UI:PaintKPI(b)
+    local T = ns.T
+    local C = T.C
+    if b.active then
+        T.Box(b, { C.accent[1], C.accent[2], C.accent[3], 0.10 }, { C.accent[1], C.accent[2], C.accent[3], 0.7 })
+        b.bar:Show()
+        b.lbl:SetTextColor(1, 1, 1)
+    else
+        T.Box(b, C.card, C.line)
+        b.bar:Hide()
+        b.lbl:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+    end
+end
+
+function UI:UpdateKPIs()
+    if not self.kpis then return end
+    local c = self.quickCount or {}
+    local my = UI.MyClass()
+    self.myClassName = my and ClassName(my) or nil
+    for _, b in ipairs(self.kpis) do
+        b.count = c[b.key] or 0
+        b.num:SetText(tostring(b.count))
+        b.active = (self.quick or "all") == b.key
+        if b.key == "me" then
+            b.lbl:SetText(ns.T.Upper("Suchen " .. (self.myClassName or "dich")))
+            b.icon:SetText(my and Icon(my) or "")
+            local cc = my and RAID_CLASS_COLORS and RAID_CLASS_COLORS[my]
+            if cc and cc.r and b.count > 0 then b.num:SetTextColor(cc.r, cc.g, cc.b) else b.num:SetTextColor(1, 1, 1) end
+        elseif b.key == "hot" then
+            if b.count > 0 then b.num:SetTextColor(ns.T.C.ok[1], ns.T.C.ok[2], ns.T.C.ok[3]) else b.num:SetTextColor(1, 1, 1) end
+        end
+        self:PaintKPI(b)
+    end
+end
+
 -- Baut den GScout-Reiter in den Inhaltsbereich der Suite (parent)
 function UI:Create(parent)
     if self.frame then return end
@@ -281,8 +419,11 @@ function UI:Create(parent)
         ns.Suite:Create()   -- erzeugt die Suite und ruft uns mit dem Reiter-Bereich auf
         return
     end
+    local T = ns.T
+    local C = T.C
     local f = parent
     self.frame = f
+    self.quick = "all"
     f:SetScript("OnShow", function() UI:Refresh() end)
     -- Countdown der /who-Sperre live in den Knoepfen anzeigen
     local acc = 0
@@ -293,134 +434,120 @@ function UI:Create(parent)
         if UI.cdActive or ns.WhoCooldown() > 0 then UI:UpdateCooldowns() end
     end)
 
-    -- Suche & Filter
-    local sl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    sl:SetPoint("TOPLEFT", 16, -36)
-    sl:SetText("Suche:")
+    self:CreateKPIs(f)
+
+    -- Suche & Filter-Chips
     local search = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    search:SetSize(120, 20)
-    search:SetPoint("LEFT", sl, "RIGHT", 10, 0)
+    search:SetSize(136, 20)
+    search:SetPoint("TOPLEFT", 22, TOP_FILTER)
     search:SetAutoFocus(false)
-    search:SetScript("OnTextChanged", function() UI.offset = 0; UI:Refresh() end)
+    local ph = search:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    ph:SetPoint("LEFT", 2, 0)
+    ph:SetText("Suchen …")
+    ph:SetTextColor(C.dim[1], C.dim[2], C.dim[3], 0.8)
+    search.ph = ph
+    local function PH() ph:SetShown((search:GetText() or "") == "" and not search:HasFocus()) end
+    search:SetScript("OnTextChanged", function() PH(); UI.offset = 0; UI:Refresh() end)
+    search:SetScript("OnEditFocusGained", function() ph:Hide() end)
+    search:SetScript("OnEditFocusLost", PH)
     search:SetScript("OnEscapePressed", search.ClearFocus)
     search:SetScript("OnEnterPressed", search.ClearFocus)
-    Tip(search, "Durchsucht Name, Notizen, Loot, Fokus und Raidtage.\nz.B. \"dkp\", \"raid\", \"mi\"")
+    Tip(search, "Durchsucht Name, Notizen, Loot, Fokus, Raidtage, Instanzen und Sprache.\nz.B. \"dkp\", \"raid\", \"mi\", \"bwl\", \"deutsch\"")
     self.search = search
 
-    -- Filter: Abstaende richten sich nach der Textbreite (nichts ueberlappt)
-    self.cbRecruit = MakeCheck(f, "Rekrutiert", "Nur Gilden mit Rekrutierungsnachricht in den letzten 30 Tagen")
-    self.cbRecruit:SetPoint("LEFT", search, "RIGHT", 12, 0)
-    self.cbFaction = MakeCheck(f, "Meine Fraktion")
-    self.cbFaction:SetPoint("LEFT", self.cbRecruit.label, "RIGHT", 12, -1)
-    self.cbBlacklist = MakeCheck(f, "Ohne Blacklist")
-    self.cbBlacklist:SetPoint("LEFT", self.cbFaction.label, "RIGHT", 12, -1)
+    self.cbRecruit = Chip(f, "Rekrutiert", "Nur Gilden mit Rekrutierungsnachricht in den letzten 30 Tagen")
+    self.cbFaction = Chip(f, "Meine Fraktion")
+    self.cbBlacklist = Chip(f, "Ohne Blacklist", "Gilden auf deiner Blacklist ausblenden")
     self.cbBlacklist:SetChecked(true)
-    self.cbTop = MakeCheck(f, "High Performer", "Nur Gilden mit Leistungswert ab 50 (stark/Top).\nBeim Anklicken wird nach Leistung sortiert.")
-    self.cbTop:SetPoint("LEFT", self.cbBlacklist.label, "RIGHT", 12, -1)
-    self.cbMini = MakeCheck(f, "Ohne Mini", "Blendet Mini-Gilden aus: Gilden, von denen CBAS nur EINEN Charakter kennt, und der ist unter Stufe 60 - meist Bank- oder Lagergilden.\nImmer sichtbar bleiben Gilden mit Rekrutierungsnachricht, Notiz, Wertung, Favorit oder Blacklist.\nGilt auch für \"Liste scannen\".")
-    self.cbMini:SetPoint("LEFT", self.cbTop.label, "RIGHT", 12, -1)
+    self.cbTop = Chip(f, "High Performer", "Nur Gilden mit Leistungswert ab 50 (stark/Top).\nBeim Anklicken wird nach Leistung sortiert.")
+    self.cbMini = Chip(f, "Ohne Mini", "Blendet Mini-Gilden aus: Gilden, von denen CBAS nur EINEN Charakter kennt, und der ist unter Stufe 60 - meist Bank- oder Lagergilden.\nImmer sichtbar bleiben Gilden mit Rekrutierungsnachricht, Notiz, Wertung, Favorit oder Blacklist.\nGilt auch für \"Liste scannen\".")
     self.cbMini:SetChecked(not (ns.db and ns.db.settings.gsShowMini))
-    local instBtn = MakeButton(f, "Instanz: alle", 145, 22)
-    instBtn:SetPoint("TOPRIGHT", -16, -31)
-    instBtn:SetScript("OnClick", function() UI:ToggleInstMenu() end)
-    Tip(instBtn, "Nur Gilden zeigen, die in diesem Raid/Dungeon gesehen oder in ihrer Werbung genannt wurden.\nSortiert nach Aktivität (wie oft als Gruppe drin).")
-    self.instBtn = instBtn
-
-    for _, cb in ipairs({ self.cbRecruit, self.cbFaction, self.cbBlacklist, self.cbTop, self.cbMini }) do
+    self.chips = { self.cbRecruit, self.cbFaction, self.cbBlacklist, self.cbTop, self.cbMini }
+    local prev = search
+    for _, cb in ipairs(self.chips) do
+        cb:SetPoint("LEFT", prev, "RIGHT", prev == search and 12 or 6, 0)
+        prev = cb
         cb:SetScript("OnClick", function(c)
+            ns.T.PaintChip(c)
             if c == UI.cbTop and c:GetChecked() then UI.sortKey, UI.sortDesc = "score", true end
             if c == UI.cbMini then ns.db.settings.gsShowMini = not c:GetChecked() or nil end
             UI.offset = 0
             UI:Refresh()
         end)
     end
+    local instBtn = T.Button(f, "Instanz: alle", 122, 22)
+    instBtn:SetPoint("TOPRIGHT", -16, TOP_FILTER + 1)
+    instBtn:SetScript("OnClick", function() UI:ToggleInstMenu() end)
+    Tip(instBtn, "Nur Gilden zeigen, die in diesem Raid/Dungeon gesehen oder in ihrer Werbung genannt wurden.\nSortiert nach Aktivität (wie oft als Gruppe drin).")
+    self.instBtn = instBtn
 
     -- zuletzt gewaehlte Sortierung wiederherstellen
     local gs = ns.db and ns.db.settings.gsSort
     if gs and gs[1] then
         local known = false
-        for _, c in ipairs(COLS) do if c.key == gs[1] then known = true end end
+        for _, c in ipairs(UI.ALLCOLS) do if c.key == gs[1] then known = true end end
         if known or gs[1] == "inst" then self.sortKey, self.sortDesc = gs[1], gs[2] and true or false end
     end
-    -- Spaltenkoepfe
-    local x = 16
+
+    -- Spaltenkoepfe (Position/Breite setzt LayoutColumns)
     self.headers = {}
-    for _, col in ipairs(COLS) do
+    for _, col in ipairs(UI.ALLCOLS) do
         local h = CreateFrame("Button", nil, f)
-        h:SetSize(col.w, 18)
-        h:SetPoint("TOPLEFT", x, -64)
+        h:SetHeight(18)
         local fs = h:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         fs:SetAllPoints()
         fs:SetJustifyH(col.align or "CENTER")
+        fs:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
         h.fs = fs
         h.col = col
-        h:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        h:SetHighlightTexture(T.WHITE)
+        local hl = h:GetHighlightTexture()
+        if hl and hl.SetVertexColor then hl:SetVertexColor(1, 1, 1, 0.05) end
         h:SetScript("OnClick", function()
             if UI.sortKey == col.key then
                 UI.sortDesc = not UI.sortDesc
             else
                 UI.sortKey = col.key
-                UI.sortDesc = col.key ~= "name" and col.key ~= "faction"
+                UI.sortDesc = col.key ~= "name" and col.key ~= "faction" and col.key ~= "days"
             end
             UI:Refresh()
         end)
+        if col.tip then Tip(h, col.tip) end
         self.headers[#self.headers + 1] = h
-        x = x + col.w + 2
     end
-    local listW = x - 16
+    local hline = f:CreateTexture(nil, "BORDER")
+    hline:SetTexture(T.WHITE)
+    hline:SetVertexColor(C.lineHi[1], C.lineHi[2], C.lineHi[3], C.lineHi[4])
+    hline:SetHeight(1)
+    self.hline = hline
 
-    -- Zeilen
+    -- Liste
     local listArea = CreateFrame("Frame", nil, f)
-    listArea:SetPoint("TOPLEFT", 14, -84)
-    listArea:SetSize(listW + 4, ROWS * ROW_H)
     listArea:EnableMouseWheel(true)
     listArea:SetScript("OnMouseWheel", function(_, delta)
         UI:SetOffset(UI.offset - delta * 3)
     end)
+    self.listArea = listArea
     self.rows = {}
-    for i = 1, ROWS do
-        local r = CreateFrame("Button", nil, listArea)
-        r:SetSize(listW, ROW_H)
-        r:SetPoint("TOPLEFT", 2, -(i - 1) * ROW_H)
-        r:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-        local sel = r:CreateTexture(nil, "BACKGROUND")
-        sel:SetAllPoints()
-        sel:SetColorTexture(0.2, 0.6, 1, 0.25)
-        sel:Hide()
-        r.sel = sel
-        if i % 2 == 0 then
-            local bg = r:CreateTexture(nil, "BACKGROUND", nil, -1)
-            bg:SetAllPoints()
-            bg:SetColorTexture(1, 1, 1, 0.03)
-        end
-        r.cells = {}
-        local cx = 0
-        for ci, col in ipairs(COLS) do
-            local fs = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            fs:SetPoint("LEFT", cx + 2, 0)
-            fs:SetSize(col.w - 4, ROW_H)
-            fs:SetJustifyH(col.align or "CENTER")
-            fs:SetWordWrap(false)
-            r.cells[ci] = fs
-            cx = cx + col.w + 2
-        end
-        r:SetScript("OnClick", function(self)
-            if self.key then
-                UI.selected = self.key
-                UI:UpdateRows()
-                UI:UpdateDetail()
-            end
-        end)
-        self.rows[i] = r
-    end
+    local empty = listArea:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    empty:SetPoint("TOP", 0, -40)
+    empty:SetWidth(380)
+    empty:SetJustifyH("CENTER")
+    empty:Hide()
+    self.empty = empty
 
     -- Scrollbalken
     local slider = CreateFrame("Slider", nil, f, "BackdropTemplate")
     slider:SetOrientation("VERTICAL")
-    slider:SetSize(14, ROWS * ROW_H)
-    slider:SetPoint("TOPLEFT", listArea, "TOPRIGHT", 2, 0)
-    Backdrop(slider)
-    slider:SetThumbTexture("Interface\\Buttons\\UI-ScrollBar-Knob")
+    slider:SetWidth(8)
+    if slider.SetBackdrop then
+        slider:SetBackdrop({ bgFile = T.WHITE })
+        slider:SetBackdropColor(1, 1, 1, 0.04)
+    end
+    slider:SetThumbTexture(T.WHITE)
+    local th = slider.GetThumbTexture and slider:GetThumbTexture()
+    if th and th.SetVertexColor then th:SetVertexColor(1, 1, 1, 0.22); th:SetSize(8, 30) end
+    rawset(slider, "_cbasSkinned", true)
     slider:SetMinMaxValues(0, 0)
     slider:SetValueStep(1)
     slider:SetObeyStepOnDrag(true)
@@ -437,7 +564,6 @@ function UI:Create(parent)
 
     -- Untere Leiste (seit 2.27.0): EIN pinker Knopf "Weiter scannen" - CBAS waehlt die naechste
     -- sinnvolle /who-Abfrage. Daneben ein kleines Menue fuer gezielte Scans; rechts leise die Werkzeuge.
-    local T = ns.T
     local function Btn(text, w, kind, parent) return T.Button(parent or f, text, w, 24, kind) end
     local nextBtn = Btn("Weiter scannen", 132, "primary")
     nextBtn:SetPoint("BOTTOMLEFT", 16, 14)
@@ -468,7 +594,7 @@ function UI:Create(parent)
     nextLbl:SetWidth(210)
     nextLbl:SetJustifyH("LEFT")
     nextLbl:SetWordWrap(false)
-    nextLbl:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
+    nextLbl:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
     self.nextLbl = nextLbl
 
     -- Menue: die einzelnen Scan-Arten (frueher fuenf Knoepfe in der Leiste)
@@ -476,59 +602,255 @@ function UI:Create(parent)
     menu:SetSize(236, 168)
     menu:SetPoint("BOTTOMLEFT", nextBtn, "TOPLEFT", 0, 6)
     menu:SetFrameLevel((f:GetFrameLevel() or 1) + 40)
-    T.Box(menu, { 0.07, 0.075, 0.09, 0.98 }, T.C.lineHi)
+    T.Box(menu, { 0.07, 0.075, 0.09, 0.98 }, C.lineHi)
     menu:EnableMouse(true)
     menu:Hide()
     self.scanMenu = menu
     local mh = menu:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     mh:SetPoint("TOPLEFT", 10, -8)
     mh:SetText(T.Upper("Gezielt scannen"))
-    mh:SetTextColor(T.C.accentHi[1], T.C.accentHi[2], T.C.accentHi[3])
-    local function Item(text, y, fn, tip)
-        local b = Btn(text, 216, "quiet", menu)
+    mh:SetTextColor(C.accentHi[1], C.accentHi[2], C.accentHi[3])
+    local function Item(m, text, y, fn, tip)
+        local b = Btn(text, 216, "quiet", m)
         b:SetPoint("TOPLEFT", 10, y)
         b:SetScript("OnClick", function() UI:HideScanMenu() fn() end)
-        Tip(b, tip)
+        if tip then Tip(b, tip) end
         return b
     end
-    self.pendBtn = Item("Unzugeordnet: 0", -26, function() ns.ResolveNextPending() end,
+    self.pendBtn = Item(menu, "Unzugeordnet: 0", -26, function() ns.ResolveNextPending() end,
         "Rekrutierungsnachrichten, bei denen kein Gildenname erkennbar war.\nKlick = /who auf den Absender, um seine Gilde zu ermitteln.")
-    self.zoneBtn = Item("Instanz-Scan", -52, function() ns.WhoZoneStep() end,
+    self.zoneBtn = Item(menu, "Instanz-Scan", -52, function() ns.WhoZoneStep() end,
         "/who auf einen Raid oder Dungeon (MC, BWL, ZG ... Strat, Scholo, BRD ... bis Todesminen).\nSind 3+ Mitglieder einer Gilde gleichzeitig drin, zählt das als Gildengruppe.\nNur Raids: /crap dungeons")
-    self.z60Btn = Item("60er-Scan", -78, function() ns.WhoZone60Step() end,
+    self.z60Btn = Item(menu, "60er-Scan", -78, function() ns.WhoZone60Step() end,
         "/who auf alle Level-60-Spieler in einem Endgame-Gebiet (Silithus, Winterquell, Pestländer ...).\nIst ein Gebiet voll (50 Treffer), werden die Klassen einzeln abgefragt.")
-    self.scanBtn = Item("Who-Scan", -104, function() ns.WhoScanStep() end,
+    self.scanBtn = Item(menu, "Who-Scan", -104, function() ns.WhoScanStep() end,
         "/who nach Levelbereich bzw. Klasse.")
-    self.capBtn = Item("Städte", -130, function() ns.WhoCapitalStep() end,
+    self.capBtn = Item(menu, "Städte", -130, function() ns.WhoCapitalStep() end,
         "/who auf alle Level-60-Spieler in einer Hauptstadt (Orgrimmar, Unterstadt, Donnerfels, Sturmwind, Eisenschmiede, Darnassus).\nAn/aus im Weiter-Scannen-Rundlauf: /crap staedte")
-    f:HookScript("OnHide", function() menu:Hide() end)
 
-    local expBtn = Btn("Export", 64, "quiet")
+    -- Werkzeuge rechts: Export als kleines Menue (Google Sheets / CSV)
+    local expBtn = Btn("Export ...", 76, "quiet")
     expBtn:SetPoint("BOTTOMRIGHT", -14, 14)
-    expBtn:SetScript("OnClick", function() UI:ShowExport() end)
-    Tip(expBtn, "Gildenliste als Text zum Kopieren (z. B. für eine Tabelle).")
+    expBtn:SetScript("OnClick", function() UI:ToggleExportMenu() end)
+    Tip(expBtn, "Gildenliste exportieren: direkt für Google Sheets (kopieren & einfügen) oder als CSV.")
+    self.expBtn = expBtn
+    local em = T.Card(f)
+    em:SetSize(250, 116)
+    em:SetPoint("BOTTOMRIGHT", expBtn, "TOPRIGHT", 0, 6)
+    em:SetFrameLevel((f:GetFrameLevel() or 1) + 40)
+    T.Box(em, { 0.07, 0.075, 0.09, 0.98 }, C.lineHi)
+    em:EnableMouse(true)
+    em:Hide()
+    self.expMenu = em
+    local eh = em:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    eh:SetPoint("TOPLEFT", 10, -8)
+    eh:SetText(T.Upper("Exportieren"))
+    eh:SetTextColor(C.accentHi[1], C.accentHi[2], C.accentHi[3])
+    local function EItem(text, y, fn, tip)
+        local b = Item(em, text, y, fn, tip)
+        b:SetWidth(230)
+        b:SetScript("OnClick", function() em:Hide() fn() end)
+        return b
+    end
+    self.sheetBtn = EItem("Google Sheets: Gilden", -26, function() UI:ShowSheetExport("guilds") end,
+        "Tabelle zum Kopieren: Strg+C, dann in Google Sheets Zelle A1 anklicken und Strg+V – die Spalten verteilen sich von selbst.")
+    EItem("Google Sheets: Spieler", -52, function() UI:ShowSheetExport("players") end,
+        "Alle gesehenen Spieler der angezeigten Gilden als Tabelle.")
+    EItem("CSV (Excel, Semikolon)", -78, function() UI:ShowExport() end,
+        "Der bisherige Export: Gilden und Spieler, mit Semikolon getrennt.")
+    f:HookScript("OnHide", function() menu:Hide(); em:Hide() end)
 
     local logBtn = Btn("Chat-Log", 76, "quiet")
     logBtn:SetPoint("RIGHT", expBtn, "LEFT", -2, 0)
     logBtn:SetScript("OnClick", function() UI:ShowChatLog() end)
     Tip(logBtn, "Alle Rekrutierungsnachrichten, die das Addon im Chat erkannt hat - mit zugeordneter Gilde.")
+    self.logBtn = logBtn
 
     local curveBtn = Btn("Kurve", 64, "quiet")
     curveBtn:SetPoint("RIGHT", logBtn, "LEFT", -2, 0)
     curveBtn:SetScript("OnClick", function() ns.GuildChart.Toggle() end)
     Tip(curveBtn, "Leistungskurve: alle Gilden der Liste nach Leistungswert sortiert (mit den aktuellen Filtern).\nUmschaltbar auf den Verlauf der besten 10 Gilden über die Tage.")
+    self.curveBtn = curveBtn
 
     local status = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    status:SetPoint("TOPLEFT", 18, -450)
+    status:SetPoint("BOTTOMLEFT", 18, 44)
     status:SetJustifyH("LEFT")
+    status:SetWordWrap(false)
+    status:SetSpacing(2)
     self.status = status
 
+    self:Layout(ns.Suite:ContentSize())
     f:Hide()
+end
+
+---------------------------------------------------------------------------
+-- Dynamisches Layout: alles richtet sich nach Breite w und Hoehe h des Bereichs
+---------------------------------------------------------------------------
+function UI:Layout(w, h)
+    if not self.frame then return end
+    w, h = w or 860, h or 545
+    self.W, self.H = w, h
+    -- Kennzahlen gleichmaessig ueber die volle Breite
+    local n = #self.kpis
+    local gap = 8
+    local kw = math.floor((w - 32 - gap * (n - 1)) / n)
+    for i, b in ipairs(self.kpis) do
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 16 + (i - 1) * (kw + gap), TOP_KPI)
+        b:SetWidth(kw)
+    end
+    -- Liste links, Karteikarte rechts
+    local dw = DetailWidth(w)
+    self.detailW = dw
+    local listX = 16
+    local listW = w - 16 - dw - 14 - 12 - listX
+    self.listW = listW
+    self.detail:ClearAllPoints()
+    self.detail:SetPoint("TOPLEFT", w - 16 - dw, TOP_HEAD + 2)
+    self.detail:SetPoint("BOTTOMRIGHT", -16, 44)
+    self:LayoutDetail(dw)
+    local listH = h + TOP_ROWS - BOTTOM_LIST
+    local rows = math.max(5, math.floor(listH / ROW_H))
+    self.visRows = rows
+    self.listArea:ClearAllPoints()
+    self.listArea:SetPoint("TOPLEFT", listX, TOP_ROWS)
+    self.listArea:SetSize(listW, rows * ROW_H)
+    self.slider:ClearAllPoints()
+    self.slider:SetPoint("TOPLEFT", self.listArea, "TOPRIGHT", 4, 0)
+    self.slider:SetHeight(rows * ROW_H)
+    self.hline:ClearAllPoints()
+    self.hline:SetPoint("TOPLEFT", listX, TOP_HEAD - 18)
+    self.hline:SetWidth(listW + 12)
+    self:EnsureRows(rows)
+    self:LayoutColumns(listW)
+    self.empty:SetWidth(math.max(200, listW - 40))
+    self.status:SetWidth(listW + 12)
+    -- Fusszeile: Hinweis "als Naechstes" bekommt den Platz zwischen den Knoepfen
+    local leftEnd = 16 + 132 + 2 + 84 + 6 + 112 + 10
+    local rightStart = w - 14 - 76 - 2 - 76 - 2 - 64 - 10
+    self.nextLbl:SetWidth(math.max(60, rightStart - leftEnd))
+    if self.list then self:UpdateRows() end
+end
+
+-- Spalten: Gilde ist flexibel; bei genug Breite kommen Zusatzspalten dazu
+function UI:LayoutColumns(listW)
+    local fixed, gap = 0, 2
+    for _, c in ipairs(COLS) do if c.key ~= "name" then fixed = fixed + c.w + gap end end
+    local active = {}
+    for _, c in ipairs(COLS) do active[#active + 1] = c end
+    local nameW = listW - fixed - gap
+    for _, c in ipairs(COLS_X) do
+        if nameW - (c.w + gap) >= (c.minName or 150) then
+            active[#active + 1] = c
+            nameW = nameW - c.w - gap
+        end
+    end
+    nameW = math.max(90, nameW)
+    self.activeCols = {}
+    local x = 0
+    local pos = {}
+    for _, c in ipairs(active) do
+        local cw = c.key == "name" and nameW or c.w
+        pos[c.key] = { x = x, w = cw }
+        self.activeCols[c.key] = true
+        x = x + cw + gap
+    end
+    for i, hd in ipairs(self.headers) do
+        local p = pos[hd.col.key]
+        hd:ClearAllPoints()
+        if p then
+            hd:SetPoint("TOPLEFT", 16 + p.x, TOP_HEAD)
+            hd:SetWidth(p.w)
+            hd:Show()
+        else
+            hd:Hide()
+        end
+    end
+    for _, r in ipairs(self.rows) do
+        r:SetWidth(listW)
+        for ci, col in ipairs(UI.ALLCOLS) do
+            local fs = r.cells[ci]
+            local p = pos[col.key]
+            fs:ClearAllPoints()
+            if p then
+                fs:SetPoint("LEFT", p.x + 4, 0)
+                fs:SetSize(p.w - 6, ROW_H)
+                fs:Show()
+            else
+                fs:Hide()
+            end
+            if col.key == "score" and p then
+                r.scoreBg:ClearAllPoints()
+                r.scoreBg:SetPoint("LEFT", p.x + 6, -7)
+                r.scoreBg:SetSize(p.w - 12, 2)
+                r.scoreW = p.w - 12
+            end
+        end
+    end
+    self.colPos = pos
+end
+
+function UI:EnsureRows(n)
+    local T = ns.T
+    for i = #self.rows + 1, n do
+        local r = CreateFrame("Button", nil, self.listArea)
+        r:SetHeight(ROW_H)
+        r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+        r:SetHighlightTexture(T.WHITE)
+        local hl = r:GetHighlightTexture()
+        if hl and hl.SetVertexColor then hl:SetVertexColor(1, 1, 1, 0.05) end
+        local sel = r:CreateTexture(nil, "BACKGROUND")
+        sel:SetTexture(T.WHITE)
+        sel:SetAllPoints()
+        sel:SetVertexColor(T.C.accent[1], T.C.accent[2], T.C.accent[3], 0.14)
+        sel:Hide()
+        r.sel = sel
+        if i % 2 == 0 then
+            local bg = r:CreateTexture(nil, "BACKGROUND", nil, -1)
+            bg:SetTexture(T.WHITE)
+            bg:SetAllPoints()
+            bg:SetVertexColor(1, 1, 1, 0.025)
+        end
+        -- Streifen links: Zustand der Gilde auf einen Blick
+        local stripe = r:CreateTexture(nil, "ARTWORK")
+        stripe:SetTexture(T.WHITE)
+        stripe:SetWidth(2)
+        stripe:SetPoint("TOPLEFT", 0, -3)
+        stripe:SetPoint("BOTTOMLEFT", 0, 3)
+        r.stripe = stripe
+        -- Leistungsbalken unter der Zahl
+        local sbg = r:CreateTexture(nil, "ARTWORK")
+        sbg:SetTexture(T.WHITE)
+        sbg:SetVertexColor(1, 1, 1, 0.08)
+        r.scoreBg = sbg
+        local sfill = r:CreateTexture(nil, "ARTWORK", nil, 1)
+        sfill:SetTexture(T.WHITE)
+        sfill:SetPoint("LEFT", sbg, "LEFT")
+        sfill:SetHeight(2)
+        r.scoreFill = sfill
+        r.cells = {}
+        for ci, col in ipairs(UI.ALLCOLS) do
+            local fs = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetJustifyH(col.align or "CENTER")
+            fs:SetWordWrap(false)
+            r.cells[ci] = fs
+        end
+        r:SetScript("OnClick", function(self)
+            if self.key then
+                UI.selected = self.key
+                UI:UpdateRows()
+                UI:UpdateDetail()
+            end
+        end)
+        r:Hide()
+        self.rows[i] = r
+    end
+    if self.colPos then self:LayoutColumns(self.listW) end
 end
 
 function UI:SetInstFilter(key)
     self.instFilter = key
-    self.instBtn:SetText("Instanz: " .. (key and ns.InstanceName(key) or "alle"))
+    self.instBtn:SetText("Instanz: " .. (key or "alle"))   -- Kuerzel (MC, BWL ...) passt in den Knopf
     if key then
         self.sortKey, self.sortDesc = "inst", true
     elseif self.sortKey == "inst" then
@@ -544,31 +866,29 @@ function UI:ToggleInstMenu()
         self.instMenu:SetShown(not self.instMenu:IsShown())
         return
     end
-    local m = CreateFrame("Frame", nil, self.frame, "BackdropTemplate")
+    local T = ns.T
+    local m = CreateFrame("Frame", nil, self.frame)
     m:SetFrameStrata("DIALOG")
     m:SetPoint("TOPRIGHT", self.instBtn, "BOTTOMRIGHT", 0, -2)
     m:SetWidth(200)
-    if m.SetBackdrop then
-        m:SetBackdrop({
-            bgFile = "Interface\\ChatFrame\\ChatFrameBackground",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 },
-        })
-        m:SetBackdropColor(0.05, 0.05, 0.08, 0.95)
-    end
+    T.Box(m, { 0.07, 0.075, 0.09, 0.98 }, T.C.lineHi)
+    m:EnableMouse(true)
     local y = -6
     local function addLine(text, key, header)
         if header then
             local fs = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            fs:SetPoint("TOPLEFT", 10, y)
-            fs:SetText(text)
-            y = y - 16
+            fs:SetPoint("TOPLEFT", 10, y - 2)
+            fs:SetText(T.Upper(text))
+            fs:SetTextColor(T.C.accentHi[1], T.C.accentHi[2], T.C.accentHi[3])
+            y = y - 18
             return
         end
         local b = CreateFrame("Button", nil, m)
         b:SetSize(186, 16)
         b:SetPoint("TOPLEFT", 7, y)
-        b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        b:SetHighlightTexture(T.WHITE)
+        local hl = b:GetHighlightTexture()
+        if hl and hl.SetVertexColor then hl:SetVertexColor(1, 1, 1, 0.07) end
         local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         fs:SetPoint("LEFT", 6, 0)
         fs:SetText(text)
@@ -576,11 +896,11 @@ function UI:ToggleInstMenu()
         y = y - 16
     end
     addLine("Alle Gilden", nil)
-    addLine("— Raids —", nil, true)
+    addLine("Raids", nil, true)
     for _, inst in ipairs(ns.INSTANCES) do
         if inst.kind == "raid" then addLine(ns.InstanceName(inst.key), inst.key) end
     end
-    addLine("— Dungeons —", nil, true)
+    addLine("Dungeons", nil, true)
     for _, inst in ipairs(ns.INSTANCES) do
         if inst.kind == "dungeon" then addLine(ns.InstanceName(inst.key), inst.key) end
     end
@@ -589,29 +909,58 @@ function UI:ToggleInstMenu()
 end
 
 ---------------------------------------------------------------------------
--- Detailbereich
+-- Karteikarte (Detailbereich)
 ---------------------------------------------------------------------------
 function UI:CreateDetail(f)
-    local d = CreateFrame("Frame", nil, f, "BackdropTemplate")
-    d:SetPoint("TOPLEFT", 534, -60)
-    d:SetPoint("BOTTOMRIGHT", -12, 42)
-    Backdrop(d)
+    local T = ns.T
+    local C = T.C
+    local d = CreateFrame("Frame", nil, f)
+    T.Box(d, { 1, 1, 1, 0.025 }, C.line)
     self.detail = d
 
+    -- Kopf: Name, Unterzeile, grosse Leistungszahl + Balken
     local title = d:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 10, -8)
-    title:SetPoint("TOPRIGHT", -10, -8)
+    title:SetPoint("TOPLEFT", 14, -12)
+    title:SetPoint("RIGHT", -70, 0)
     title:SetJustifyH("LEFT")
     title:SetWordWrap(false)
+    title:SetTextColor(1, 1, 1)
     self.dTitle = title
+    local sub = d:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+    sub:SetPoint("RIGHT", -70, 0)
+    sub:SetJustifyH("LEFT")
+    sub:SetWordWrap(false)
+    sub:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+    self.dSub = sub
+    local score = d:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+    score:SetPoint("TOPRIGHT", -14, -9)
+    score:SetJustifyH("RIGHT")
+    self.dScore = score
+    local sl = d:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    sl:SetPoint("TOPRIGHT", score, "BOTTOMRIGHT", 0, -2)
+    sl:SetText(T.Upper("Leistung"))
+    sl:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+    self.dScoreLbl = sl
+    local bbg = d:CreateTexture(nil, "ARTWORK")
+    bbg:SetTexture(T.WHITE)
+    bbg:SetVertexColor(1, 1, 1, 0.07)
+    bbg:SetPoint("TOPLEFT", 14, -56)
+    bbg:SetPoint("TOPRIGHT", -14, -56)
+    bbg:SetHeight(3)
+    self.dBarBg = bbg
+    local bfill = d:CreateTexture(nil, "ARTWORK", nil, 1)
+    bfill:SetTexture(T.WHITE)
+    bfill:SetPoint("TOPLEFT", bbg, "TOPLEFT")
+    bfill:SetHeight(3)
+    self.dBar = bfill
 
-    -- Reiter: Profil / Mitglieder / Chat
-    self.tab = "profile"
+    -- Reiter: Profil / Mitglieder / Nachrichten / Notiz
+    self.tab = self.tab or "profile"
     self.tabBtns = {}
-    local tabs = { { "profile", "Profil" }, { "members", "Mitglieder" }, { "chat", "Nachrichten" } }
+    local tabs = { { "profile", "Profil" }, { "members", "Mitglieder" }, { "chat", "Nachrichten" }, { "notes", "Notiz" } }
     for i, t in ipairs(tabs) do
-        local b = MakeButton(d, t[2], 92, 20)
-        b:SetPoint("TOPLEFT", 8 + (i - 1) * 96, -30)
+        local b = T.Button(d, t[2], 70, 20, "quiet")
         b:SetScript("OnClick", function()
             UI.tab = t[1]
             UI.dScroll:SetVerticalScroll(0)
@@ -622,9 +971,8 @@ function UI:CreateDetail(f)
     end
 
     local sf = CreateFrame("ScrollFrame", nil, d, "UIPanelScrollFrameTemplate")
-    sf:SetPoint("TOPLEFT", 8, -54)
-    sf:SetPoint("TOPRIGHT", -28, -54)
-    sf:SetHeight(201)
+    sf:SetPoint("TOPLEFT", 12, -92)
+    sf:SetPoint("BOTTOMRIGHT", -28, 40)
     local child = CreateFrame("Frame", nil, sf)
     child:SetSize(270, 10)
     sf:SetScrollChild(child)
@@ -636,28 +984,34 @@ function UI:CreateDetail(f)
     info:SetSpacing(2)
     self.dInfo, self.dChild, self.dScroll = info, child, sf
 
-    -- Wertung
-    local rl = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    rl:SetPoint("TOPLEFT", 10, -265)
-    rl:SetText("Wertung:")
+    -- Reiter "Notiz": Wertung, Loot manuell, Notizen (frueher immer sichtbar, jetzt mit Platz)
+    local np = CreateFrame("Frame", nil, d)
+    np:SetPoint("TOPLEFT", 12, -92)
+    np:SetPoint("BOTTOMRIGHT", -12, 40)
+    np:Hide()
+    self.dNotePage = np
+    local rl = np:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    rl:SetPoint("TOPLEFT", 2, -4)
+    rl:SetText(T.Upper("Wertung"))
+    rl:SetTextColor(C.accentHi[1], C.accentHi[2], C.accentHi[3])
     self.rateBtns = {}
     for i = 0, 5 do
-        local b = MakeButton(d, i == 0 and "-" or tostring(i), 26, 20)
-        b:SetPoint("LEFT", rl, "RIGHT", 6 + i * 28, 0)
+        local b = T.Button(np, i == 0 and "–" or tostring(i), 28, 22)
+        b:SetPoint("TOPLEFT", (i) * 32, -20)
         b:SetScript("OnClick", function()
             local g = UI:Sel()
             if g then g.rating = i; UI:Refresh() end
         end)
         self.rateBtns[i] = b
     end
-
-    -- Loot manuell
-    local ll = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    ll:SetPoint("TOPLEFT", 10, -292)
-    ll:SetText("Loot (manuell):")
-    local le = CreateFrame("EditBox", nil, d, "InputBoxTemplate")
-    le:SetSize(180, 20)
-    le:SetPoint("LEFT", ll, "RIGHT", 10, 0)
+    local ll = np:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    ll:SetPoint("TOPLEFT", 2, -56)
+    ll:SetText(T.Upper("Loot-System (eigene Angabe)"))
+    ll:SetTextColor(C.accentHi[1], C.accentHi[2], C.accentHi[3])
+    local le = CreateFrame("EditBox", nil, np, "InputBoxTemplate")
+    le:SetHeight(20)
+    le:SetPoint("TOPLEFT", 6, -72)
+    le:SetPoint("RIGHT", -2, 0)
     le:SetAutoFocus(false)
     le:SetScript("OnEscapePressed", le.ClearFocus)
     le:SetScript("OnEnterPressed", le.ClearFocus)
@@ -666,16 +1020,14 @@ function UI:CreateDetail(f)
         if g then g.lootManual = self:GetText(); UI:QueueListUpdate() end
     end)
     self.dLoot = le
-
-    -- Notizen
-    local nl = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    nl:SetPoint("TOPLEFT", 10, -316)
-    nl:SetText("Notizen:")
-    local nbox = CreateFrame("Frame", nil, d, "BackdropTemplate")
-    nbox:SetPoint("TOPLEFT", 8, -330)
-    nbox:SetPoint("TOPRIGHT", -8, -330)
-    nbox:SetHeight(70)
-    Backdrop(nbox)
+    local nl = np:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    nl:SetPoint("TOPLEFT", 2, -104)
+    nl:SetText(T.Upper("Notizen"))
+    nl:SetTextColor(C.accentHi[1], C.accentHi[2], C.accentHi[3])
+    local nbox = CreateFrame("Frame", nil, np)
+    nbox:SetPoint("TOPLEFT", 0, -120)
+    nbox:SetPoint("BOTTOMRIGHT", 0, 0)
+    T.Box(nbox, { 0, 0, 0, 0.35 }, C.line)
     local nsf = CreateFrame("ScrollFrame", nil, nbox, "UIPanelScrollFrameTemplate")
     nsf:SetPoint("TOPLEFT", 6, -6)
     nsf:SetPoint("BOTTOMRIGHT", -26, 6)
@@ -695,36 +1047,19 @@ function UI:CreateDetail(f)
     nbox:SetScript("OnMouseDown", function() ne:SetFocus() end)
     self.dNotes = ne
 
-    -- Aktionen
-    local fav = MakeButton(d, "Favorit", 70)
-    fav:SetPoint("TOPLEFT", 8, -408)
-    fav:SetScript("OnClick", function()
-        local g = UI:Sel()
-        if g then g.favorite = not g.favorite or nil; UI:Refresh() end
-    end)
-    self.dFav = fav
-
-    local bl = MakeButton(d, "Blacklist", 70)
-    bl:SetPoint("LEFT", fav, "RIGHT", 4, 0)
-    bl:SetScript("OnClick", function()
-        local g = UI:Sel()
-        if g then g.blacklist = not g.blacklist or nil; UI:Refresh() end
-    end)
-    self.dBL = bl
-
-    local who = MakeButton(d, "/who Gilde", 80)
-    self.dWho = who
-    who:SetPoint("LEFT", bl, "RIGHT", 4, 0)
-    who:SetScript("OnClick", function()
+    -- Aktionen (Breite teilt LayoutDetail auf)
+    local function A(text, kind, fn, tip)
+        local b = T.Button(d, text, 60, 24, kind)
+        b:SetScript("OnClick", fn)
+        if tip then Tip(b, tip) end
+        return b
+    end
+    self.dWho = A("/who Gilde", "normal", function()
         local g = UI:Sel()
         if not g then return end
         if g.pseudo then ns.ResolveNextPending(g.pseudo) else ns.WhoGuild(UI.selected) end
-    end)
-    Tip(who, "Zeigt, wie viele Mitglieder gerade online sind, und erfasst sie (max. 50).")
-
-    local tell = MakeButton(d, "Anflüstern", 80)
-    tell:SetPoint("TOPLEFT", fav, "BOTTOMLEFT", 0, -4)
-    tell:SetScript("OnClick", function()
+    end, "Zeigt, wie viele Mitglieder gerade online sind, und erfasst sie (max. 50).")
+    self.dTell = A("Flüstern", "normal", function()
         local g = UI:Sel()
         if not g then return end
         local target = g.recruit.lastFrom or g.leader
@@ -734,13 +1069,16 @@ function UI:CreateDetail(f)
         elseif ChatFrame_SendTell then
             ChatFrame_SendTell(target)
         end
+    end, "Öffnet ein Flüsterfenster zum letzten Rekrutierer (sonst Gildenmeister).")
+    self.dFav = A("Favorit", "quiet", function()
+        local g = UI:Sel()
+        if g then g.favorite = not g.favorite or nil; UI:Refresh() end
     end)
-    Tip(tell, "Öffnet ein Flüsterfenster zum letzten Rekrutierer (sonst Gildenmeister).")
-    self.dTell = tell
-
-    local del = MakeButton(d, "Löschen", 70)
-    del:SetPoint("LEFT", tell, "RIGHT", 4, 0)
-    del:SetScript("OnClick", function()
+    self.dBL = A("Blacklist", "quiet", function()
+        local g = UI:Sel()
+        if g then g.blacklist = not g.blacklist or nil; UI:Refresh() end
+    end)
+    local del = A("Löschen", "quiet", function()
         local g = UI:Sel()
         if g and g.pseudo then
             ns.db.pending[g.pseudo] = nil
@@ -750,8 +1088,31 @@ function UI:CreateDetail(f)
             StaticPopup_Show("CBAS_DELETE", g.name, nil, UI.selected)
         end
     end)
+    self.dDel = del
+    self.actions = { self.dWho, self.dTell, self.dFav, self.dBL, del }
+    self.detailWidgets = { self.dFav, self.dBL, self.dWho, self.dTell, del, le, ne }
+end
 
-    self.detailWidgets = { fav, bl, who, tell, del, le, ne }
+-- Karteikarte an ihre Breite anpassen
+function UI:LayoutDetail(dw)
+    local inner = dw - 24
+    local tw = math.floor((inner - 3 * 4) / 4)
+    for i, b in ipairs(self.tabBtns) do
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", 12 + (i - 1) * (tw + 4), -64)
+        b:SetWidth(tw)
+    end
+    local textW = dw - 24 - 26
+    self.dInfo:SetWidth(textW)
+    self.dChild:SetWidth(textW)
+    self.dNotes:SetWidth(inner - 34)
+    local n = #self.actions
+    local aw = math.floor((inner - (n - 1) * 3) / n)
+    for i, b in ipairs(self.actions) do
+        b:ClearAllPoints()
+        b:SetPoint("BOTTOMLEFT", 12 + (i - 1) * (aw + 3), 10)
+        b:SetWidth(aw)
+    end
 end
 
 StaticPopupDialogs["CBAS_DELETE"] = {
@@ -1073,6 +1434,13 @@ function UI:UpdateDetailInner()
         for _, w in ipairs({ self.dFav, self.dBL, self.dLoot, self.dNotes }) do w:SetEnabled(false) end
         for i = 0, 5 do self.rateBtns[i]:SetEnabled(false) end
     end
+    local isNotes = self.tab == "notes"
+    self.dScroll:SetShown(not isNotes)
+    self.dNotePage:SetShown(isNotes)
+    for _, b in ipairs(self.tabBtns) do
+        if b.tabKey == self.tab then b:LockHighlight() else b:UnlockHighlight() end
+    end
+    self:PaintDetailHead(g)
     if not g then
         self.dTitle:SetText("|cff888888Gilde auswählen|r")
         self.dInfo:SetText("Wähle links eine Gilde aus.\n\nDaten werden automatisch gesammelt, wenn du\n- Spieler mit der Maus berührst oder anvisierst\n- in einer Gruppe/einem Raid bist\n- Namensplaketten siehst\n- /who benutzt (oder Who-Scan klickst)\n- Rekrutierungen im Chat (Handel, Allgemein, Suche nach Gruppe, Rufen) auftauchen")
@@ -1091,13 +1459,13 @@ function UI:UpdateDetailInner()
     local text
     if self.tab == "members" then text = self:MembersText(g)
     elseif self.tab == "chat" then text = self:ChatText(g)
+    elseif self.tab == "notes" then text = ""
     else text = self:DetailText(g) end
     self.dInfo:SetText(text)
-    for _, b in ipairs(self.tabBtns) do
-        if b.tabKey == self.tab then b:LockHighlight() else b:UnlockHighlight() end
-    end
-    self.tabBtns[2]:SetText("Mitglieder (" .. g.memberCount .. ")")
-    self.tabBtns[3]:SetText("Nachrichten (" .. #g.recruit.msgs .. ")")
+    self.tabBtns[2]:SetText("Mitglieder " .. g.memberCount)
+    self.tabBtns[3]:SetText("Chat " .. #g.recruit.msgs)
+    local hasNote = (g.notes or "") ~= "" or (g.lootManual or "") ~= "" or (g.rating or 0) > 0
+    self.tabBtns[4]:SetText(hasNote and "Notiz |cffff40a0•|r" or "Notiz")
     self.dChild:SetHeight(self.dInfo:GetStringHeight() + 10)
     if self.lastDetailKey ~= self.selected then
         self.dScroll:SetVerticalScroll(0)
@@ -1109,25 +1477,75 @@ function UI:UpdateDetailInner()
         if not self.dLoot:HasFocus() then self.dLoot:SetText(g.lootManual or "") end
     end
     self.dFav:SetText(g.favorite and "Kein Fav." or "Favorit")
-    self.dBL:SetText(g.blacklist and "Entsperren" or "Blacklist")
+    self.dBL:SetText(g.blacklist and "Freigeben" or "Blacklist")
+end
+
+-- Kopf der Karteikarte: Unterzeile und grosse Leistungszahl mit Balken
+function UI:PaintDetailHead(g)
+    local C = ns.T.C
+    if not g or g.pseudo then
+        self.dSub:SetText(g and ("Rekrutierer " .. ns.SplitName(g.pseudo)) or "Links eine Gilde anklicken")
+        self.dScore:SetText("")
+        self.dScoreLbl:Hide()
+        self.dBar:Hide()
+        if g then self.tabBtns[4]:SetText("Notiz") end
+        return
+    end
+    local bits = {}
+    bits[#bits + 1] = g.faction == "Alliance" and "|cff4a9effAllianz|r" or (g.faction == "Horde" and "|cffff4040Horde|r" or "Fraktion ?")
+    if g.lang then bits[#bits + 1] = ns.LANG_NAMES[g.lang] or g.lang end
+    local loot = ns.LootString(g)
+    if loot ~= "" then bits[#bits + 1] = loot end
+    if ns.IsRecruiting(g, 7) then bits[#bits + 1] = "|cff55dc78rekrutiert|r" end
+    self.dSub:SetText(table.concat(bits, "  ·  "))
+    local sc = (ns.PerformanceScore and ns.PerformanceScore(g)) or 0
+    sc = tonumber(sc) or 0
+    local col = sc >= 70 and C.ok or (sc >= 50 and C.accent or (sc >= 30 and C.warn or C.dim))
+    self.dScore:SetText(sc > 0 and tostring(math.floor(sc + 0.5)) or "–")
+    self.dScore:SetTextColor(col[1], col[2], col[3])
+    self.dScoreLbl:Show()
+    local bw = math.max(1, ((self.detailW or 300) - 28) * math.min(1, sc / 100))
+    self.dBar:SetWidth(bw)
+    self.dBar:SetVertexColor(col[1], col[2], col[3], 0.9)
+    self.dBar:SetShown(sc > 0)
 end
 
 ---------------------------------------------------------------------------
 -- Liste zeichnen
 ---------------------------------------------------------------------------
 function UI:SetOffset(o)
-    local maxO = math.max(0, #self.list - ROWS)
+    local maxO = math.max(0, #self.list - (self.visRows or 16))
     o = math.max(0, math.min(maxO, o))
     self.offset = o
     self.slider:SetValue(o)
     self:UpdateRows()
 end
 
+local function Ilvl(g)
+    local c = rowCache[g]
+    if c and c.ilvl ~= nil and GetTime() - (c.ilvlT or 0) < 60 then return c.ilvl end
+    local v = false
+    if ns.ExtStats and not g.pseudo then
+        local ok, xs = pcall(ns.ExtStats, g)
+        if ok and xs and (xs.ilvlN or 0) > 0 then v = math.floor(xs.ilvlSum / xs.ilvlN + 0.5) end
+    end
+    if c then c.ilvl, c.ilvlT = v, GetTime() end
+    return v
+end
+UI.Ilvl = Ilvl
+
+local STRIPE = {
+    bl = { 1, 0.33, 0.33, 0.9 }, fav = { 1, 0.82, 0, 0.9 }, hot = { 0.33, 0.86, 0.47, 0.9 },
+    warm = { 1, 0.78, 0.22, 0.6 }, pseudo = { 0.6, 0.6, 0.6, 0.5 },
+}
+
 function UI:UpdateRows()
     local maxLvl = ns.MaxLevel()
-    for i = 1, ROWS do
+    local vis = self.visRows or #self.rows
+    local C = ns.T.C
+    for i = 1, #self.rows do
         local row = self.rows[i]
-        local e = self.list[self.offset + i]
+        local e = i <= vis and self.list[self.offset + i]
         if e then
             local g = e.g
             row.key = e.key
@@ -1165,6 +1583,28 @@ function UI:UpdateRows()
             local loot = ns.LootString(g)
             row.cells[9]:SetText(loot ~= "" and loot or "|cff555555-|r")
             row.cells[10]:SetText((g.rating or 0) > 0 and ("|cffffd100" .. g.rating .. "/5|r") or "|cff555555-|r")
+            -- Zusatzspalten nur fuellen, wenn sichtbar
+            local ac = self.activeCols or {}
+            if ac.days then
+                local t = (g.days or "") .. ((g.days and g.times) and " " or "") .. (g.times or "")
+                row.cells[11]:SetText(t ~= "" and t or "|cff555555-|r")
+            end
+            if ac.seen then row.cells[12]:SetText(g.lastSeen and ("|cff8f949f" .. ns.Ago(g.lastSeen) .. "|r") or "|cff555555-|r") end
+            if ac.ilvl then local il = Ilvl(g) row.cells[13]:SetText(il and tostring(il) or "|cff555555-|r") end
+            -- Streifen: Blacklist rot, Favorit gold, frisch rekrutierend gruen, < 30 Tage gelb
+            local st = (g.pseudo and STRIPE.pseudo) or (g.blacklist and STRIPE.bl) or (g.favorite and STRIPE.fav)
+                or (ns.IsRecruiting(g, 7) and STRIPE.hot) or (ns.IsRecruiting(g, 30) and STRIPE.warm)
+            if st then row.stripe:SetVertexColor(st[1], st[2], st[3], st[4]); row.stripe:Show() else row.stripe:Hide() end
+            -- Leistungsbalken
+            local sc = e.score or 0
+            if sc > 0 and row.scoreW then
+                local col = sc >= 70 and C.ok or (sc >= 50 and C.accent or (sc >= 30 and C.warn or C.dim))
+                row.scoreFill:SetWidth(math.max(1, row.scoreW * math.min(1, sc / 100)))
+                row.scoreFill:SetVertexColor(col[1], col[2], col[3], 0.8)
+                row.scoreFill:Show(); row.scoreBg:Show()
+            else
+                row.scoreFill:Hide(); row.scoreBg:SetShown(row.scoreW ~= nil and not g.pseudo)
+            end
             if self.selected == e.key then row.sel:Show() else row.sel:Hide() end
             row:Show()
         else
@@ -1186,13 +1626,14 @@ function UI:ListScanState()
 end
 
 local SORT_NAMES = { name = "Name", faction = "Fraktion", lang = "Sprache", members = "Größe", max = "60er", score = "Leistung",
-    recruit = "Rekrutierung", wanted = "gesuchte Klassen", loot = "Loot", rating = "Wertung", inst = "Instanz" }
+    recruit = "Rekrutierung", wanted = "gesuchte Klassen", loot = "Loot", rating = "Wertung", inst = "Instanz",
+    days = "Raidtage", seen = "zuletzt gesehen", ilvl = "Itemlevel" }
 
 -- Kennung der aktuellen Sortierung + Filter: aendert sie sich, beginnt der Listen-Scan wieder oben
 function UI:ListScanSig()
     local function on(cb) return cb and cb:GetChecked() and "1" or "0" end
     return table.concat({ self.sortKey or "", self.sortDesc and "d" or "a", (self.search and self.search:GetText() or ""):lower(),
-        on(self.cbRecruit), on(self.cbFaction), on(self.cbBlacklist), on(self.cbTop), on(self.cbMini), self.instFilter or "" }, "|")
+        on(self.cbRecruit), on(self.cbFaction), on(self.cbBlacklist), on(self.cbTop), on(self.cbMini), self.instFilter or "", self.quick or "all" }, "|")
 end
 
 function UI:ListScanOrderText()
@@ -1251,7 +1692,7 @@ function UI:ListScanStep()
                 self:BuildList()
                 for j, e in ipairs(self.list) do
                     if e.key == key then
-                        if j <= self.offset or j > self.offset + ROWS then self.offset = math.max(0, j - 3) end
+                        if j <= self.offset or j > self.offset + (self.visRows or 16) then self.offset = math.max(0, j - 3) end
                         break
                     end
                 end
@@ -1261,6 +1702,12 @@ function UI:ListScanStep()
         end
     end
     ns.Print("Liste komplett: alle angezeigten Gilden wurden in den letzten 6 Std. schon gescannt.")
+end
+
+function UI:ToggleExportMenu()
+    if not self.expMenu then return end
+    self.expMenu:SetShown(not self.expMenu:IsShown())
+    if self.scanMenu then self.scanMenu:Hide() end
 end
 
 function UI:ToggleScanMenu()
@@ -1324,14 +1771,31 @@ function UI:Refresh()
     if not self.frame or not self.frame:IsVisible() then return end
     if ns.db and ns.db.settings then ns.db.settings.gsSort = { self.sortKey, self.sortDesc and true or false } end
     self:BuildList()
-    local maxO = math.max(0, #self.list - ROWS)
+    self:UpdateKPIs()
+    local maxO = math.max(0, #self.list - (self.visRows or 16))
     if self.offset > maxO then self.offset = maxO end
     self.slider:SetMinMaxValues(0, maxO)
     self.slider:SetValue(self.offset)
+    local C = ns.T.C
     for _, h in ipairs(self.headers) do
         local arrow = ""
-        if h.col.key == self.sortKey then arrow = self.sortDesc and " v" or " ^" end
+        if h.col.key == self.sortKey then
+            arrow = self.sortDesc and " v" or " ^"
+            h.fs:SetTextColor(C.accentHi[1], C.accentHi[2], C.accentHi[3])
+        else
+            h.fs:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+        end
         h.fs:SetText(h.col.label .. arrow)
+    end
+    -- leere Liste: sagen, woran es liegt
+    if #self.list == 0 then
+        local total0 = 0
+        for _ in pairs(ns.db.guilds) do total0 = total0 + 1 end
+        self.empty:SetText(total0 == 0 and "Noch keine Gilden gespeichert.\n\nKlick unten auf „Weiter scannen“ – CBAS sammelt dann per /who.\nRekrutierungen im Chat landen automatisch hier."
+            or "Keine Gilde passt zu Suche und Filtern.\n\nKennzahl „Alle Gilden“ anklicken oder Filter-Chips lösen.")
+        self.empty:Show()
+    else
+        self.empty:Hide()
     end
     self:UpdateRows()
     self:UpdateDetail()
@@ -1339,7 +1803,7 @@ function UI:Refresh()
     for _ in pairs(ns.db.guilds) do total = total + 1 end
     local layer = ns.Layer and (ns.Layer.cur and ("Auslesen auf Layer " .. (ns.Layer.Label(ns.Layer.cur)) .. " (" .. ns.Layer.cur.zone .. ")")
         or "Layer unbekannt - NPC anvisieren") or ""
-    self.status:SetText(string.format("%d Gilden · %d rekrut. · %d angez.%s · %s\nChat: %d gelesen, %d erkannt · %s",
+    self.status:SetText(string.format("%d Gilden · %d rekrut. · %d angez.%s · %s\n|cff6f747fChat: %d gelesen, %d erkannt · %s|r",
         total, self.totalRecruit or 0, #self.list,
         (self.hiddenMini or 0) > 0 and (" · |cff888888" .. self.hiddenMini .. " Mini ausgebl.|r") or "", layer, ns.chatSeen or 0, ns.chatHits or 0,
         ns.Sync and ns.Sync:StatusText() or ""))
@@ -1450,6 +1914,7 @@ function UI:ShowExport(titleText, bodyText)
         eb:SetScript("OnEscapePressed", function() f:Hide() end)
         sf:SetScrollChild(eb)
         f.eb = eb
+        ns.T.MakeResizable(f, "export", 500, 260, function(_, w) eb:SetWidth(w - 60) end)
         self.exportFrame = f
     end
     local f = self.exportFrame
@@ -1494,6 +1959,196 @@ function UI:ShowExport(titleText, bodyText)
         end
     end
     f.eb:SetText(table.concat(lines, "\n"))
+    f:Show()
+    f.eb:SetFocus()
+    f.eb:HighlightText()
+end
+
+---------------------------------------------------------------------------
+-- Google-Sheets-Export (seit 2.38.0)
+-- Ein Addon darf nicht ins Internet. Deshalb: Tabelle als Text mit Tabulatoren zwischen den
+-- Spalten. Strg+C im Fenster, in Google Sheets Zelle A1 anklicken, Strg+V - fertig.
+-- Notfall-Variante: Semikolon (dann in Sheets "Text in Spalten aufteilen").
+---------------------------------------------------------------------------
+-- Zelle saeubern: Farbcodes/Texturen raus, keine Trenner/Zeilenumbrueche, "|" ist in WoW-Feldern ein Steuerzeichen
+local function Cell(v, sep)
+    v = tostring(v == nil and "" or v)
+    v = v:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|H.-|h(.-)|h", "%1")
+    v = v:gsub("[\r\n\t]+", " "):gsub("|", "/")
+    if sep == ";" then v = v:gsub(";", ",") end
+    v = v:gsub("^%s+", ""):gsub("%s+$", "")
+    -- fuehrendes = + - @ wuerde Sheets als Formel lesen
+    if v:match("^[=+@]") or (v:match("^%-") and not v:match("^%-?%d")) then v = "'" .. v end
+    return v
+end
+UI.SheetCell = Cell
+
+local function Day(t) return t and date("%Y-%m-%d", t) or "" end
+local function DayTime(t) return t and date("%Y-%m-%d %H:%M", t) or "" end
+
+UI.SHEET_GUILD_COLS = {
+    "Gilde", "Fraktion", "Sprache", "Leistung", "Leistung (Stufe)", "Rekrutiert", "Rekrutiert zuletzt", "Posts",
+    "Sucht", "Loot", "Raidtage", "Raidzeiten", "Fokus", "Größe (echt)", "Gesehen", "Auf 60", "Ø Itemlevel",
+    "/who max online", "Gildenmeister", "Letzter Rekrutierer", "Instanzen", "Länder", "Wertung", "Favorit",
+    "Blacklist", "Notiz", "Erstmals gesehen", "Zuletzt gesehen",
+}
+
+function UI:SheetGuildRows(sep, all)
+    local rows = { UI.SHEET_GUILD_COLS }
+    local list
+    if all then
+        list = {}
+        for key, g in pairs(ns.db.guilds) do
+            local rv = RowValues(g)
+            list[#list + 1] = { key = key, g = g, atMax = rv.atMax, score = rv.score or 0 }
+        end
+        table.sort(list, function(a, b) return a.g.name:lower() < b.g.name:lower() end)
+    else
+        self:BuildList()
+        list = self.list
+    end
+    for _, e in ipairs(list) do
+        local g = e.g
+        if not g.pseudo then
+            local tags, wanted, inst = {}, {}, {}
+            for t in pairs(g.tags or {}) do tags[#tags + 1] = t end
+            for w in pairs(g.wanted or {}) do wanted[#wanted + 1] = ROLE_NAMES[w] or ClassName(w) end
+            for k in pairs(g.instances or {}) do inst[#inst + 1] = ns.InstanceName(k) end
+            table.sort(tags); table.sort(wanted); table.sort(inst)
+            local sc, label = 0, ""
+            if ns.PerformanceScore then sc, label = ns.PerformanceScore(g) end
+            local il = Ilvl(g)
+            rows[#rows + 1] = {
+                g.name, g.faction == "Alliance" and "Allianz" or (g.faction or ""), ns.LANG_NAMES[g.lang or ""] or g.lang or "",
+                tonumber(sc) and math.floor(sc + 0.5) or "", label ~= "-" and label or "",
+                ns.IsRecruiting(g, 30) and "ja" or "nein", Day(g.recruit.last), g.recruit.posts or 0,
+                table.concat(wanted, ", "), ns.LootString(g), g.days or "", g.times or "", table.concat(tags, ", "),
+                g.inspect and g.inspect.members or "", g.memberCount or 0, e.atMax or 0, il or "",
+                g.whoMaxOnline or "", g.leader and ns.SplitName(g.leader) or "",
+                g.recruit.lastFrom and ns.SplitName(g.recruit.lastFrom) or "", table.concat(inst, ", "),
+                ns.CountryList and ns.CountryList(g) or "", (g.rating or 0) > 0 and g.rating or "",
+                g.favorite and "ja" or "", g.blacklist and "ja" or "", g.notes or "",
+                Day(g.firstSeen), DayTime(g.lastSeen),
+            }
+        end
+    end
+    return rows
+end
+
+UI.SHEET_PLAYER_COLS = { "Gilde", "Spieler", "Level", "Klasse", "Rang", "Spezialisierung", "Itemlevel", "PvP-Titel", "Zuletzt gesehen", "Ort" }
+
+function UI:SheetPlayerRows(sep, all)
+    local rows = { UI.SHEET_PLAYER_COLS }
+    local guilds = {}
+    if all then
+        for _, g in pairs(ns.db.guilds) do guilds[#guilds + 1] = g end
+        table.sort(guilds, function(a, b) return a.name:lower() < b.name:lower() end)
+    else
+        self:BuildList()
+        for _, e in ipairs(self.list) do if not e.g.pseudo then guilds[#guilds + 1] = e.g end end
+    end
+    for _, g in ipairs(guilds) do
+        local mem = {}
+        for full, m in pairs(g.members or {}) do mem[#mem + 1] = { full = full, m = m } end
+        table.sort(mem, function(a, b) return (a.m.rankIndex or 99) < (b.m.rankIndex or 99) or
+            ((a.m.rankIndex or 99) == (b.m.rankIndex or 99) and a.full < b.full) end)
+        for _, x in ipairs(mem) do
+            local m = x.m
+            local rank = m.rank or (m.rankIndex and g.ranks and g.ranks[m.rankIndex]) or ""
+            rows[#rows + 1] = { g.name, x.full, m.level or "", m.class and ClassName(m.class) or "", rank,
+                m.spec or "", m.ilvl or "", m.pvp or "", DayTime(m.seen), m.zone or "" }
+        end
+    end
+    return rows
+end
+
+function UI:SheetText(kind, sep, all)
+    local rows = kind == "players" and self:SheetPlayerRows(sep, all) or self:SheetGuildRows(sep, all)
+    local out = {}
+    for i, r in ipairs(rows) do
+        local cells = {}
+        for j = 1, #r do cells[j] = Cell(r[j], sep) end
+        out[i] = table.concat(cells, sep)
+    end
+    return table.concat(out, "\n"), #rows - 1
+end
+
+function UI:ShowSheetExport(kind)
+    local T = ns.T
+    local C = T.C
+    local st = ns.db.settings
+    st.sheet = st.sheet or {}
+    local o = st.sheet
+    if kind then o.kind = kind end
+    o.kind = o.kind or "guilds"
+    if o.sep ~= ";" then o.sep = "\t" end
+    local f = self.sheetFrame
+    if not f then
+        f = T.Window("CBASSheetExport")
+        f:SetSize(760, 460)
+        f:SetPoint("CENTER")
+        f:SetFrameStrata("DIALOG")
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        tinsert(UISpecialFrames, "CBASSheetExport")
+        f.title:SetText("Export für Google Sheets")
+        -- Schritt-Anleitung als Leiste (das Wichtigste zuerst)
+        local steps = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        steps:SetPoint("TOPLEFT", 16, -40)
+        steps:SetPoint("RIGHT", -16, 0)
+        steps:SetJustifyH("LEFT")
+        steps:SetText("|cffff40a01|r  Strg+C (Text ist schon markiert)    |cffff40a02|r  Google Sheets: Zelle A1 anklicken    |cffff40a03|r  Strg+V")
+        f.steps = steps
+        -- Umschalter
+        local function Seg(text, x, y, w, fn, tip)
+            local b = T.Button(f, text, w, 22, "quiet")
+            b:SetPoint("TOPLEFT", x, y)
+            b:SetScript("OnClick", fn)
+            if tip then Tip(b, tip) end
+            return b
+        end
+        f.bGuild = Seg("Gilden", 16, -66, 70, function() o.kind = "guilds"; UI:ShowSheetExport() end)
+        f.bPlayer = Seg("Spieler", 88, -66, 70, function() o.kind = "players"; UI:ShowSheetExport() end)
+        f.bList = Seg("Angezeigte Liste", 176, -66, 130, function() o.all = nil; UI:ShowSheetExport() end,
+            "Genau die Gilden, die GScout gerade zeigt – mit Suche, Filtern und Sortierung.")
+        f.bAll = Seg("Alle", 308, -66, 56, function() o.all = true; UI:ShowSheetExport() end, "Alle gespeicherten Gilden, alphabetisch.")
+        f.bTab = Seg("Tabulator", 382, -66, 86, function() o.sep = "\t"; UI:ShowSheetExport() end,
+            "Standard: Spalten verteilen sich beim Einfügen von selbst.")
+        f.bSemi = Seg("Semikolon", 470, -66, 90, function() o.sep = ";"; UI:ShowSheetExport() end,
+            "Falls die Spalten nicht aufgehen: Semikolon wählen, einfügen, dann in Sheets\nDaten > Text in Spalten aufteilen > Trennzeichen: Semikolon.")
+        local info = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        info:SetPoint("TOPRIGHT", -16, -71)
+        info:SetJustifyH("RIGHT")
+        info:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
+        f.info = info
+        local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+        sf:SetPoint("TOPLEFT", 14, -96)
+        sf:SetPoint("BOTTOMRIGHT", -32, 18)
+        local eb = CreateFrame("EditBox", nil, sf)
+        eb:SetMultiLine(true)
+        eb:SetAutoFocus(false)
+        eb:SetFontObject("ChatFontNormal")
+        eb:SetWidth(700)
+        eb:SetScript("OnEscapePressed", function() f:Hide() end)
+        -- Text ist zum Kopieren da: Tippen setzt ihn zurueck
+        eb:SetScript("OnTextChanged", function(s, user) if user and f.text then s:SetText(f.text); s:HighlightText() end end)
+        sf:SetScrollChild(eb)
+        f.eb = eb
+        T.MakeResizable(f, "sheet", 620, 300, function(_, w) eb:SetWidth(w - 60) end)
+        self.sheetFrame = f
+    end
+    local text, n = self:SheetText(o.kind, o.sep, o.all)
+    f.text = text
+    f.eb:SetText(text)
+    for b, on in pairs({ [f.bGuild] = o.kind == "guilds", [f.bPlayer] = o.kind == "players", [f.bList] = not o.all,
+        [f.bAll] = o.all and true or false, [f.bTab] = o.sep == "\t", [f.bSemi] = o.sep == ";" }) do
+        T.SetActive(b, on)
+    end
+    f.info:SetText(string.format("%d %s · %d Spalten", n, o.kind == "players" and "Spieler" or "Gilden",
+        o.kind == "players" and #UI.SHEET_PLAYER_COLS or #UI.SHEET_GUILD_COLS))
     f:Show()
     f.eb:SetFocus()
     f.eb:HighlightText()
@@ -1710,6 +2365,9 @@ SlashCmdList["CBAS"] = function(msg)
     elseif cmd == "export" then
         UI:Create()
         UI:ShowExport()
+    elseif cmd == "sheet" or cmd == "sheets" or cmd == "tabelle" then
+        UI:Create()
+        UI:ShowSheetExport((rest == "spieler" or rest == "players") and "players" or "guilds")
     elseif cmd == "test" and rest ~= "" then
         local clean = ns.CleanText(rest)
         local ok, why = ns.IsRecruit(clean:lower())
@@ -1762,6 +2420,7 @@ SlashCmdList["CBAS"] = function(msg)
         print("  /crap who <Gildenname> - Gilde per /who prüfen")
         print("  /crap resolve - Rekrutierer ohne Gildennamen auflösen")
         print("  /crap export - CSV-Export (Gilden + alle Spieler)")
+        print("  /crap sheet [spieler] - Tabelle für Google Sheets (kopieren, in A1 einfügen)")
         print("  /crap log - erkannte Rekrutierungen im Chat anzeigen")
         print("  /crap debug - jede erkannte Chat-Nachricht im Chat melden")
         print("  /crap test <Text> - prüfen, ob ein Text als Rekrutierung erkannt wird")
@@ -1788,4 +2447,5 @@ ns.Suite:RegisterModule({
     subName = "Gilden",
     create = function(p) UI:Create(p) end,
     onShow = function() UI:Refresh() end,
+    onResize = function(p, w, h) UI:Layout(w, h) end,
 })

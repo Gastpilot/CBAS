@@ -50,8 +50,9 @@ function Suite:ResetPosition()
     if ns.db then
         ns.db.settings.framePos = nil
         ns.db.settings.frameScale = nil
+        ns.db.settings.frameSize = nil
     end
-    if self.frame then self.frame:SetScale(1) end
+    if self.frame then self.frame:SetScale(1); self:SetFrameSize(self.MINW, self.MINH) end
     self:RestorePosition()
     ns.Print("Fensterposition und -größe zurückgesetzt.")
 end
@@ -79,6 +80,88 @@ function Suite:SetFrameScale(scale)
     if self.OnScaleChanged then self:OnScaleChanged(scale) end
 end
 
+---------------------------------------------------------------------------
+-- Freie Fenstergroesse (seit 2.38.0): Ziehen am Griff = mehr Platz (Breite/Hoehe),
+-- die Inhaltsbereiche wachsen mit, jedes Modul bekommt onResize(panel, w, h).
+-- Der Zoom (SetFrameScale) bleibt fuer Schrift/Gesamtgroesse in den Einstellungen.
+---------------------------------------------------------------------------
+Suite.MINW, Suite.MINH = SIDE + WIDTH, PTOP + HEIGHT
+
+function Suite:MaxSize()
+    local sw = (UIParent and UIParent:GetWidth()) or 1920
+    local sh = (UIParent and UIParent:GetHeight()) or 1080
+    local sc = (self.frame and self.frame:GetScale()) or 1
+    if sc <= 0 then sc = 1 end
+    return math.max(self.MINW, math.floor(sw / sc - 20)), math.max(self.MINH, math.floor(sh / sc - 20))
+end
+
+-- nutzbare Groesse eines Inhaltsbereichs (ohne Seitenleiste, ab Oberkante des Bereichs)
+function Suite:ContentSize()
+    local f = self.frame
+    if not f then return WIDTH, HEIGHT end
+    local fw = rawget(f, "_cbasW") or f:GetWidth() or self.MINW
+    local fh = rawget(f, "_cbasH") or f:GetHeight() or self.MINH
+    return math.max(WIDTH, fw - SIDE), math.max(HEIGHT, fh - PTOP)
+end
+
+function Suite:SetFrameSize(w, h, quiet)
+    local f = self.frame
+    if not f then return end
+    local mw, mh = self:MaxSize()
+    w = math.floor(math.max(self.MINW, math.min(mw, w or self.MINW)) + 0.5)
+    h = math.floor(math.max(self.MINH, math.min(mh, h or self.MINH)) + 0.5)
+    rawset(f, "_cbasW", w)
+    rawset(f, "_cbasH", h)
+    f:SetSize(w, h)
+    if ns.db then
+        if w == self.MINW and h == self.MINH then ns.db.settings.frameSize = nil else ns.db.settings.frameSize = { w, h } end
+    end
+    if not quiet then self:QueueLayout() end
+end
+
+-- alle 50 ms hoechstens einmal neu anordnen (auch waehrend des Ziehens)
+function Suite:QueueLayout()
+    if self.layoutQueued then return end
+    self.layoutQueued = true
+    local function go() Suite.layoutQueued = false; pcall(Suite.Layout, Suite) end
+    if C_Timer and C_Timer.After then C_Timer.After(0.05, go) else go() end
+end
+
+-- aktuelle Ansicht an die Groesse anpassen (nur wenn sich etwas geaendert hat)
+function Suite:Layout(force)
+    if not self.frame then return end
+    local w, h = self:ContentSize()
+    self:LayoutNav()
+    local id = self.current
+    local p = id and self.panels[id]
+    local mod = self.byId and self.byId[id]
+    if p and mod and (force or rawget(p, "_lw") ~= w or rawget(p, "_lh") ~= h) then
+        rawset(p, "_lw", w)
+        rawset(p, "_lh", h)
+        if mod.onResize then
+            local ok, err = pcall(mod.onResize, p, w, h)
+            if not ok and ns.debug then ns.Print("Layout " .. tostring(id) .. ": " .. tostring(err)) end
+        else
+            -- feste Kompositionen (Dashboards, eine Zeile je Ausruestungsplatz): auf den Platz zoomen, mittig
+            self:FitPanel(p, w, h)
+        end
+    end
+    if self.OnSizeChanged then pcall(self.OnSizeChanged, self, w, h) end
+end
+
+Suite.FIT_MAX = 1.6
+function Suite:FitPanel(p, w, h)
+    local f = self.frame
+    local k = math.min(w / WIDTH, h / HEIGHT, self.FIT_MAX)
+    if k < 1 then k = 1 end
+    local x = SIDE + math.floor((w - WIDTH * k) / 2)
+    p:ClearAllPoints()
+    p:SetScale(k)
+    p:SetSize(WIDTH, HEIGHT)
+    p:SetPoint("TOPLEFT", f, "TOPLEFT", x / k, -PTOP / k)
+    rawset(p, "_fit", k)
+end
+
 function Suite:CreateResizeGrip(f)
     local grip = CreateFrame("Button", nil, f)
     grip:SetSize(18, 18)
@@ -89,35 +172,55 @@ function Suite:CreateResizeGrip(f)
     grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
     grip:SetScript("OnEnter", function(b)
         GameTooltip:SetOwner(b, "ANCHOR_TOPLEFT")
-        GameTooltip:SetText("Ziehen: Fenster größer/kleiner\nRechtsklick: Originalgröße", 1, 1, 1, 1, true)
+        GameTooltip:SetText("Ziehen: Fenster breiter/höher – Listen und Bereiche wachsen mit", 1, 1, 1, 1, true)
+        GameTooltip:AddLine("Umschalt+Ziehen: alles zoomen (Schrift, Knöpfe)", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine("Rechtsklick: Standardgröße", 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
     end)
     grip:SetScript("OnLeave", GameTooltip_Hide)
     grip:RegisterForClicks("RightButtonUp")
-    grip:SetScript("OnClick", function() Suite:SetFrameScale(1) end)
+    grip:SetScript("OnClick", function() Suite:SetFrameSize(Suite.MINW, Suite.MINH) end)
     grip:SetScript("OnMouseDown", function(b, button)
         if button ~= "LeftButton" then return end
         local cx, cy = GetCursorPosition()
+        local zoom = IsShiftKeyDown and IsShiftKeyDown()
         b.drag = {
-            cx = cx, cy = cy, scale = f:GetScale(),
-            w = f:GetWidth() * f:GetEffectiveScale(), h = f:GetHeight() * f:GetEffectiveScale(),
+            cx = cx, cy = cy, scale = f:GetScale(), zoom = zoom, eff = f:GetEffectiveScale(),
+            w = f:GetWidth(), h = f:GetHeight(),
         }
         b:SetScript("OnUpdate", function(self)
             local d = self.drag
             if not d then return end
             local x, y = GetCursorPosition()
-            -- Ziehen nach rechts/unten = groesser; Mittelwert aus Breite und Hoehe
-            local fw = (d.w + (x - d.cx)) / d.w
-            local fh = (d.h + (d.cy - y)) / d.h
-            local factor = (fw + fh) / 2
-            local ns2 = d.scale * factor
-            if math.abs(ns2 - f:GetScale()) > 0.005 then Suite:SetFrameScale(ns2) end
+            if d.zoom then
+                -- altes Verhalten: Mittelwert aus Breite und Hoehe = Zoomfaktor
+                local fw = (d.w * d.eff + (x - d.cx)) / (d.w * d.eff)
+                local fh = (d.h * d.eff + (d.cy - y)) / (d.h * d.eff)
+                local ns2 = d.scale * (fw + fh) / 2
+                if math.abs(ns2 - f:GetScale()) > 0.005 then Suite:SetFrameScale(ns2) end
+            else
+                -- linke obere Ecke bleibt stehen, rechts/unten waechst das Fenster
+                local nw = d.w + (x - d.cx) / d.eff
+                local nh = d.h + (d.cy - y) / d.eff
+                if math.abs(nw - f:GetWidth()) >= 1 or math.abs(nh - f:GetHeight()) >= 1 then
+                    if not d.anchored then
+                        d.anchored = true
+                        local left, top = f:GetLeft(), f:GetTop()
+                        if left and top then
+                            f:ClearAllPoints()
+                            f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+                        end
+                    end
+                    Suite:SetFrameSize(nw, nh)
+                end
+            end
         end)
     end)
     grip:SetScript("OnMouseUp", function(b)
         b.drag = nil
         b:SetScript("OnUpdate", nil)
         Suite:SavePosition()
+        Suite:Layout()
     end)
     self.grip = grip
 end
@@ -225,6 +328,34 @@ end
 
 Suite.NavItem = NavItem
 
+-- Seitenleiste nach verfuegbarer Hoehe setzen: bei wenig Platz kompakter, bei viel Platz luftiger
+function Suite:LayoutNav()
+    if not self.navSeq or not self.frame then return end
+    local h = rawget(self.frame, "_cbasH") or (PTOP + HEIGHT)
+    if self.navH == h then return end
+    self.navH = h
+    local nMain, nSub, nGap = 0, 0, 0
+    for _, e in ipairs(self.navSeq) do
+        if e.kind == "main" then nMain = nMain + 1 elseif e.kind == "sub" then nSub = nSub + 1 else nGap = nGap + 1 end
+    end
+    local avail = h - 64 - 70
+    local MAINH, SUBH, GAP = 31, 24, 6
+    if nMain * MAINH + nSub * SUBH + nGap * GAP > avail then MAINH, SUBH, GAP = 28, 20, 3 end
+    self.navCompact = MAINH < 31
+    local y = -64
+    for _, e in ipairs(self.navSeq) do
+        if e.kind == "gap" then
+            y = y - GAP
+        else
+            local hh = e.kind == "main" and MAINH or SUBH
+            e.b:ClearAllPoints()
+            e.b:SetPoint("TOPLEFT", 8, y)
+            e.b:SetHeight(e.kind == "main" and math.min(30, MAINH - 1) or SUBH)
+            y = y - hh
+        end
+    end
+end
+
 function Suite:BuildSidebar(f)
     local T = ns.T
     local side = CreateFrame("Frame", nil, f)
@@ -277,53 +408,37 @@ function Suite:BuildSidebar(f)
             table.insert(subsOf[mod.parent], mod)
         end
     end
-    local y = -64
     self.subBtns = {}
-    -- Platz pruefen: wird es zu eng (viele Unteransichten), Eintraege etwas kompakter setzen
-    local nMain, nSub, nGrp = 0, 0, 0
-    for _, mod in ipairs(self.modules) do
-        if not mod.parent and mod.id ~= "settings" then
-            nMain = nMain + 1
-            if subsOf[mod.id] then nGrp = nGrp + 1; nSub = nSub + 1 + #subsOf[mod.id] end
-        end
-    end
-    local MAINH, SUBH, GAP = 31, 24, 6
-    local avail = (PTOP + HEIGHT) - 64 - 70
-    if nMain * MAINH + nSub * SUBH + nGrp * GAP > avail then MAINH, SUBH, GAP = 28, 20, 3 end
-    self.navCompact = MAINH < 31
+    self.navSeq = {}
     for _, mod in ipairs(self.modules) do
         if not mod.parent and mod.id ~= "settings" then
             local b = NavItem(side, mod.name, mod.icon or ICONS[mod.id])
-            b:SetPoint("TOPLEFT", 8, y)
             b:SetScript("OnClick", function() Suite:Select(Suite.lastSub and Suite.lastSub[mod.id] or mod.id) end)
             b.id = mod.id
             self.tabs[mod.id] = b
-            if MAINH < 31 then b:SetHeight(MAINH - 2) end
-            y = y - MAINH
+            table.insert(self.navSeq, { b = b, kind = "main" })
             local subs = subsOf[mod.id]
             if subs then
                 local list = {}
                 self.subBtns[mod.id] = list
                 local b0 = NavItem(side, mod.subName or mod.name, nil, true)
-                b0:SetPoint("TOPLEFT", 8, y)
                 b0:SetScript("OnClick", function() Suite:Select(mod.id) end)
                 b0.id = mod.id
                 list[1] = b0
-                if SUBH < 24 then b0:SetHeight(SUBH) end
-                y = y - SUBH
+                table.insert(self.navSeq, { b = b0, kind = "sub" })
                 for _, sm in ipairs(subs) do
                     local sb = NavItem(side, sm.name, nil, true)
-                    sb:SetPoint("TOPLEFT", 8, y)
                     sb:SetScript("OnClick", function() Suite:Select(sm.id) end)
                     sb.id = sm.id
                     list[#list + 1] = sb
-                    if SUBH < 24 then sb:SetHeight(SUBH) end
-                    y = y - SUBH
+                    table.insert(self.navSeq, { b = sb, kind = "sub" })
                 end
-                y = y - GAP
+                table.insert(self.navSeq, { kind = "gap" })
             end
         end
     end
+    self.navH = nil
+    self:LayoutNav()
 
     -- unten: Einstellungen (+ gruener Punkt bei neuer Version)
     local gear = NavItem(side, "Einstellungen", ICONS.settings)
@@ -424,12 +539,15 @@ function Suite:Create()
     local f = CreateFrame("Frame", "CBASFrame", UIParent)
     self.frame = f
     f:SetSize(SIDE + WIDTH, PTOP + HEIGHT)
+    if f.SetResizable then pcall(f.SetResizable, f, true) end
     f:SetFrameStrata("HIGH")
     f:SetMovable(true)
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
     self:MakeDraggable(f)
     f:SetScale(math.max(MIN_SCALE, math.min(MAX_SCALE, (ns.db and ns.db.settings.frameScale) or 1)))
+    local fs = ns.db and ns.db.settings.frameSize
+    self:SetFrameSize(fs and fs[1] or self.MINW, fs and fs[2] or self.MINH, true)
     self:RestorePosition()
     tinsert(UISpecialFrames, "CBASFrame")
     -- Flaeche, feiner Rand, weicher Schatten
@@ -456,8 +574,9 @@ function Suite:Create()
     -- Inhaltsbereiche: oberer Streifen ragt in die Kopfzeile und bleibt klickfrei
     for _, mod in ipairs(self.modules) do
         local p = CreateFrame("Frame", nil, f)
+        -- Bereich fuellt den Platz rechts der Seitenleiste; waechst mit dem Fenster
         p:SetPoint("TOPLEFT", SIDE, -PTOP)
-        p:SetSize(WIDTH, HEIGHT)
+        p:SetPoint("BOTTOMRIGHT", 0, 0)
         self:MakeDraggable(p)
         if p.SetHitRectInsets then p:SetHitRectInsets(0, 0, 30, 0) end
         p:Hide()
@@ -490,6 +609,7 @@ function Suite:Create()
 
     self:UpdateHeader()
     if C_Timer.NewTicker then C_Timer.NewTicker(3, function() if ns.off then return end pcall(Suite.UpdateHeader, Suite) end) end
+    f:HookScript("OnSizeChanged", function() Suite:QueueLayout() end)
 
     local last = ns.db and ns.db.settings.lastTab
     self:Select((last and self.panels[last]) and last or "home")
@@ -545,6 +665,8 @@ function Suite:Select(id)
         end
         self.descText:SetText((mod and mod.desc) or DESC[id] or "")
     end
+    -- erst an die aktuelle Groesse anpassen, dann Inhalte zeichnen
+    self:Layout()
     for _, m in ipairs(self.modules) do
         if m.id == id and m.onShow then m.onShow(self.panels[id]) end
     end
@@ -574,5 +696,6 @@ end
 -- Einstellungen kommen aus UI/Settings.lua
 function Suite:RegisterSettings()
     self:RegisterModule({ id = "settings", name = "Einstellungen", hidden = true,
-        create = function(p) ns.Settings.Create(p) end, onShow = function(p) ns.Settings.Show(p) end })
+        create = function(p) ns.Settings.Create(p) end, onShow = function(p) ns.Settings.Show(p) end,
+        onResize = function(p, w, h) ns.Settings.Resize(p, w, h) end })
 end

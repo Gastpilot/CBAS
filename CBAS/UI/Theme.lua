@@ -436,3 +436,151 @@ function T.Window(name, parent)
     f:HookScript("OnShow", function(s) pcall(T.Skin, s) end)
     return f
 end
+
+---------------------------------------------------------------------------
+-- Nebenfenster frei ziehbar machen (seit 2.38.0): Griff unten rechts, Groesse wird je Fenster
+-- gemerkt (settings.winSize[name]); onResize(f, w, h) ordnet den Inhalt neu.
+---------------------------------------------------------------------------
+function T.MakeResizable(f, key, minW, minH, onResize)
+    if rawget(f, "_cbasGrip") then return rawget(f, "_cbasGrip") end
+    if f.SetResizable then pcall(f.SetResizable, f, true) end
+    local function save()
+        local db = ns.db and ns.db.settings
+        if db and key then
+            db.winSize = db.winSize or {}
+            db.winSize[key] = { math.floor(f:GetWidth() + 0.5), math.floor(f:GetHeight() + 0.5) }
+        end
+    end
+    local function apply(w, h)
+        w, h = math.max(minW, w), math.max(minH, h)
+        f:SetSize(w, h)
+        if onResize then pcall(onResize, f, w, h) end
+    end
+    local db = ns.db and ns.db.settings
+    local saved = db and db.winSize and key and db.winSize[key]
+    if saved then apply(saved[1], saved[2]) end
+    local grip = CreateFrame("Button", nil, f)
+    grip:SetSize(16, 16)
+    grip:SetPoint("BOTTOMRIGHT", -2, 2)
+    grip:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetScript("OnMouseDown", function(b, button)
+        if button ~= "LeftButton" then return end
+        local cx, cy = GetCursorPosition()
+        local left, top = f:GetLeft(), f:GetTop()
+        if left and top then f:ClearAllPoints(); f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top) end
+        b.d = { cx = cx, cy = cy, w = f:GetWidth(), h = f:GetHeight(), eff = f:GetEffectiveScale() }
+        b:SetScript("OnUpdate", function(s)
+            local d = s.d
+            if not d then return end
+            local x, y = GetCursorPosition()
+            local nw, nh = d.w + (x - d.cx) / d.eff, d.h + (d.cy - y) / d.eff
+            if math.abs(nw - f:GetWidth()) >= 1 or math.abs(nh - f:GetHeight()) >= 1 then apply(nw, nh) end
+        end)
+    end)
+    grip:SetScript("OnMouseUp", function(b) b.d = nil; b:SetScript("OnUpdate", nil); save() end)
+    grip:SetScript("OnEnter", function(b)
+        GameTooltip:SetOwner(b, "ANCHOR_TOPLEFT")
+        GameTooltip:SetText("Ziehen: Fenster größer/kleiner", 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    grip:SetScript("OnLeave", GameTooltip_Hide)
+    rawset(f, "_cbasGrip", grip)
+    return grip
+end
+
+---------------------------------------------------------------------------
+-- Filter-Chip: kleiner Umschalter in Pillenform (CheckButton, damit Get/SetChecked bleiben)
+---------------------------------------------------------------------------
+local function PaintChip(cb)
+    local on = cb:GetChecked() and true or false
+    local a = T.C.accent
+    if on then
+        T.Box(cb, { a[1], a[2], a[3], 0.18 }, { a[1], a[2], a[3], 0.75 })
+        cb.label:SetTextColor(1, 1, 1)
+        cb.dot:SetVertexColor(a[1], a[2], a[3], 1)
+    else
+        T.Box(cb, { 1, 1, 1, 0.04 }, { 1, 1, 1, 0.12 })
+        cb.label:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
+        cb.dot:SetVertexColor(1, 1, 1, 0.25)
+    end
+end
+T.PaintChip = PaintChip
+
+function T.Chip(parent, label, h)
+    local cb = CreateFrame("CheckButton", nil, parent)
+    rawset(cb, "_cbasToggle", true)
+    rawset(cb, "_cbasSkinned", true)
+    h = h or 22
+    local dot = cb:CreateTexture(nil, "ARTWORK")
+    dot:SetTexture(WHITE)
+    dot:SetSize(6, 6)
+    dot:SetPoint("LEFT", 9, 0)
+    cb.dot = dot
+    local fs = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetPoint("LEFT", 21, 0)
+    fs:SetText(label or "")
+    cb.label = fs
+    cb:SetSize(math.floor((fs:GetStringWidth() or 50) + 29), h)
+    local orig = cb.SetChecked
+    cb.SetChecked = function(s, v) orig(s, v); PaintChip(s) end
+    cb:HookScript("PostClick", function(s) PaintChip(s) end)
+    cb:HookScript("OnEnter", function(s) if not s:GetChecked() then s.label:SetTextColor(1, 1, 1) end end)
+    cb:HookScript("OnLeave", function(s) PaintChip(s) end)
+    PaintChip(cb)
+    return cb
+end
+
+---------------------------------------------------------------------------
+-- Listen dynamisch (seit 2.38.0): Spaltenbreiten auf eine neue Gesamtbreite verteilen.
+-- Die "flex"-Spalte (meist Name/Text) bekommt den zusaetzlichen Platz.
+--   pos = T.FlexCols(cols, width, flexKey, gap) -> pos[i] = { x, w }, Gesamtbreite
+--   T.ApplyCols(headers, rows, pos, x0, y, rowH, pad, total)
+---------------------------------------------------------------------------
+function T.FlexCols(cols, width, flexKey, gap)
+    gap = gap or 2
+    local sum = 0
+    for _, c in ipairs(cols) do sum = sum + c.w end
+    local extra = math.max(0, math.floor(width - sum - gap * (#cols - 1)))
+    local hasFlex = false
+    for _, c in ipairs(cols) do if c.key == flexKey then hasFlex = true end end
+    local pos, x = {}, 0
+    for i, c in ipairs(cols) do
+        local w = c.w
+        if hasFlex and c.key == flexKey then w = w + extra
+        elseif not hasFlex then w = w + math.floor(extra * c.w / math.max(1, sum)) end
+        pos[i] = { x = x, w = w }
+        x = x + w + gap
+    end
+    return pos, x - gap
+end
+
+function T.ApplyCols(headers, rows, pos, x0, y, rowH, pad, total)
+    pad = pad or 2
+    for i, h in ipairs(headers or {}) do
+        local p = pos[i]
+        if p then
+            h:ClearAllPoints()
+            h:SetPoint("TOPLEFT", x0 + p.x, y)
+            h:SetWidth(p.w)
+        end
+    end
+    for _, r in ipairs(rows or {}) do
+        if total then r:SetWidth(total) end
+        for ci, fs in ipairs(r.cells or {}) do
+            local p = pos[ci]
+            if p then
+                fs:ClearAllPoints()
+                fs:SetPoint("LEFT", p.x + pad, 0)
+                fs:SetSize(p.w - 2 * pad, rowH)
+            end
+        end
+    end
+end
+
+-- Zeilenzahl fuer eine Hoehe
+function T.RowsFor(height, rowH, minRows)
+    return math.max(minRows or 1, math.floor(height / rowH))
+end

@@ -48,6 +48,24 @@ end
 
 GL.sortKey, GL.sortDesc = "seek", true
 
+-- Groesse (seit 2.38.0): Spalte "Sucht Gilde" wird breiter, mehr Zeilen, Details darunter
+function GL:Layout(w, h)
+    if not self.area then return end
+    local T = ns.T
+    local listW = math.max(self.listW, w - 32)
+    local pos, total = T.FlexCols(COLS, listW, "seek", 2)
+    local n = math.max(ROWS, math.floor((h - 82 - 120) / ROW_H))
+    for i = #self.rows + 1, n do self.makeRow(i) end
+    for i, r in ipairs(self.rows) do if i > n then r:Hide() end end
+    self.nRows = n
+    T.ApplyCols(self.headers, self.rows, pos, 16, -62, ROW_H, 2, total)
+    self.area:SetSize(total + 4, n * ROW_H)
+    self.det:ClearAllPoints()
+    self.det:SetPoint("TOPLEFT", 18, -82 - n * ROW_H - 10)
+    self.det:SetPoint("TOPRIGHT", -18, -82 - n * ROW_H - 10)
+    self:Refresh()
+end
+
 function GL:Create(p)
     self.frame = p
     self.offset = 0
@@ -103,11 +121,12 @@ function GL:Create(p)
     area:SetSize(listW + 4, ROWS * ROW_H)
     area:EnableMouseWheel(true)
     area:SetScript("OnMouseWheel", function(_, d)
-        GL.offset = math.max(0, math.min(math.max(0, #GL.list - ROWS), GL.offset - d * 3))
+        GL.offset = math.max(0, math.min(math.max(0, #GL.list - (GL.nRows or ROWS)), GL.offset - d * 3))
         GL:UpdateRows()
     end)
+    self.area, self.listW = area, listW
     self.rows = {}
-    for i = 1, ROWS do
+    local function MakeRow(i)
         local r = CreateFrame("Button", nil, area)
         r:SetSize(listW, ROW_H)
         r:SetPoint("TOPLEFT", 2, -(i - 1) * ROW_H)
@@ -137,7 +156,11 @@ function GL:Create(p)
             if self.full then GL.selected = self.full; GL:Refresh() end
         end)
         self.rows[i] = r
+        return r
     end
+    self.makeRow = MakeRow
+    for i = 1, ROWS do MakeRow(i) end
+    self.nRows = ROWS
 
     -- Details zum gewaehlten Spieler
     local det = p:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -254,9 +277,9 @@ function GL:BuildList()
 end
 
 function GL:UpdateRows()
-    for i = 1, ROWS do
+    for i = 1, #self.rows do
         local r = self.rows[i]
-        local e = self.list[self.offset + i]
+        local e = i <= (self.nRows or ROWS) and self.list[self.offset + i] or nil
         if e then
             local u = e.u
             r.full = e.full
@@ -333,7 +356,7 @@ end
 function GL:Refresh()
     if not self.frame or not self.frame:IsVisible() then return end
     self:BuildList()
-    self.offset = math.min(self.offset, math.max(0, #self.list - ROWS))
+    self.offset = math.min(self.offset, math.max(0, #self.list - (self.nRows or ROWS)))
     for _, h in ipairs(self.headers) do
         local arrow = (h.col.key == self.sortKey) and (self.sortDesc and " v" or " ^") or ""
         h.fs:SetText(h.col.label .. arrow)
@@ -362,4 +385,5 @@ ns.Suite:RegisterModule({
     hidden = true,
     create = function(p) GL:Create(p) end,
     onShow = function() GL:Refresh() end,
+    onResize = function(p, w, h) GL:Layout(w, h) end,
 })

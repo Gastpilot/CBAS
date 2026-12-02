@@ -314,7 +314,7 @@ end
 local function MakeRow(p, i)
     local C = T().C
     local b = CreateFrame("Button", nil, p)
-    b:SetSize(W, ROW_H - 2)
+    b:SetSize(H.W or W, ROW_H - 2)
     b:SetPoint("TOPLEFT", 16, -132 - (i - 1) * ROW_H)
     local hl = b:CreateTexture(nil, "BACKGROUND")
     hl:SetTexture(T().WHITE)
@@ -483,6 +483,22 @@ function H:Create(p)
     end)
 end
 
+-- Groesse (seit 2.38.0): Tafel wird breiter, bei mehr Hoehe kommen weitere Zeilen dazu
+function H:Layout(w, h)
+    if not self.panel then return end
+    self.W = math.max(W, (w or 860) - 32)
+    self.now:SetWidth(self.W)
+    local n = math.max(ROWS, math.floor(((h or 545) - 132 - 40) / ROW_H))
+    for i = #self.rows + 1, n do self.rows[i] = MakeRow(self.panel, i) end
+    for i, r in ipairs(self.rows) do
+        r:SetWidth(self.W)
+        r.limit = i > n
+        if i > n then r:Hide() end
+    end
+    self.nRows = n
+    self:Refresh()
+end
+
 function H:Refresh()
     if not self.panel then return end
     local what, where = H.Where()
@@ -492,7 +508,7 @@ function H:Refresh()
     local list = H.Collect()
     local warn = 0
     for i, row in ipairs(self.rows) do
-        local r = list[i]
+        local r = (i <= (self.nRows or ROWS)) and list[i] or nil
         row.r = r
         if r then
             local c = StateColor(r.state)
@@ -524,4 +540,5 @@ ns.Suite:RegisterModule({
     desc = "Was gerade zählt – je nachdem, wo du bist",
     create = function(p) H:Create(p) end,
     onShow = function() H:Refresh() end,
+    onResize = function(p, w, h) H:Layout(w, h) end,
 })

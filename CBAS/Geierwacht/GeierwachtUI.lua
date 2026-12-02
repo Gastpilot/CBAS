@@ -9,7 +9,7 @@ local HCOLS = {
     { label = "Zeit", w = 42 },
     { label = "Spieler", w = 105, align = "LEFT" },
     { label = "Wurf", w = 62 },
-    { label = "Gegenstand", w = 150, align = "LEFT" },
+    { key = "item", label = "Gegenstand", w = 150, align = "LEFT" },
     { label = "Urteil", w = 145, align = "LEFT" },
 }
 local PROWS = 10
@@ -44,6 +44,57 @@ local function Box(f)
         f:SetBackdropColor(0, 0, 0, 0.5)
         f:SetBackdropBorderColor(0.5, 0.5, 0.5, 1)
     end
+end
+
+-- Groesse (seit 2.38.0): Verlauf links waechst ("Gegenstand" breiter, mehr Zeilen),
+-- Spielerliste rechts bekommt bei mehr Hoehe mehr Zeilen; Details/Knoepfe ruecken nach
+function GUI:Layout(w, h)
+    if not self.area then return end
+    local T = ns.T
+    w, h = w or 860, h or 545
+    local sideW = math.max(308, math.min(440, math.floor(w * 0.36)))
+    local listW = math.max(self.listW, w - sideW - 12 - 30 - 16)
+    local pos, total = T.FlexCols(HCOLS, listW, "item", 2)
+    T.ApplyCols(nil, self.rows, pos, 16, -62, ROW_H, 2, total)
+    for i, hd in ipairs(self.hheads) do
+        hd:ClearAllPoints()
+        hd:SetPoint("TOPLEFT", 16 + pos[i].x, -62)
+        hd:SetWidth(pos[i].w)
+    end
+    local n = math.max(ROWS, math.floor((h - 82 - 100) / ROW_H))
+    for i = #self.rows + 1, n do self.makeRow(i) end
+    T.ApplyCols(nil, self.rows, pos, 16, -62, ROW_H, 2, total)
+    for i, r in ipairs(self.rows) do if i > n then r:Hide() end end
+    self.nRows = n
+    self.area:SetSize(total + 4, n * ROW_H)
+    self.hint:ClearAllPoints()
+    self.hint:SetPoint("TOPLEFT", 16, -82 - n * ROW_H - 6)
+    self.hint:SetWidth(total)
+    -- rechte Seite
+    self.side:ClearAllPoints()
+    self.side:SetPoint("TOPLEFT", w - 12 - sideW, -58)
+    self.side:SetPoint("BOTTOMRIGHT", -12, 42)
+    local np = math.max(PROWS, PROWS + math.floor((h - 545) / 18))
+    for i = #self.prows + 1, np do self.makePRow(i) end
+    for i, r in ipairs(self.prows) do
+        r:SetWidth(sideW - 24)
+        r.b:SetWidth(sideW - 24 - 152)
+        if i > np then r:Hide() end
+    end
+    self.nP = np
+    local dy = (np - PROWS) * 18
+    self.det:ClearAllPoints()
+    self.det:SetPoint("TOPLEFT", 10, -226 - dy)
+    self.det:SetPoint("TOPRIGHT", -10, -226 - dy)
+    self.noteLbl:ClearAllPoints()
+    self.noteLbl:SetPoint("TOPLEFT", 10, -348 - dy)
+    self.note:ClearAllPoints()
+    self.note:SetPoint("TOPLEFT", 16, -362 - dy)
+    self.note:SetWidth(sideW - 40)
+    self.markBtn:ClearAllPoints()
+    self.markBtn:SetPoint("TOPLEFT", 8, -388 - dy)
+    self.forgetBtn:SetWidth(math.min(sideW - 20, 284))
+    self:Refresh()
 end
 
 function GUI:Create(p)
@@ -85,8 +136,10 @@ function GUI:Create(p)
 
     -- Kopfzeile Verlauf
     local x = 16
+    self.hheads = {}
     for _, c in ipairs(HCOLS) do
         local h = p:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        table.insert(self.hheads, h)
         h:SetPoint("TOPLEFT", x, -62)
         h:SetSize(c.w, 18)
         h:SetJustifyH(c.align or "CENTER")
@@ -100,11 +153,12 @@ function GUI:Create(p)
     area:SetSize(listW + 4, ROWS * ROW_H)
     area:EnableMouseWheel(true)
     area:SetScript("OnMouseWheel", function(_, d)
-        GUI.offset = math.max(0, math.min(math.max(0, #GUI.list - ROWS), GUI.offset - d * 3))
+        GUI.offset = math.max(0, math.min(math.max(0, #GUI.list - (GUI.nRows or ROWS)), GUI.offset - d * 3))
         GUI:UpdateRows()
     end)
+    self.area, self.listW = area, listW
     self.rows = {}
-    for i = 1, ROWS do
+    local function MakeRow(i)
         local r = CreateFrame("Button", nil, area)
         r:SetSize(listW, ROW_H)
         r:SetPoint("TOPLEFT", 2, -(i - 1) * ROW_H)
@@ -158,10 +212,14 @@ function GUI:Create(p)
             end
         end)
         self.rows[i] = r
+        return r
     end
+    self.makeRow = MakeRow
+    for i = 1, ROWS do MakeRow(i) end
 
     -- Rechte Seite: Spielerliste
     local side = CreateFrame("Frame", nil, p, "BackdropTemplate")
+    self.side = side
     side:SetPoint("TOPLEFT", 540, -58)
     side:SetPoint("BOTTOMRIGHT", -12, 42)
     Box(side)
@@ -173,7 +231,7 @@ function GUI:Create(p)
     ph:SetPoint("TOPLEFT", 10, -26)
     ph:SetText("Name                         Bedarf  frag.  Geier")
     self.prows = {}
-    for i = 1, PROWS do
+    local function MakePRow(i)
         local r = CreateFrame("Button", nil, side)
         r:SetSize(285, 18)
         r:SetPoint("TOPLEFT", 8, -40 - (i - 1) * 18)
@@ -197,10 +255,13 @@ function GUI:Create(p)
             if self.full then GUI.selected = self.full; GUI:Refresh() end
         end)
         self.prows[i] = r
+        return r
     end
+    self.makePRow = MakePRow
+    for i = 1, PROWS do MakePRow(i) end
     side:EnableMouseWheel(true)
     side:SetScript("OnMouseWheel", function(_, d)
-        GUI.poffset = math.max(0, math.min(math.max(0, #(GUI.plist or {}) - PROWS), GUI.poffset - d))
+        GUI.poffset = math.max(0, math.min(math.max(0, #(GUI.plist or {}) - (GUI.nP or PROWS)), GUI.poffset - d))
         GUI:UpdatePlayers()
     end)
 
@@ -214,6 +275,7 @@ function GUI:Create(p)
     self.det = det
 
     local nl = side:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    self.noteLbl = nl
     nl:SetPoint("TOPLEFT", 10, -348)
     nl:SetText("Notiz zur Markierung:")
     local note = CreateFrame("EditBox", nil, side, "InputBoxTemplate")
@@ -249,6 +311,7 @@ function GUI:Create(p)
     report:SetScript("OnLeave", GameTooltip_Hide)
 
     local forget = Btn(side, "Spieler-Werte zurücksetzen", 284)
+    self.forgetBtn = forget
     forget:SetPoint("TOPLEFT", mark, "BOTTOMLEFT", 0, -4)
     forget:SetScript("OnClick", function()
         if GUI.selected then
@@ -351,9 +414,9 @@ function GUI:BuildList()
 end
 
 function GUI:UpdateRows()
-    for i = 1, ROWS do
+    for i = 1, #self.rows do
         local r = self.rows[i]
-        local h = self.list[self.offset + i]
+        local h = i <= (self.nRows or ROWS) and self.list[self.offset + i] or nil
         r.entry = h
         if h then
             local name = ns.SplitName(h.player)
@@ -380,9 +443,9 @@ end
 
 function GUI:UpdatePlayers()
     local d = GW.db()
-    for i = 1, PROWS do
+    for i = 1, #self.prows do
         local r = self.prows[i]
-        local e = self.plist[self.poffset + i]
+        local e = i <= (self.nP or PROWS) and self.plist[self.poffset + i] or nil
         if e then
             r.full = e.full
             local name = ns.SplitName(e.full)
@@ -493,8 +556,8 @@ function GUI:Refresh()
     self.sideTitle:SetText(run and "Spieler in diesem Run" or "Spieler (nach Geier-Wert)")
     self.hint:SetText(run and self:RunSummary(run) or self.hintDefault)
     self:BuildList()
-    self.offset = math.min(self.offset, math.max(0, #self.list - ROWS))
-    self.poffset = math.min(self.poffset, math.max(0, #self.plist - PROWS))
+    self.offset = math.min(self.offset, math.max(0, #self.list - (self.nRows or ROWS)))
+    self.poffset = math.min(self.poffset, math.max(0, #self.plist - (self.nP or PROWS)))
     self:UpdateRows()
     self:UpdatePlayers()
     self:UpdateDetail()
@@ -620,4 +683,5 @@ ns.Suite:RegisterModule({
     subName = "Spieler & Runs",
     create = function(p) GUI:Create(p) end,
     onShow = function() GUI:Refresh() end,
+    onResize = function(p, w, h) GUI:Layout(w, h) end,
 })

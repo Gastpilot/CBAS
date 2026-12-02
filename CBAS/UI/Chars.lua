@@ -177,11 +177,28 @@ function UI:Create(p)
     self.note:SetWidth(380)
     self.note:SetText("Gasthaus/Stadt: 5 % einer Stufe je 8 Std. · draußen ein Viertel · max. 150 %\nIn der Charakterauswahl laufen keine Addons – CBAS rechnet ab dem Ausloggen hoch.")
 
+    self.hero = hero
     self.rows = {}
-    for i = 1, ROWS do
+    for i = 1, ROWS do self:MakeRow(i) end
+    self.more = FS(p, "GameFontDisableSmall")
+    self.more:SetPoint("BOTTOMLEFT", 18, 10)
+    self.empty = FS(p, "GameFontDisable")
+    self.empty:SetPoint("TOP", 0, -140)
+    self.empty:SetText("Noch keine Chars gespeichert.\nJeder Char erscheint hier, sobald er sich einmal mit dieser CBAS-Version ein- und ausgeloggt hat.")
+    self.ticker = 0
+    p:SetScript("OnUpdate", function(_, el)
+        self.ticker = self.ticker + el
+        if self.ticker > 30 then self.ticker = 0; self:Refresh() end
+    end)
+end
+
+function UI:MakeRow(i)
+    local T = ns.T
+    local p = self.panel
+    do
         local r = T.Card(p)
         r:SetPoint("TOPLEFT", 16, -98 - (i - 1) * (ROW_H + 4))
-        r:SetSize(828, ROW_H)
+        r:SetSize(self.W or 828, ROW_H)
         r.stripe = r:CreateTexture(nil, "ARTWORK")
         r.stripe:SetTexture(T.WHITE)
         r.stripe:SetPoint("TOPLEFT", 0, 0)
@@ -246,17 +263,30 @@ function UI:Create(p)
         r.del:SetScript("OnClick", function() if r.key then RC.Forget(r.key) end end)
         r:Hide()
         self.rows[i] = r
+        if self.W then self:SizeRow(r) end
     end
-    self.more = FS(p, "GameFontDisableSmall")
-    self.more:SetPoint("BOTTOMLEFT", 18, 10)
-    self.empty = FS(p, "GameFontDisable")
-    self.empty:SetPoint("TOP", 0, -140)
-    self.empty:SetText("Noch keine Chars gespeichert.\nJeder Char erscheint hier, sobald er sich einmal mit dieser CBAS-Version ein- und ausgeloggt hat.")
-    self.ticker = 0
-    p:SetScript("OnUpdate", function(_, el)
-        self.ticker = self.ticker + el
-        if self.ticker > 30 then self.ticker = 0; self:Refresh() end
-    end)
+end
+
+-- Breite einer Zeile setzen: Balken bekommt den zusaetzlichen Platz
+function UI:SizeRow(r)
+    local bw = self.barW or BAR_W
+    r:SetWidth(self.W or 828)
+    r.bar:SetWidth(bw)
+    r.barTxt:SetWidth(bw)
+    r.mark:ClearAllPoints()
+    r.mark:SetPoint("TOPLEFT", 230 + bw / 1.5, -8)
+end
+
+-- Groesse (seit 2.38.0)
+function UI:Layout(w, h)
+    if not self.panel then return end
+    self.W = math.max(828, (w or 860) - 32)
+    self.barW = BAR_W + (self.W - 828)
+    self.hero:SetWidth(self.W)
+    self.nRows = math.max(ROWS, math.floor(((h or 545) - 98 - 26) / (ROW_H + 4)))
+    for i = #self.rows + 1, self.nRows do self:MakeRow(i) end
+    for _, r in ipairs(self.rows) do self:SizeRow(r) end
+    self:Refresh()
 end
 
 function UI:Refresh()
@@ -273,8 +303,10 @@ function UI:Refresh()
         .. (full > 0 and (Hx.ok .. full .. " voll erholt|r") or (Hx.dim .. "keiner voll erholt|r")))
     self.empty:SetShown(#list == 0)
     local me = RC.Key()
+    local BAR_W = self.barW or BAR_W
+    local nRows = self.nRows or ROWS
     for i, r in ipairs(self.rows) do
-        local e = list[i]
+        local e = i <= nRows and list[i] or nil
         if not e then
             r:Hide(); r.key = nil
         else
@@ -313,7 +345,7 @@ function UI:Refresh()
             r:Show()
         end
     end
-    self.more:SetText(#list > ROWS and ("+ " .. (#list - ROWS) .. " weitere (geringere Erholung)") or "")
+    self.more:SetText(#list > nRows and ("+ " .. (#list - nRows) .. " weitere (geringere Erholung) – Fenster höher ziehen zeigt mehr") or "")
 end
 
 ns.Suite:RegisterModule({
@@ -323,6 +355,7 @@ ns.Suite:RegisterModule({
     desc = "Erholungsbonus (Rested XP) aller deiner Chars – hochgerechnet seit dem Ausloggen",
     create = function(p) UI:Create(p) end,
     onShow = function() UI:Refresh() end,
+    onResize = function(p, w, h) UI:Layout(w, h) end,
 })
 
 -- Speichern: beim Ausloggen und bei Aenderungen (gedrosselt)
