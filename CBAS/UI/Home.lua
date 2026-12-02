@@ -264,7 +264,12 @@ local function TankRow()
     return ns.Tank and (ns.Tank.HomeRow() or (ns.Tank.FuryHomeRow and ns.Tank.FuryHomeRow())) or nil
 end
 
-local SOURCES = { GroupRow, AHRow, MageRow, TankRow, TrackerRow, CharsRow, CIHIRow, GScoutRow, LayerRow, UpdateRow, AddonsRow }
+-- Jaeger: naechster Schritt aus dem Coach (Hunter/Hunter.lua)
+local function HunterRow()
+    return ns.Hunter and ns.Hunter.HomeRow() or nil
+end
+
+local SOURCES = { GroupRow, AHRow, MageRow, TankRow, HunterRow, TrackerRow, CharsRow, CIHIRow, GScoutRow, LayerRow, UpdateRow, AddonsRow }
 
 function H.Collect()
     local list = {}

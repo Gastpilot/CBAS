@@ -357,6 +357,8 @@ local function NewGear(role)
 end
 UI.G = NewGear("tank")
 UI.FG = NewGear("fury")
+UI.NewGear = NewGear
+UI.GEARS = { UI.G, UI.FG }
 local QCOL = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "00ccff" }
 
 -- Spalten (Breiten zusammen = 820, per Ziehen an den Kanten verstellbar)
@@ -373,7 +375,11 @@ G.COLS = {
 }
 local COL_MIN, COL_X0 = 22, 8
 
-function G:ColKey() return self.role == "fury" and "fcols" or "cols" end
+function G:ColKey()
+    local R = TK.ROLES[self.role]
+    if R then return R.colKey or (self.role .. "cols") end
+    return self.role == "fury" and "fcols" or "cols"
+end
 function G:Widths()
     local saved = TK.db()[self:ColKey()]
     local w = {}
@@ -422,12 +428,13 @@ function G:Create(p)
     top:SetPoint("RIGHT", -(#TK.FocusOrder(role) * 82 + 16), 0)
     local nf = #TK.FocusOrder(role)
     self.focusBtns = TK.FocusButtons(p, 828 + 16 - nf * 82 + 4, -34, 78, role)
-    top:SetText("Rang = wo dein Teil in der Pre-BiS-Liste steht (– = nicht drin). Ziel = bestes Teil der Liste, das dir noch fehlt. Gewinn = Punkte der Ausrichtung mehr als jetzt. Quelle: " .. (role == "fury" and TK.BIS_SOURCE_FURY or TK.BIS_SOURCE) .. ".")
+    local R = TK.ROLES[role]
+    top:SetText("Rang = wo dein Teil in der Pre-BiS-Liste steht (– = nicht drin). Ziel = bestes Teil der Liste, das dir noch fehlt. Gewinn = Punkte der Ausrichtung mehr als jetzt. Quelle: " .. ((R and R.source) or (role == "fury" and TK.BIS_SOURCE_FURY or TK.BIS_SOURCE)) .. ".")
     top:SetWordWrap(true)
     self.heads, self.grips = {}, {}
     for i, c in ipairs(G.COLS) do
         local fs = Small(p, "GameFontNormalSmall", C.accentHi[1], C.accentHi[2], C.accentHi[3])
-        fs:SetText(T.Upper(c.title))
+        fs:SetText(T.Upper((c.key == "stats" and R and R.statsTitle) or c.title))
         fs:SetWordWrap(false)
         self.heads[i] = fs
         if i < #G.COLS then
@@ -543,7 +550,7 @@ function G:Create(p)
                     GameTooltip:AddLine(" ")
                     if u.exact then
                         GameTooltip:AddLine(string.format("Ziel (%s): %s – %+d Punkte.", TK.FocusTable(u.role)[u.focus].name, TK.NameOf(u.cand), math.floor(u.gain + 0.5)), C.accentHi[1], C.accentHi[2], C.accentHi[3], true)
-                        if u.focus ~= "wowhead" then GameTooltip:AddLine(u.role == "fury" and "Bewertet bis zu deinen Caps (Treffer 8 %, Auto-Angriffe 27 %, Waffenkunde 6,5 %)." or "Bewertet bis zu deinen Caps (Verteidigung krit-immun, Treffer-Cap).", C.dim[1], C.dim[2], C.dim[3], true) end
+                        if u.focus ~= "wowhead" then GameTooltip:AddLine((TK.ROLES[u.role] and TK.ROLES[u.role].capsText) or u.role == "fury" and "Bewertet bis zu deinen Caps (Treffer 8 %, Auto-Angriffe 27 %, Waffenkunde 6,5 %)." or "Bewertet bis zu deinen Caps (Verteidigung krit-immun, Treffer-Cap).", C.dim[1], C.dim[2], C.dim[3], true) end
                     elseif u.pending then
                         GameTooltip:AddLine("Ziel vorerst nach Wowhead-Reihenfolge – das Spiel lädt noch Werte der Listen-Teile.", C.dim[1], C.dim[2], C.dim[3], true)
                     elseif u.odd then
@@ -567,7 +574,8 @@ end
 
 local function StatText(st, role)
     local t = {}
-    for _, k in ipairs(role == "fury" and TK.STAT_ORDER_FURY or TK.STAT_ORDER) do
+    local R = TK.ROLES[role]
+    for _, k in ipairs((R and R.statOrder) or (role == "fury" and TK.STAT_ORDER_FURY or TK.STAT_ORDER)) do
         local v = st[k]
         if v and v ~= 0 then t[#t + 1] = TK.Num(v) .. " " .. TK.STAT_SHORT[k] end
     end
@@ -659,7 +667,8 @@ end
 
 function UI.Changed()
     if UI.panel and UI.panel:IsVisible() then UI:Refresh() end
-    for _, gi in ipairs({ UI.G, UI.FG }) do if gi.panel and gi.panel:IsVisible() then gi:Refresh() end end
+    for _, gi in ipairs(UI.GEARS) do if gi.panel and gi.panel:IsVisible() then gi:Refresh() end end
+    if ns.Hunter and ns.Hunter.Changed then ns.Hunter.Changed() end
     if TK.FuryUI and TK.FuryUI.panel and TK.FuryUI.panel:IsVisible() then TK.FuryUI:Refresh() end
     if TK.Dash and TK.Dash.panel and TK.Dash.panel:IsVisible() then TK.Dash:Refresh() end
 end

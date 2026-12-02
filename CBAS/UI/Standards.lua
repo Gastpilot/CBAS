@@ -52,6 +52,7 @@ function STD.ShowMenu(owner)
         root:CreateButton("Flipper", function() S:Toggle("flipper") end)
         if ns.Mage and ns.Mage.IsMage() then root:CreateButton("Mage-Dienste", function() S:Toggle("mage") end) end
         if ns.Tank and (ns.Tank.IsWarrior() or ns.Tank.HasShield()) then root:CreateButton("Warri", function() S:Toggle("warri") end) end
+        if ns.Hunter and ns.Hunter.IsHunter() then root:CreateButton("Jäger", function() S:Toggle("jaeger") end) end
         root:CreateDivider()
         root:CreateTitle("Optionen")
         root:CreateCheckbox("Länderflaggen im Chat", function() return IsOn("chatFlags", true) end,

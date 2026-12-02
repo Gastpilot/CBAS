@@ -38,11 +38,13 @@ function TK.FocusButtons(parent, x, y, w, role)
         b:SetPoint("TOPLEFT", x + (i - 1) * (w + 4), y)
         b.key = key
         b:SetScript("OnClick", function()
-            if role == "fury" then TK.db().ffocus = key else TK.db().focus = key end
+            local R = TK.ROLES[role]
+            if R then TK.db()[R.focusKey] = key
+            elseif role == "fury" then TK.db().ffocus = key else TK.db().focus = key end
             TK.Dirty()
             if TK.UI and TK.UI.Changed then TK.UI.Changed() end
         end)
-        local tip = (role == "fury" and key == "caps") and "Treffer bis 8 % (Fähigkeiten) zählt voll, bis 27 % (Auto-Angriffe) noch etwas; Waffenkunde bis 6,5 %; dazu Waffen-DPS, Stärke, Krit, Beweglichkeit. Nur Teile aus der Wowhead-Liste."
+        local tip = FT[key].tip or (role == "fury" and key == "caps") and "Treffer bis 8 % (Fähigkeiten) zählt voll, bis 27 % (Auto-Angriffe) noch etwas; Waffenkunde bis 6,5 %; dazu Waffen-DPS, Stärke, Krit, Beweglichkeit. Nur Teile aus der Wowhead-Liste."
             or (role == "fury" and key == "wowhead") and "Genau die Reihenfolge der Wowhead-Fury-Liste (laut Autor spekulativ)."
             or (key == "wowhead") and "Genau die Reihenfolge der Wowhead-Liste, ohne CBAS-Bewertung (eher Bedrohung, z. B. Lionheart Helm)."
             or (key == "threat") and "Treffer bis zum Cap und Waffenkunde bis keine Paraden mehr zählen am meisten, dazu Stärke und Krit. Verteidigung bis krit-immun zählt weiter. Nur Teile aus der Wowhead-Liste."
@@ -68,6 +70,9 @@ function TK.ProjText(pj)
     local function part(name, now, after, cap, pct)
         local f = pct and function(v) return TK.Pct(v) end or TK.Num
         return name .. " " .. f(now) .. Hx.dim .. " › |r" .. f(after) .. Hx.dim .. "/" .. f(cap) .. "|r " .. (after >= cap - 0.001 and ok or no)
+    end
+    if pj.role and TK.ROLES[pj.role] then
+        return Hx.dim .. "Mit allen Zielen (" .. pj.n .. "):|r  " .. part("Treffer", pj.hit0, pj.hit, pj.hitCap, true)
     end
     if pj.role == "fury" then
         return Hx.dim .. "Mit allen Zielen (" .. pj.n .. "):|r  " .. part("Treffer", pj.hit0, pj.hit, pj.hitCap, true) .. "   " .. part("Waffenkunde", pj.exp0, pj.exp, pj.expCap, true)
@@ -428,7 +433,10 @@ function D:BuildCommon(p, role, V)
         local b = T.Button(p, tb[2], i == 1 and 84 or 132, 20, "normal")
         b:SetPoint("TOPLEFT", 16 + (i - 1) * 88, -266)
         b.key = tb[1]
-        b:SetScript("OnClick", function() TK.db().dpanel = tb[1]; D:Refresh() end)
+        b:SetScript("OnClick", function()
+            if V.setPan then V.setPan(tb[1]) else TK.db().dpanel = tb[1] end
+            if V.onPan then V.onPan() else D:Refresh() end
+        end)
         T.Tip(b, tb[2], i == 1 and "Nächste große Upgrades und wo du sie holst." or "Alle Consumables für diese Rolle: aktiv, in den Taschen oder fehlt. Gold markiert = Raid-Satz.")
         V.tabs[i] = b
     end
@@ -530,7 +538,8 @@ function D:BuildCommon(p, role, V)
     local dc = T.Card(p)
     dc:SetPoint("TOPLEFT", RX, -110)
     dc:SetSize(RW, 430)
-    local dcap = Cap(dc, role == "fury" and "Ausrüstung · Fury-BiS" or "Ausrüstung · Tank-BiS")
+    local R = TK.ROLES[role]
+    local dcap = Cap(dc, (R and R.dollCap) or (role == "fury" and "Ausrüstung · Fury-BiS" or "Ausrüstung · Tank-BiS"))
     dcap:SetPoint("TOPLEFT", 14, -10)
     V.doll = {}
     local function Slot(sid, x, y)
@@ -552,7 +561,7 @@ function D:BuildCommon(p, role, V)
             if r then
                 GameTooltip:AddLine(" ")
                 local c = TK.RankColor(r.rank)
-                GameTooltip:AddLine((role == "fury" and "Fury-Liste: " or "Tank-Liste: ") .. TK.RankText(r.rank), c[1], c[2], c[3])
+                GameTooltip:AddLine(((R and R.listName) or (role == "fury" and "Fury-Liste: " or "Tank-Liste: ")) .. TK.RankText(r.rank), c[1], c[2], c[3])
                 if r.cand then GameTooltip:AddLine("Upgrade: " .. TK.NameOf(r.cand) .. " – " .. TK.Src(r.cand[4]), C.accentHi[1], C.accentHi[2], C.accentHi[3], true) end
             end
             GameTooltip:Show()
@@ -571,6 +580,7 @@ function D:BuildCommon(p, role, V)
     midSub:SetPoint("TOP", mid, "BOTTOM", 0, -2)
     midSub:SetJustifyH("CENTER")
     midSub:SetText("Plätze BiS")
+    V.midSub = midSub
     local leg = FS(dc, "GameFontHighlightSmall")
     leg:SetPoint("TOP", midSub, "BOTTOM", 0, -12)
     leg:SetJustifyH("LEFT")
@@ -580,7 +590,8 @@ function D:BuildCommon(p, role, V)
     src:SetPoint("TOP", 0, -306)
     src:SetWidth(RW - 20)
     src:SetJustifyH("CENTER")
-    src:SetText(role == "fury" and "Liste: Wowhead, 23.11. (spekulativ)" or "Liste: Wowhead, Phase 1, Stand 22.11.")
+    src:SetText((R and R.src) or (role == "fury" and "Liste: Wowhead, 23.11. (spekulativ)" or "Liste: Wowhead, Phase 1, Stand 22.11."))
+    V.src = src
     -- Bereit? (Tank) unten in der Puppen-Karte
     local rcap = Cap(dc, "Bereit?")
     rcap:SetPoint("TOPLEFT", 14, -330)
@@ -602,7 +613,8 @@ function D:BuildCons(p, role, V)
     local cc = T.Card(p)
     cc:SetPoint("TOPLEFT", 16, -292)
     cc:SetSize(LEFT_W, CONS_H)
-    local cap = Cap(cc, role == "fury" and "Consumables · Fury" or "Consumables · Tank")
+    local R = TK.ROLES[role]
+    local cap = Cap(cc, (R and R.consCap) or (role == "fury" and "Consumables · Fury" or "Consumables · Tank"))
     cap:SetPoint("TOPLEFT", 14, -10)
     local sum = FS(cc, "GameFontHighlightSmall")
     sum:SetPoint("TOPLEFT", 14, -25)
@@ -933,7 +945,7 @@ function D:RefreshCommon(V, role, s, plan)
     local C, Hx = T.C, T.HEX
     local order = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
     -- Umschalter Upgrades | Consumables
-    local pan = TK.db().dpanel == "cons" and "cons" or "up"
+    local pan = V.getPan and V.getPan() or (TK.db().dpanel == "cons" and "cons" or "up")
     for _, b in ipairs(V.tabs) do T.SetActive(b, b.key == pan) end
     V.upView:SetShown(pan == "up")
     V.consView:SetShown(pan == "cons")
@@ -998,8 +1010,10 @@ function D:RefreshCommon(V, role, s, plan)
     V.mid:SetText(plan.bis .. Hx.dim .. "/" .. plan.all .. "|r")
     local cnt = { 0, 0, 0, 0, 0, 0 }
     for _, sid in ipairs(order) do
-        local rk = plan.res[sid].rank
-        if rk >= 5 then cnt[1] = cnt[1] + 1 elseif rk >= 4 then cnt[2] = cnt[2] + 1 elseif rk >= 3 then cnt[3] = cnt[3] + 1
+        local rr = plan.res[sid]
+        local rk = (rr and not rr.skip) and rr.rank or -9
+        if rk == -9 then
+        elseif rk >= 5 then cnt[1] = cnt[1] + 1 elseif rk >= 4 then cnt[2] = cnt[2] + 1 elseif rk >= 3 then cnt[3] = cnt[3] + 1
         elseif rk >= 2 then cnt[4] = cnt[4] + 1 elseif rk >= 0 then cnt[5] = cnt[5] + 1 else cnt[6] = cnt[6] + 1 end
     end
     local LG = { { 5, "BiS" }, { 4, "sehr gut" }, { 3, "gut" }, { 2, "Option" }, { 0, "andere" }, { -1, "leer" } }
@@ -1010,7 +1024,8 @@ function D:RefreshCommon(V, role, s, plan)
     V.leg:SetText(table.concat(lines, "\n"))
 
     -- Bereit? (nur Tank-Themen)
-    local rd = role == "fury" and TK.FuryReady(s) or TK.Ready(s)
+    local R = TK.ROLES[role]
+    local rd = (R and R.ready and R.ready(s)) or (role == "fury" and TK.FuryReady(s) or TK.Ready(s))
     for i, fs in ipairs(V.ready) do
         local e = rd[i]
         if e then

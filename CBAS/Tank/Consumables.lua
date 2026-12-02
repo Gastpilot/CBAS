@@ -70,6 +70,8 @@ local I = {
     roids    = { ids = { 8410 }, en = { "r.o.i.d.s." }, de = { "r.o.i.d.s." }, fx = "+25 Stärke, 1 h", note = "Verwüstete Lande (Skorpok-Quest)." },
     dynamite = { ids = { 18641 }, en = { "dense dynamite" }, de = { "verdichtetes dynamit" }, fx = "Flächenschaden (Ingenieur)" },
     sapper   = { ids = { 10646 }, en = { "goblin sapper charge" }, de = { "goblin-pioniersprengladung" }, fx = "starker Flächenschaden, kostet Leben" },
+    manapot  = { ids = { 13444 }, en = { "major mana potion" }, de = { "erheblicher manatrank" }, fx = "1350–2250 Mana", note = "Tränke teilen sich 2 min Abklingzeit. Jäger gehen in langen Kämpfen das Mana aus." },
+    nightfin = { ids = { 13931 }, en = { "nightfin soup" }, de = { "nachtflossensuppe" }, fx = "+8 Mana alle 5 s", note = "Nur ein Essen-Buff gleichzeitig – für lange Kämpfe statt Beweglichkeits-Essen." },
     thorium  = { ids = { 15993 }, en = { "thorium grenade", "ez-thro thorium grenade" }, de = { "thoriumgranate" }, fx = "Schaden + 3 s Betäubung" },
 }
 C.ITEMS = I
@@ -95,6 +97,14 @@ C.LIST = {
         { "weapon", "elem" }, { "weapon", "dsharp" }, { "weapon", "dweight" }, { "weapon", "consec" },
         { "other", "jpower" }, { "other", "jmight" }, { "other", "roids" },
         { "bomb", "dynamite" }, { "bomb", "sapper" },
+    },
+    -- Jaeger (Fernkampf): Beweglichkeit, Treffer, Mana
+    hunter = {
+        { "flask", "titans", core = "Fläschchen" }, { "flask", "natacc", core = "Fläschchen" }, { "flask", "nataggr", core = "Fläschchen" },
+        { "elixir", "mongoose", core = "Beweglichkeits-Elixier" }, { "elixir", "gagi", core = "Beweglichkeits-Elixier" }, { "elixir", "ferocity", core = "Beweglichkeits-Elixier" },
+        { "potion", "manapot", core = "Manatrank" }, { "potion", "heal", core = "Heiltrank" }, { "potion", "fap" }, { "potion", "lip" }, { "potion", "hstone" },
+        { "food", special = "fed", core = "Essen" }, { "food", "squid" }, { "food", "nightfin" },
+        { "bomb", "dynamite" }, { "bomb", "thorium" },
     },
 }
 
@@ -254,7 +264,7 @@ C.WeaponEnchant = WeaponEnchant
 -- Status je Eintrag der Rolle:
 -- { cat, key, special, name, fx, note, core, id, count, active (bool), left (s), state = "active"/"have"/"none" }
 function C.Status(role)
-    role = role == "fury" and "fury" or "tank"
+    role = C.LIST[role] and role or "tank"
     local bags = C.Bags()
     local auras = Auras()
     local L = learned()

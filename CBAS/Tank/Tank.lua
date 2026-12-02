@@ -246,17 +246,21 @@ for _, sl in ipairs(TK.SLOTS) do
     if sl.id == 17 then c.name = "Nebenhand" end
     TK.SLOTS_FURY[#TK.SLOTS_FURY + 1] = c
 end
-function TK.SlotsFor(role) return role == "fury" and TK.SLOTS_FURY or TK.SLOTS end
+function TK.SlotsFor(role)
+    local R = TK.ROLES and TK.ROLES[role]
+    if R and R.slots then return R.slots end
+    return role == "fury" and TK.SLOTS_FURY or TK.SLOTS
+end
 
 -- Werte-Schluessel aus GetItemStats auf Kurznamen abbilden
 local STAT_KEYS = {
     { "DAMAGE_PER_SECOND", "wdps" }, { "ATTACK_POWER", "ap" },
     { "STAMINA", "sta" }, { "DEFENSE", "def" }, { "DODGE", "dodge" }, { "PARRY", "parry" },
     { "BLOCK_VALUE", "bv" }, { "BLOCK", "block" }, { "RESISTANCE0", "armor" }, { "HIT", "hit" },
-    { "EXPERTISE", "exp" }, { "STRENGTH", "str" }, { "AGILITY", "agi" }, { "CRIT", "crit" },
+    { "EXPERTISE", "exp" }, { "STRENGTH", "str" }, { "AGILITY", "agi" }, { "CRIT", "crit" }, { "INTELLECT", "int" },
 }
 TK.STAT_SHORT = { wdps = "DPS", ap = "AP", sta = "Ausd.", def = "Vert.", dodge = "Ausw.", parry = "Par.", block = "Block", bv = "Blockw.",
-    armor = "Rüst.", hit = "Treff.", exp = "Wfk.", str = "Stä.", agi = "Bew.", crit = "Krit" }
+    armor = "Rüst.", hit = "Treff.", exp = "Wfk.", str = "Stä.", agi = "Bew.", crit = "Krit", int = "Int." }
 TK.STAT_ORDER = { "sta", "def", "dodge", "parry", "block", "bv", "armor", "hit", "exp", "str", "agi", "crit", "ap", "wdps" }
 TK.STAT_ORDER_FURY = { "wdps", "hit", "exp", "crit", "str", "agi", "ap", "sta" }
 local TANKY = { sta = true, def = true, dodge = true, parry = true, block = true, bv = true }
@@ -352,7 +356,7 @@ function TK.Gear(role)
             if sl.ench == "yes" and not r.enchant and not skip17 then missing = missing + 1; r.needEnchant = true end
             if sl.ench == "opt" and not r.enchant then missOpt = missOpt + 1; r.optEnchant = true end
             local tanky = false
-            for k in pairs(role == "fury" and DPSY or TANKY) do if r.stats[k] then tanky = true end end
+            for k in pairs((TK.ROLES and TK.ROLES[role] and TK.ROLES[role].useful) or (role == "fury" and DPSY or TANKY)) do if r.stats[k] then tanky = true end end
             r.tanky = tanky
             if GetInventoryItemDurability then
                 local ok, cur, max = pcall(GetInventoryItemDurability, sl.id)

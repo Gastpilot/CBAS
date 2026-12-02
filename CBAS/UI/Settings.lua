@@ -125,6 +125,24 @@ local CATS = {
         end },
     },
     {
+        id = "hunter", name = "Jäger",
+        { section = "Lage" },
+        { label = "Jäger-Zeile in der Lage", desc = "Der wichtigste nächste Schritt aus Jäger › Übersicht: Munition, Begleiter, Talentpunkte, Lehrer, Aspekt, Reparatur, auf 60 der Treffer-Cap. Nur auf Jägern.",
+          get = function() return ns.Hunter and ns.Hunter.db().home end,
+          set = function(v) if ns.Hunter then ns.Hunter.db().home = v; ns.Hunter.Dirty() end end },
+        { section = "Hinweis" },
+        { build = function(page, y)
+            local T = ns.T
+            local d = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            d:SetPoint("TOPLEFT", 0, y)
+            d:SetWidth(CW)
+            d:SetJustifyH("LEFT")
+            d:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
+            d:SetText("CBAS liest nur: Munition, Köcher, Begleiter, Aspekt, Talentpunkte und Lehrer-Besuche. Nichts wird gezaubert, gekauft oder benutzt. Pre-BiS-Liste: conquestcapped (21.11.2026). Befehl: /crap jäger [start|gear].")
+            return y - 50
+        end },
+    },
+    {
         id = "chat", name = "Chat & Flaggen",
         { section = "Chat" },
         { build = function(page, y) return ns.ChatFlags and ns.ChatFlags.BuildSettings(page, y, CW) or y end },

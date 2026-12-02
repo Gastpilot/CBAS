@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.40.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.41.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -414,6 +414,43 @@ WARRI (neu in 2.31.0, /crap warri)
   (dann Umschalt+Ziehen). Sperrt das Spiel Werte im Kampf, rechnet das
   Overlay mit deinen eigenen Zaubern weiter.
 
+JÄGER (neu in 2.41.0, /crap jäger, /crap jäger start, /crap jäger gear)
+  Für Jäger, die ins Spiel finden wollen – vom ersten Bogen bis Pre-Raid.
+  CBAS liest nur (Munition, Köcher, Begleiter, Aspekt, Talentpunkte,
+  Lehrer-Besuche, Ausrüstung); nichts wird gezaubert, gekauft oder benutzt.
+- Jäger › Übersicht:
+  · Streifen: Skillung, Begleiter (Name, Familie, Stufe, Laune), Waffe mit
+    DPS, Munition, Köcher; rechts unter 60 die Erfahrung, auf 60 Pre-BiS.
+  · "Nächste Schritte": die 5 wichtigsten Punkte, z. B. keine/falsche/
+    knappe Munition, kein oder toter Begleiter, Begleiter unglücklich
+    (75 % Schaden) oder nur zufrieden (füttern = 125 %), Begleiter liegt
+    Stufen zurück, freie Talentpunkte, neue Fähigkeiten beim Lehrer (gerade
+    Stufen; CBAS merkt sich deinen letzten Lehrer-Besuch), alte Fernkampf-
+    waffe, kein Aspekt bzw. Gepard/Rudel aktiv, kein Köcher, reparieren,
+    leere Plätze, auf 60 Treffer bis 8 % und fehlende Verzauberungen.
+    Maus drauf = die Erklärung.
+  · Unten links: Ablauf | Upgrades | Consumables. "Ablauf" baut aus deinen
+    gelernten Fähigkeiten, was du im Kampf nacheinander machst. Upgrades,
+    "Wohin?" und Consumables wie bei Warri (Rolle Jäger).
+  · Rechts die Puppe (unter 60 Rahmen nach Qualität und Ø-Gegenstandsstufe,
+    auf 60 BiS-Ränge) und "Bereit?" (Aspekt, Begleiter, Munition, Köcher,
+    Ausrüstung).
+- Jäger › Erste Schritte: alle wichtigen Fähigkeiten nach Gruppen (Schaden,
+  Begleiter, Kontrolle & Überleben, Aspekte) – grün gelernt, gelb jetzt
+  beim Lehrer holen, grau später (Lernstufen wie in Classic; ob du sie
+  kannst, kommt aus dem Spiel). Gelernte Talent-Fähigkeiten kommen dazu.
+  Rechts Tipps für deinen Stufenabschnitt (1–9, 10–19, 20–39, 40–59, 60)
+  und welche Skillung passt.
+- Jäger › Ausrüstung: Tabelle wie bei Warri (Rang, Ziel, Gewinn, Verz.,
+  Haltbarkeit). Plätze Nahkampf/Nebenhand/Fernkampf; die Nebenhand zählt
+  nicht, wenn du eine Zweihandwaffe trägst. Ausrichtung "Treffer zuerst"
+  (Treffer bis 8 %, dann Fernkampf-DPS, Beweglichkeit, Krit, Angriffskraft)
+  oder "Liste".
+- Liste: conquestcapped "WoW Forever Hunter BiS" (Treffsicherheit) und
+  "Beast Mastery Hunter BiS", Stand 21.11.2026, zusammengeführt. Treffer-Cap
+  8 % gegen Raid-Bosse (Icy Veins). Lage-Zeile abschaltbar unter
+  Einstellungen > Jäger.
+
 WARRI › FURY (neu in 2.33.0, /crap fury, /crap fury gear)
   Gegenstück zum Tank für Fury mit zwei Einhändern. Gilt in DD-Skillung
   (Furor/Waffen); Dashboard, Lage-Zeile und BiS richten sich danach.
@@ -813,6 +850,7 @@ BEFEHLE
 /crap tank            Warri › Tank (/crap tank gear = Tank-Ausrüstung)
 /crap fury            Warri › Fury (/crap fury gear = Fury-Ausrüstung)
 /crap hud             Tank-Overlay an/aus
+/crap jäger           Jäger-Übersicht (start = Erste Schritte, gear = Ausrüstung)
 /crap warri check     Daten-Check zum Kopieren
 /crap raidscan        nächster Raid-Scan-Schritt
 /crap 60              nächster 60er-Gebiets-Scan

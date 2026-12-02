@@ -7,6 +7,11 @@ local TK = ns.Tank
 
 TK.BIS_SOURCE = "Wowhead (Riyani), Phase 1 Pre-Raid, Stand 22.11.2026"
 TK.RANK = { [5] = "BiS", [4.5] = "Off-BiS", [4] = "Sehr gut", [3] = "Gut", [2] = "Option" }
+-- weitere Rollen (z. B. Jaeger) melden sich hier an:
+-- TK.ROLES[role] = { bis, slots, slotList, focus, focusOrder, focusKey, focusDefault, swap(fx, base, out, inn, sid),
+--   skip(sid), ready(s), dollCap, src, listName, consCap, statOrder, capsText }
+TK.ROLES = TK.ROLES or {}
+TK.WHERE_X = TK.WHERE_X or {}
 
 -- Fundort -> Gruppe fuer "Wohin?" (Dungeon, Beruf, Ruf, Haendler ...)
 local W = {
@@ -52,7 +57,7 @@ local W = {
 }
 local function Where(src)
     if src:find("Tarnished Undermine Real", 1, true) then return "Undermine-Händler (Reals)" end
-    return W[src] or src
+    return W[src] or TK.WHERE_X[src] or src
 end
 TK.Where = Where
 
@@ -319,14 +324,18 @@ for k, v in pairs(TK.SLOT_LIST) do TK.SLOT_LISTS.fury[k] = v end
 TK.SLOT_LISTS.fury[16], TK.SLOT_LISTS.fury[17] = "mainhand", "offhand"
 -- Fury: Haupt- und Nebenhand duerfen dasselbe Teil vorschlagen (z. B. zwei Persuader)
 
--- schneller Zugriff id -> Eintrag je Liste
+-- schneller Zugriff id -> Eintrag je Liste (erst bei Bedarf, damit spaeter angemeldete Rollen mitkommen)
 local byIdRole = {}
-for role, lists in pairs(TK.BIS_ROLE) do
-    byIdRole[role] = {}
-    for key, list in pairs(lists) do
-        byIdRole[role][key] = {}
-        for _, e in ipairs(list) do byIdRole[role][key][e[2]] = e end
+local function ById(role)
+    local b = byIdRole[role]
+    if b then return b end
+    b = {}
+    for key, list in pairs(TK.BIS_ROLE[role] or {}) do
+        b[key] = {}
+        for _, e in ipairs(list) do b[key][e[2]] = e end
     end
+    byIdRole[role] = b
+    return b
 end
 
 ---------------------------------------------------------------------------
@@ -412,9 +421,22 @@ TK.FFOCUS = {
     wowhead = { name = "Wowhead" },
 }
 TK.FFOCUS_ORDER = { "caps", "wowhead" }
-function TK.FocusTable(role) return role == "fury" and TK.FFOCUS or TK.FOCUS end
-function TK.FocusOrder(role) return role == "fury" and TK.FFOCUS_ORDER or TK.FOCUS_ORDER end
+function TK.FocusTable(role)
+    local R = TK.ROLES[role]
+    if R then return R.focus end
+    return role == "fury" and TK.FFOCUS or TK.FOCUS
+end
+function TK.FocusOrder(role)
+    local R = TK.ROLES[role]
+    if R then return R.focusOrder end
+    return role == "fury" and TK.FFOCUS_ORDER or TK.FOCUS_ORDER
+end
 function TK.Focus(role)
+    local R = TK.ROLES[role]
+    if R then
+        local f = TK.db()[R.focusKey]
+        return R.focus[f] and f or R.focusDefault
+    end
     if role == "fury" then
         local f = TK.db().ffocus
         return TK.FFOCUS[f] and f or "caps"
@@ -466,14 +488,15 @@ function TK.Upgrades(focus, role)
     role = role or "tank"
     focus = focus or TK.Focus(role)
     local fx = TK.FocusTable(role)[focus]
-    local byId = byIdRole[role]
-    local slotList = TK.SLOT_LISTS[role]
+    local byId = ById(role)
+    local R = TK.ROLES[role]
+    local slotList = (R and R.slotList) or TK.SLOT_LISTS[role]
     local s = TK.Stats()
     local L = TK.TargetLevel(s)
     local o = TK.Offense(L, s.level)
     local base = { def = s.def, defCap = 5 * L + 125, hit = s.hit, hitCap = o.miss, exp = s.exp,
         expCap = (focus == "threat") and o.parry or o.dodge, whiteCap = o.miss + 19 }
-    local swap = role == "fury" and TK.FurySwapValue or TK.SwapValue
+    local swap = (R and R.swap) or (role == "fury" and TK.FurySwapValue or TK.SwapValue)
     local res = {}
     local worn = {}
     for sid in pairs(slotList) do
@@ -483,10 +506,14 @@ function TK.Upgrades(focus, role)
     local taken = {}
     local order = { 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 16, 17, 18 }
     for _, sid in ipairs(order) do
-        local key = slotList[sid]
+      local key = slotList[sid]
+      if R and R.skip and R.skip(sid) then
+        -- Platz zaehlt fuer diese Rolle gerade nicht (z. B. Nebenhand bei Zweihandwaffe)
+        res[sid] = { slot = sid, key = key, rank = -1, skip = true, focus = focus, role = role }
+      else
         local list = TK.ListFor(key, role)
         local w = worn[sid]
-        local cur = w.id and byId[key][w.id]
+        local cur = w.id and (byId[key] or {})[w.id]
         local r = { slot = sid, key = key, link = w.link, id = w.id, cur = cur, rank = cur and cur[1] or (w.id and 0 or -1), focus = focus, role = role }
         local curSt = w.link and TK.ItemStats(w.link) or {}
         local curKnown = not w.link or HasStats(curSt)
@@ -514,7 +541,7 @@ function TK.Upgrades(focus, role)
                 if free(e) then
                     local st = TK.ItemStats("item:" .. e[2])
                     if HasStats(st) and curKnown then
-                        local v = swap(fx, base, curSt, st) + e[1] * 0.01   -- Gleichstand: Wowhead-Rang
+                        local v = swap(fx, base, curSt, st, sid) + e[1] * 0.01   -- Gleichstand: Wowhead-Rang
                         if v > bestV then best, bestV = e, v end
                     else
                         missing = true
@@ -539,6 +566,7 @@ function TK.Upgrades(focus, role)
             r.where = Where(r.cand[4])
         end
         res[sid] = r
+      end
     end
     res._base = base
     res._role = role
@@ -572,6 +600,7 @@ function TK.UpgradePlan(focus, role)
     local ups, places = {}, {}
     for _, sid in ipairs(order) do
         local r = res[sid]
+      if not r.skip then
         nAll = nAll + 1
         if r.rank >= 5 then nBis = nBis + 1 end
         if r.rank >= 3 then nGood = nGood + 1 end
@@ -584,6 +613,7 @@ function TK.UpgradePlan(focus, role)
             if r.exact then p.gain = p.gain + r.gain; p.exactN = p.exactN + 1 end
             p.items[#p.items + 1] = r
         end
+      end
     end
     table.sort(ups, function(a, b) return Key(a) > Key(b) end)
     local pl = {}
