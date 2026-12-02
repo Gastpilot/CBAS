@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.CBAS = ns
 
-ns.VERSION = "2.39.5"
+ns.VERSION = "2.40.0"
 local PREFIX = "|cff33ccffCBAS|r: "
 
 function ns.Print(...)
@@ -1194,18 +1194,22 @@ end
 function ns.Stats(g)
     local maxLvl = ns.MaxLevel()
     local atMax, sum, cnt, active = 0, 0, 0, 0
-    local classes = {}
+    local classes, class60 = {}, {}
     local now = time()
     for _, m in pairs(g.members) do
         if m.level and m.level > 0 then
             sum = sum + m.level
             cnt = cnt + 1
-            if m.level >= maxLvl then atMax = atMax + 1 end
+            if m.level >= maxLvl then
+                atMax = atMax + 1
+                if m.class then class60[m.class] = (class60[m.class] or 0) + 1 end
+            end
         end
         if m.class then classes[m.class] = (classes[m.class] or 0) + 1 end
         if m.seen and now - m.seen < 7 * 86400 then active = active + 1 end
     end
-    return atMax, cnt > 0 and (sum / cnt) or 0, active, classes
+    -- 5. Wert (seit 2.40.0): Klassen nur der Max-Level-Mitglieder (GScout-Spalte "Konkurrenz")
+    return atMax, cnt > 0 and (sum / cnt) or 0, active, classes, class60
 end
 
 -- Ausfuehrliche Auswertung fuers Profil

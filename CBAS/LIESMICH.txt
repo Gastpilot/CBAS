@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.39.5 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.40.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -639,6 +639,16 @@ GSCOUT-ANSICHT (neu gestaltet seit 2.38.0)
   Blacklist, High Performer, Ohne Mini) und rechts die Instanz-Auswahl.
 - Liste: farbiger Streifen links = Blacklist (rot), Favorit (gold),
   rekrutiert < 7 Tage (grün), < 30 Tage (gelb); unter der Leistung ein Balken.
+- Spalte "Konk." (Konkurrenz, seit 2.40.0): wie viele 60er eurer Klassen die
+  Gilde schon hat, je Klasse mit Symbol, z. B. Magier 2 · Krieger 5.
+  Grün = keiner, weiß = 1-2, orange = 3-4, rot = 5+. "-" = noch kein 60er der
+  Gilde bekannt. Gezählt werden nur Mitglieder, die CBAS schon gesehen hat
+  (60er-Scan, /who Gilde, Anvisieren) - mehr scannen = genauere Zahl.
+  Klick auf die Überschrift sortiert: wenig Konkurrenz zuerst, Gilden ohne
+  bekannte 60er ans Ende. Auch in der Karteikarte (Profil) und im
+  Sheets-Export ("Eure Klassen auf 60"). Welche Klassen zählen: wie bei
+  "Suchen euch" (Rechtsklick auf die Kachel oder Einstellungen > GScout).
+  Ist das Fenster schmal, fallen dafür die Spalten Wertung und Fraktion weg.
 - Rechts die Karteikarte der Gilde: Name, Fraktion/Sprache/Loot, große
   Leistungszahl. Reiter Profil · Mitglieder · Chat · Notiz. Unter "Notiz"
   stehen Wertung, Loot (eigene Angabe) und Notizen - ein Punkt am Reiter

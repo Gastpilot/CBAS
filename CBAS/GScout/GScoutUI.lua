@@ -6,15 +6,17 @@ ns.UI = UI
 local ROW_H = 20
 local COLS = {
     { key = "name",    label = "Gilde",    w = 112, align = "LEFT" },
-    { key = "faction", label = "Fr.",      w = 18 },
+    { key = "faction", label = "Fr.",      w = 18, drop = 2 },
     { key = "lang",    label = "Spr.",     w = 30 },
     { key = "members", label = "Größe",    w = 44 },
     { key = "max",     label = "60er",     w = 30 },
+    { key = "rivals",  label = "Konk.",    w = 34, dyn = true,
+      tip = "Konkurrenz: wie viele 60er eurer Klassen die Gilde schon hat (nur Mitglieder, die CBAS kennt).\nGrün = keine, weiß = 1–2, orange = 3–4, rot = 5+.\nKlassen wählen: Rechtsklick auf die Kachel „Suchen …“ oder Einstellungen › GScout." },
     { key = "score",   label = "Leistung", w = 44 },
     { key = "recruit", label = "Rekrut.",  w = 46 },
     { key = "wanted",  label = "Sucht",    w = 62, align = "LEFT" },
     { key = "loot",    label = "Loot",     w = 56, align = "LEFT" },
-    { key = "rating",  label = "Wert.",    w = 30 },
+    { key = "rating",  label = "Wert.",    w = 30, drop = 1 },
 }
 -- Zusatzspalten: erscheinen erst, wenn das Fenster breit genug ist (Gilde behaelt mind. minName px)
 local COLS_X = {
@@ -26,6 +28,10 @@ UI.COLS, UI.COLS_X = COLS, COLS_X
 UI.ALLCOLS = {}
 for _, c in ipairs(COLS) do table.insert(UI.ALLCOLS, c) end
 for _, c in ipairs(COLS_X) do table.insert(UI.ALLCOLS, c) end
+-- Zellen-Nummer je Spalte (Zeilen fuellen per Schluessel, nicht per fester Nummer)
+local CI = {}
+for i, c in ipairs(UI.ALLCOLS) do CI[c.key] = i end
+UI.CI = CI
 
 UI.sortKey = "recruit"
 UI.sortDesc = true
@@ -102,6 +108,11 @@ local function SortValue(e, key)
     if key == "members" then return math.max(g.memberCount, (g.inspect and g.inspect.members) or 0) end
     if key == "lang" then return ns.LangTag(g) end
     if key == "max" then return e.atMax end
+    if key == "rivals" then
+        -- wenig Konkurrenz zuerst; Gilden ohne bekannte 60er ganz ans Ende
+        if (e.atMax or 0) == 0 then return UI.sortDesc and -1 or 1e9 end
+        return UI.Rivals(e.c60)
+    end
     if key == "score" then return e.score or 0 end
     if key == "recruit" then return g.recruit.last or 0 end
     if key == "loot" then return ns.LootString(g):lower() end
@@ -159,7 +170,9 @@ local function RowValues(g)
     if c and now - c.t < 15 then return c end
     c = c or {}
     c.t = now
-    c.atMax = ns.Stats(g)
+    local atMax, _, _, _, c60 = ns.Stats(g)
+    c.atMax = atMax or 0
+    c.c60 = c60 or {}
     if ns.ScoreText and not g.pseudo then c.scoreText, c.score = ns.ScoreText(g) else c.scoreText, c.score = nil, 0 end
     rowCache[g] = c
     return c
@@ -227,7 +240,7 @@ function UI:BuildList()
         if ok and hideMini and UI.IsMini(g, rv.atMax) then ok = false; nMini = nMini + 1 end
         if ok and self.cbTop and self.cbTop:GetChecked() and (rv.score or 0) < 50 then ok = false end
         if ok then
-            list[#list + 1] = { key = key, g = g, atMax = rv.atMax, score = rv.score or 0, scoreText = rv.scoreText }
+            list[#list + 1] = { key = key, g = g, atMax = rv.atMax, c60 = rv.c60, score = rv.score or 0, scoreText = rv.scoreText }
         end
     end
     local sk, desc = self.sortKey, self.sortDesc
@@ -320,6 +333,39 @@ function UI.ToggleMyClass(c)
     UI.offset = 0
     if UI.frame then UI:Refresh() end
 end
+-- Konkurrenz (seit 2.40.0): 60er eurer Klassen in der Gilde
+function UI.Rivals(c60, cls)
+    c60 = c60 or {}
+    if cls then return c60[cls] or 0 end
+    local n = 0
+    for c in pairs(UI.MyClasses()) do n = n + (c60[c] or 0) end
+    return n
+end
+local function RivalColor(n)
+    if n == 0 then return "|cff40ff40" elseif n <= 2 then return "|cffffffff" elseif n <= 4 then return "|cffff9933" end
+    return "|cffff4040"
+end
+function UI.RivalsText(c60, atMax, max)
+    if (atMax or 0) == 0 then return "|cff555555-|r" end
+    local list = UI.MyClassList()
+    max = max or 3
+    local out = {}
+    for i = 1, math.min(#list, max) do
+        local n = UI.Rivals(c60, list[i])
+        out[#out + 1] = Icon(list[i]) .. RivalColor(n) .. n .. "|r"
+    end
+    if #list > max then
+        local rest = 0
+        for i = max + 1, #list do rest = rest + UI.Rivals(c60, list[i]) end
+        out[#out + 1] = "|cff888888+" .. rest .. "|r"
+    end
+    return table.concat(out, " ")
+end
+function UI.RivalsWidth()
+    local n = math.min(#UI.MyClassList(), 3)
+    return math.max(34, 8 + n * 27)
+end
+
 -- sucht diese Gilde eine eurer Klassen?
 function UI.WantsMe(g)
     if not g.wanted then return false end
@@ -574,7 +620,7 @@ function UI:Create(parent)
                 UI.sortDesc = not UI.sortDesc
             else
                 UI.sortKey = col.key
-                UI.sortDesc = col.key ~= "name" and col.key ~= "faction" and col.key ~= "days"
+                UI.sortDesc = col.key ~= "name" and col.key ~= "faction" and col.key ~= "days" and col.key ~= "rivals"
             end
             UI:Refresh()
         end)
@@ -800,10 +846,19 @@ end
 
 -- Spalten: Gilde ist flexibel; bei genug Breite kommen Zusatzspalten dazu
 function UI:LayoutColumns(listW)
+    for _, c in ipairs(COLS) do if c.key == "rivals" then c.w = UI.RivalsWidth() end end
     local fixed, gap = 0, 2
     for _, c in ipairs(COLS) do if c.key ~= "name" then fixed = fixed + c.w + gap end end
+    -- zu eng? Erst Wertung, dann Fraktion weglassen (stehen auch in der Karteikarte bzw. als Filter)
+    local dropped = {}
+    for d = 1, 2 do
+        if listW - fixed - gap >= 100 then break end
+        for _, c in ipairs(COLS) do
+            if c.drop == d then dropped[c.key] = true; fixed = fixed - c.w - gap end
+        end
+    end
     local active = {}
-    for _, c in ipairs(COLS) do active[#active + 1] = c end
+    for _, c in ipairs(COLS) do if not dropped[c.key] then active[#active + 1] = c end end
     local nameW = listW - fixed - gap
     for _, c in ipairs(COLS_X) do
         if nameW - (c.w + gap) >= (c.minName or 150) then
@@ -1354,6 +1409,14 @@ function UI:DetailText(g)
         for _, c in ipairs(cl) do parts[#parts + 1] = ClassColor(c.file) .. ClassName(c.file) .. "|r " .. c.n end
         add("|cffaaaaaaKlassen:|r " .. table.concat(parts, ", "))
     end
+    if atMax > 0 then
+        local _, _, _, _, c60 = ns.Stats(g)
+        local parts = {}
+        for _, c in ipairs(UI.MyClassList()) do
+            parts[#parts + 1] = ClassColor(c) .. ClassName(c) .. "|r " .. RivalColor(UI.Rivals(c60, c)) .. UI.Rivals(c60, c) .. "|r"
+        end
+        if #parts > 0 then add("|cffaaaaaaKonkurrenz auf " .. maxLvl .. ":|r " .. table.concat(parts, ", ") .. " |cff888888(von " .. atMax .. " bekannten " .. maxLvl .. "ern)|r") end
+    end
 
     add(" ")
     local r = g.recruit
@@ -1625,40 +1688,41 @@ function UI:UpdateRows()
             end
             if g.unverified then name = name .. " |cffff9900?|r" end
             if g.pseudo then name = "|cffaaaaaa" .. g.name .. "|r" end
-            row.cells[1]:SetText(name)
-            row.cells[2]:SetText(FactionTag(g.faction))
+            row.cells[CI.name]:SetText(name)
+            row.cells[CI.faction]:SetText(FactionTag(g.faction))
             local lt = ns.LangTag(g)
-            row.cells[3]:SetText(lt ~= "" and ("|cff99ccff" .. lt .. "|r") or "|cff555555-|r")
+            row.cells[CI.lang]:SetText(lt ~= "" and ("|cff99ccff" .. lt .. "|r") or "|cff555555-|r")
             if g.inspect and g.inspect.members then
                 -- echte Groesse (aus Inspektion) gruen, gesehene grau
-                row.cells[4]:SetText("|cff40ff40" .. g.inspect.members .. "|r|cff888888/" .. g.memberCount .. "|r")
+                row.cells[CI.members]:SetText("|cff40ff40" .. g.inspect.members .. "|r|cff888888/" .. g.memberCount .. "|r")
             else
                 local whoTxt = g.whoMaxOnline and g.whoMaxOnline > g.memberCount and ("|cff888888/" .. g.whoMaxOnline .. "|r") or ""
-                row.cells[4]:SetText(g.memberCount .. whoTxt)
+                row.cells[CI.members]:SetText(g.memberCount .. whoTxt)
             end
-            row.cells[5]:SetText(e.atMax > 0 and ("|cffffffff" .. e.atMax .. "|r") or "|cff555555-|r")
-            row.cells[6]:SetText(e.scoreText or "|cff555555-|r")
+            row.cells[CI.max]:SetText(e.atMax > 0 and ("|cffffffff" .. e.atMax .. "|r") or "|cff555555-|r")
+            row.cells[CI.rivals]:SetText(UI.RivalsText(e.c60, e.atMax))
+            row.cells[CI.score]:SetText(e.scoreText or "|cff555555-|r")
             if ns.IsRecruiting(g, 7) then
-                row.cells[7]:SetText("|cff40ff40" .. ns.Ago(g.recruit.last) .. "|r")
+                row.cells[CI.recruit]:SetText("|cff40ff40" .. ns.Ago(g.recruit.last) .. "|r")
             elseif ns.IsRecruiting(g, 30) then
-                row.cells[7]:SetText("|cffffff00" .. ns.Ago(g.recruit.last) .. "|r")
+                row.cells[CI.recruit]:SetText("|cffffff00" .. ns.Ago(g.recruit.last) .. "|r")
             elseif g.recruit.last then
-                row.cells[7]:SetText("|cff888888" .. ns.Ago(g.recruit.last) .. "|r")
+                row.cells[CI.recruit]:SetText("|cff888888" .. ns.Ago(g.recruit.last) .. "|r")
             else
-                row.cells[7]:SetText("|cff555555-|r")
+                row.cells[CI.recruit]:SetText("|cff555555-|r")
             end
-            row.cells[8]:SetText((UI.WantedIcons(g)) or "|cff555555-|r")
+            row.cells[CI.wanted]:SetText((UI.WantedIcons(g)) or "|cff555555-|r")
             local loot = ns.LootString(g)
-            row.cells[9]:SetText(loot ~= "" and loot or "|cff555555-|r")
-            row.cells[10]:SetText((g.rating or 0) > 0 and ("|cffffd100" .. g.rating .. "/5|r") or "|cff555555-|r")
+            row.cells[CI.loot]:SetText(loot ~= "" and loot or "|cff555555-|r")
+            row.cells[CI.rating]:SetText((g.rating or 0) > 0 and ("|cffffd100" .. g.rating .. "/5|r") or "|cff555555-|r")
             -- Zusatzspalten nur fuellen, wenn sichtbar
             local ac = self.activeCols or {}
             if ac.days then
                 local t = (g.days or "") .. ((g.days and g.times) and " " or "") .. (g.times or "")
-                row.cells[11]:SetText(t ~= "" and t or "|cff555555-|r")
+                row.cells[CI.days]:SetText(t ~= "" and t or "|cff555555-|r")
             end
-            if ac.seen then row.cells[12]:SetText(g.lastSeen and ("|cff8f949f" .. ns.Ago(g.lastSeen) .. "|r") or "|cff555555-|r") end
-            if ac.ilvl then local il = Ilvl(g) row.cells[13]:SetText(il and tostring(il) or "|cff555555-|r") end
+            if ac.seen then row.cells[CI.seen]:SetText(g.lastSeen and ("|cff8f949f" .. ns.Ago(g.lastSeen) .. "|r") or "|cff555555-|r") end
+            if ac.ilvl then local il = Ilvl(g) row.cells[CI.ilvl]:SetText(il and tostring(il) or "|cff555555-|r") end
             -- Streifen: Blacklist rot, Favorit gold, frisch rekrutierend gruen, < 30 Tage gelb
             local st = (g.pseudo and STRIPE.pseudo) or (g.blacklist and STRIPE.bl) or (g.favorite and STRIPE.fav)
                 or (ns.IsRecruiting(g, 7) and STRIPE.hot) or (ns.IsRecruiting(g, 30) and STRIPE.warm)
@@ -1693,7 +1757,7 @@ function UI:ListScanState()
     return ns.db.settings.listScan
 end
 
-local SORT_NAMES = { name = "Name", faction = "Fraktion", lang = "Sprache", members = "Größe", max = "60er", score = "Leistung",
+local SORT_NAMES = { name = "Name", faction = "Fraktion", lang = "Sprache", members = "Größe", max = "60er", rivals = "Konkurrenz", score = "Leistung",
     recruit = "Rekrutierung", wanted = "gesuchte Klassen", loot = "Loot", rating = "Wertung", inst = "Instanz",
     days = "Raidtage", seen = "zuletzt gesehen", ilvl = "Itemlevel" }
 
@@ -1838,6 +1902,10 @@ end
 function UI:Refresh()
     if not self.frame or not self.frame:IsVisible() then return end
     if ns.db and ns.db.settings then ns.db.settings.gsSort = { self.sortKey, self.sortDesc and true or false } end
+    -- Klassenwahl geaendert -> Konkurrenz-Spalte braucht andere Breite
+    if self.colPos and self.listW and self.colPos.rivals and self.colPos.rivals.w ~= UI.RivalsWidth() then
+        self:LayoutColumns(self.listW)
+    end
     self:BuildList()
     self:UpdateKPIs()
     local maxO = math.max(0, #self.list - (self.visRows or 16))
@@ -2056,10 +2124,16 @@ local function DayTime(t) return t and date("%Y-%m-%d %H:%M", t) or "" end
 
 UI.SHEET_GUILD_COLS = {
     "Gilde", "Fraktion", "Sprache", "Leistung", "Leistung (Stufe)", "Rekrutiert", "Rekrutiert zuletzt", "Posts",
-    "Sucht", "Loot", "Raidtage", "Raidzeiten", "Fokus", "Größe (echt)", "Gesehen", "Auf 60", "Ø Itemlevel",
+    "Sucht", "Loot", "Raidtage", "Raidzeiten", "Fokus", "Größe (echt)", "Gesehen", "Auf 60", "Eure Klassen auf 60", "Ø Itemlevel",
     "/who max online", "Gildenmeister", "Letzter Rekrutierer", "Instanzen", "Länder", "Wertung", "Favorit",
     "Blacklist", "Notiz", "Erstmals gesehen", "Zuletzt gesehen",
 }
+
+function UI.RivalsSheet(c60)
+    local parts = {}
+    for _, c in ipairs(UI.MyClassList()) do parts[#parts + 1] = ClassName(c) .. " " .. UI.Rivals(c60, c) end
+    return table.concat(parts, ", ")
+end
 
 function UI:SheetGuildRows(sep, all)
     local rows = { UI.SHEET_GUILD_COLS }
@@ -2068,7 +2142,7 @@ function UI:SheetGuildRows(sep, all)
         list = {}
         for key, g in pairs(ns.db.guilds) do
             local rv = RowValues(g)
-            list[#list + 1] = { key = key, g = g, atMax = rv.atMax, score = rv.score or 0 }
+            list[#list + 1] = { key = key, g = g, atMax = rv.atMax, c60 = rv.c60, score = rv.score or 0 }
         end
         table.sort(list, function(a, b) return a.g.name:lower() < b.g.name:lower() end)
     else
@@ -2091,7 +2165,7 @@ function UI:SheetGuildRows(sep, all)
                 tonumber(sc) and math.floor(sc + 0.5) or "", label ~= "-" and label or "",
                 ns.IsRecruiting(g, 30) and "ja" or "nein", Day(g.recruit.last), g.recruit.posts or 0,
                 table.concat(wanted, ", "), ns.LootString(g), g.days or "", g.times or "", table.concat(tags, ", "),
-                g.inspect and g.inspect.members or "", g.memberCount or 0, e.atMax or 0, il or "",
+                g.inspect and g.inspect.members or "", g.memberCount or 0, e.atMax or 0, UI.RivalsSheet(e.c60), il or "",
                 g.whoMaxOnline or "", g.leader and ns.SplitName(g.leader) or "",
                 g.recruit.lastFrom and ns.SplitName(g.recruit.lastFrom) or "", table.concat(inst, ", "),
                 ns.CountryList and ns.CountryList(g) or "", (g.rating or 0) > 0 and g.rating or "",

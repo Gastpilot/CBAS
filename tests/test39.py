@@ -138,7 +138,7 @@ for i in range(1,ev('#CBAS.UI.list')+1):
 print("Kopf:", [ev('CBAS.UI.headers[%d].col.label'%i) for i in range(1,11)])
 la.execute('CBAS.UI.sortKey="wanted" CBAS.UI.sortDesc=true CBAS.UI:Refresh()')
 print("nach 'Sucht' sortiert (Mage zuerst):", [ev('CBAS.UI.list[%d].g.name'%i) for i in range(1,4)])
-print("Zelle:", ev('CBAS.UI.rows[1].cells[8]:GetText()')[:60])
+print("Zelle:", ev('CBAS.UI.rows[1].cells[CBAS.UI.CI.wanted]:GetText()')[:60])
 # 2.29.2: "Ohne Mini" blendet Ein-Charakter-Gilden unter 60 aus (Bankgilden)
 la.execute('''for _,n in ipairs({"Bank1","Bank2","Twink60","Notiz1"}) do CBAS.GetGuild(n, nil, true, "test") end
 for _,g in pairs(CBAS.db.guilds) do
