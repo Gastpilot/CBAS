@@ -64,3 +64,10 @@ print("Warri groß:", run('CBAS.Suite:SetFrameSize(1500,900) CBAS.Suite:Select("
 for m in ["home","tracker","chars","gildenlos","geier","cihi","flipper","tank","tankgear","fury","furygear","settings"]:
     print("  Ansicht", m, run('CBAS.Suite:Select("%s")'%m), ev('CBAS.Suite.panels["%s"]._lw'%m))
 print("Zurück klein:", run('CBAS.Suite:SetFrameSize(1036,577) CBAS.Suite:Layout() CBAS.Suite:Select("warri")'), ev('CBAS.Suite.panels.warri._fit'))
+# 2.38.1: Geierwacht/CIHI im Battleground aus, auch mit bgActive
+la.execute('CBAS.db.settings.bgActive=true IsInInstance=function() return true,"pvp" end CBAS.UpdateBG()')
+la.execute('CBAS.Geier.lastError=nil N0=#CBAS.Geier.db().history')
+la.eval('function() for _,fr in ipairs(FRAMES) do if fr.h then fr.h(fr,"CHAT_MSG_LOOT","Bedarf-Wurf - 87 für [Schwert] von Hans") end end end')()
+print("BG: aus?", ev('CBAS.off'), "| InBG:", ev('CBAS.InBG()'), "| Verlauf unverändert:", ev('#CBAS.Geier.db().history==N0'))
+la.execute('IsInInstance=function() return false,"none" end CBAS.UpdateBG()')
+print("draußen wieder:", ev('CBAS.InBG()'))

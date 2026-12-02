@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.38.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.38.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -55,6 +55,9 @@ GILDENLOS (Unteransicht von GScout)
 - Bis zu 3000 Einträge; "Alte Gilden aufräumen" entfernt auch alte Gildenlose.
 
 GEIERWACHT (Loot-Kontrolle)
+- Nicht in Battleground und Arena (im PvP würfelt jeder Bedarf) - auch dann
+  nicht, wenn "Auch im Battleground aktiv" eingeschaltet ist. Gilt ebenso für
+  Can I have it.
 - Läuft automatisch in Gruppe und Raid: Jeder Bedarf-Wurf und jede vergebene Beute
   (ab Selten, z.B. per Plündermeister) wird geprüft:
   * Rüstungsart: Stoff/Leder/Schwere Rüstung/Platte je Klasse

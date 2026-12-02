@@ -922,6 +922,9 @@ ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
         if TooltipDataProcessor and Enum and Enum.TooltipDataType then
             TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt) if ns.off then return end pcall(OnTooltip, tt) end)
         end
+    elseif ns.InBG() and event ~= "GROUP_ROSTER_UPDATE" then
+        -- Battleground/Arena: im PvP bedarft jeder - nichts ueberwachen, kein Run (seit 2.38.1, auch mit "Auch im BG aktiv")
+        return
     elseif event == "CHAT_MSG_LOOT" then
         local ok, err = pcall(GW.OnLootChat, (...))
         if not ok then GW.lastError = tostring(err) end
@@ -933,6 +936,7 @@ ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
             pcall(GW.EndRun, "Gruppe verlassen")
             return
         end
+        if ns.InBG() then return end
         if not GW.groupQueued then
             GW.groupQueued = true
             C_Timer.After(ns.Busy() and 10 or 3, function()

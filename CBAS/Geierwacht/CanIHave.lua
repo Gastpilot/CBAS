@@ -419,6 +419,8 @@ ev:SetScript("OnEvent", function(_, event, a1) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         pcall(ev.RegisterEvent, ev, "START_LOOT_ROLL")
         pcall(ev.RegisterEvent, ev, "CHAT_MSG_LOOT")
+    elseif ns.InBG() then
+        return   -- Battleground/Arena: kein Bedarf-Check (seit 2.38.1)
     elseif event == "START_LOOT_ROLL" then
         local link = GetLootRollItemLink and S(GetLootRollItemLink(a1))
         if link then pcall(CI.OnDrop, link) end
