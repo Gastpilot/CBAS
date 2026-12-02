@@ -1,4 +1,5 @@
 -- CBAS - Jaeger: Oberflaeche
+--   Leveln: bessere Teile fuer deine Stufe (Quelle/Quest/Gebiet) + Quests fuer dich
 --   Jaeger (Uebersicht): Streifen (Skillung, Begleiter, Munition, Stufe bzw. Pre-BiS),
 --     "Naechste Schritte" (Coach), unten Ablauf | Upgrades | Consumables, rechts Puppe + Bereit?
 --   Erste Schritte: Faehigkeiten nach Stufe (gelernt / beim Lehrer holen / spaeter) + Tipps je Stufenabschnitt
@@ -52,6 +53,10 @@ local function Bar(p, w, h)
     return f
 end
 
+-- Klick auf einen Coach-Punkt: passende Ansicht
+HU.COACH_TARGET = { weaponnew = "jaegerlvl", weaponold = "jaegerlvl", lvlgear = "jaegerlvl", pet = "jaegerlvl", empty = "jaegerlvl",
+    trainer = "jaegerguide", ench = "jaegergear", hit = "jaegergear" }
+HU.COACH_NAME = { jaegerlvl = "Jäger › Leveln", jaegerguide = "Jäger › Erste Schritte", jaegergear = "Jäger › Ausrüstung" }
 local QCOL = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 }, { 1, 0.5, 0 } }
 
 ---------------------------------------------------------------------------
@@ -147,9 +152,14 @@ function D:Create(p)
             GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
             GameTooltip:SetText(s.e.title, 1, 1, 1, 1, true)
             GameTooltip:AddLine(s.e.why, C.dim[1], C.dim[2], C.dim[3], true)
+            if HU.COACH_TARGET[s.e.key] then GameTooltip:AddLine("Klick: " .. HU.COACH_NAME[HU.COACH_TARGET[s.e.key]], C.accentHi[1], C.accentHi[2], C.accentHi[3]) end
             GameTooltip:Show()
         end)
         r:SetScript("OnLeave", GameTooltip_Hide)
+        r:SetScript("OnMouseUp", function(s)
+            local t = s.e and HU.COACH_TARGET[s.e.key]
+            if t then ns.Suite:Toggle(t) end
+        end)
         self.coach[i] = r
     end
 
@@ -480,6 +490,198 @@ function G:Refresh()
 end
 
 ---------------------------------------------------------------------------
+-- Leveln: Ausruestung fuer deine Stufe + Quests fuer dich
+---------------------------------------------------------------------------
+local LV = {}
+HU.Lvl = LV
+local LV_ROW, Q_ROW, Q_MAX = 33, 44, 10
+
+function LV:Create(p)
+    if self.panel then return end
+    self.panel = p
+    local T = ns.T
+    local C = T.C
+    local lc = T.Card(p)
+    lc:SetPoint("TOPLEFT", 16, -36)
+    lc:SetSize(LEFT_W, 504)
+    self.cap = Cap(lc, "Ausrüstung für deine Stufe")
+    self.cap:SetPoint("TOPLEFT", 14, -10)
+    self.sum = FS(lc, "GameFontDisableSmall")
+    self.sum:SetPoint("TOPRIGHT", -14, -10)
+    self.sum:SetJustifyH("RIGHT")
+    self.rows = {}
+    for i = 1, #HU.LVL_SLOTS do
+        local r = CreateFrame("Frame", nil, lc)
+        r:SetSize(LEFT_W - 28, LV_ROW - 2)
+        r:SetPoint("TOPLEFT", 14, -28 - (i - 1) * LV_ROW)
+        local bg = r:CreateTexture(nil, "BACKGROUND")
+        bg:SetTexture(T.WHITE)
+        bg:SetAllPoints()
+        bg:SetVertexColor(1, 1, 1, i % 2 == 0 and 0.025 or 0)
+        r.slot = FS(r, "GameFontDisableSmall")
+        r.slot:SetPoint("TOPLEFT", 4, -3)
+        r.slot:SetWidth(76)
+        r.worn = FS(r, "GameFontHighlightSmall")
+        r.worn:SetPoint("TOPLEFT", 82, -2)
+        r.worn:SetWidth(LEFT_W - 28 - 86)
+        r.worn:SetWordWrap(false)
+        r.sug = FS(r, "GameFontHighlightSmall")
+        r.sug:SetPoint("TOPLEFT", 82, -16)
+        r.sug:SetWidth(LEFT_W - 28 - 86)
+        r.sug:SetWordWrap(false)
+        r:EnableMouse(true)
+        r:SetScript("OnEnter", function(s)
+            local pl = s.p
+            if not pl then return end
+            GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+            local c1 = pl.sugg[1]
+            local ok = c1 and GameTooltip.SetItemByID and pcall(GameTooltip.SetItemByID, GameTooltip, c1.e[4])
+            if not ok then GameTooltip:SetText(pl.slot.name, 1, 1, 1) end
+            GameTooltip:AddLine(" ")
+            if #pl.sugg == 0 then
+                GameTooltip:AddLine("Für deine Stufe kennt CBAS nichts Besseres auf diesem Platz.", C.dim[1], C.dim[2], C.dim[3], true)
+            end
+            for _, c in ipairs(pl.sugg) do
+                GameTooltip:AddLine(HU.ItemName(c.e), C.accentHi[1], C.accentHi[2], C.accentHi[3])
+                GameTooltip:AddLine("  " .. HU.GearSource(c.e) .. (c.now and "" or ("  ·  ab Stufe " .. c.need)), C.dim[1], C.dim[2], C.dim[3], true)
+                if c.est then GameTooltip:AddLine("  Vergleich geschätzt – das Spiel lädt die Werte noch.", C.dim[1], C.dim[2], C.dim[3], true) end
+                if c.have then GameTooltip:AddLine("  Liegt in deinen Taschen – anlegen!", C.ok[1], C.ok[2], C.ok[3]) end
+            end
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine("Quelle: " .. HU.LEVEL_SOURCE .. ". Verglichen wird die Gegenstandsstufe.", C.dim[1], C.dim[2], C.dim[3], true)
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
+        self.rows[i] = r
+    end
+
+    local qc = T.Card(p)
+    qc:SetPoint("TOPLEFT", RX, -36)
+    qc:SetSize(RW, 504)
+    local qcap = Cap(qc, "Quests für dich")
+    qcap:SetPoint("TOPLEFT", 14, -10)
+    self.qn = FS(qc, "GameFontDisableSmall")
+    self.qn:SetPoint("TOPRIGHT", -14, -10)
+    self.qn:SetJustifyH("RIGHT")
+    self.qrows = {}
+    for i = 1, Q_MAX do
+        local r = CreateFrame("Frame", nil, qc)
+        r:SetSize(RW - 28, Q_ROW - 2)
+        r:SetPoint("TOPLEFT", 14, -28 - (i - 1) * Q_ROW)
+        r.stripe = r:CreateTexture(nil, "ARTWORK")
+        r.stripe:SetTexture(T.WHITE)
+        r.stripe:SetWidth(2)
+        r.stripe:SetPoint("TOPLEFT")
+        r.stripe:SetPoint("BOTTOMLEFT")
+        r.t = FS(r, "GameFontHighlightSmall")
+        r.t:SetPoint("TOPLEFT", 8, -1)
+        r.t:SetWidth(RW - 28 - 30)
+        r.t:SetWordWrap(false)
+        r.rw = FS(r, "GameFontHighlightSmall", C.accentHi)
+        r.rw:SetPoint("TOPLEFT", 8, -14)
+        r.rw:SetWidth(RW - 28 - 12)
+        r.rw:SetWordWrap(false)
+        r.z = FS(r, "GameFontDisableSmall")
+        r.z:SetPoint("TOPLEFT", 8, -27)
+        r.z:SetWidth(RW - 28 - 12)
+        r.z:SetWordWrap(false)
+        local x = T.Button(r, "x", 18, 16, "quiet")
+        x:SetPoint("TOPRIGHT", 0, 0)
+        x:SetScript("OnClick", function() if r.e then HU.HideQuest(r.e.key, true); LV:Refresh() end end)
+        T.Tip(x, "Ausblenden", "Erledigt oder uninteressant? Klick blendet den Eintrag aus. Zurückholen: unten „Ausgeblendete zeigen“.")
+        r.x = x
+        r:EnableMouse(true)
+        r:SetScript("OnEnter", function(s)
+            local e = s.e
+            if not e then return end
+            GameTooltip:SetOwner(s, "ANCHOR_LEFT")
+            GameTooltip:SetText(e.title, 1, 1, 1, 1, true)
+            if e.reward then GameTooltip:AddLine("Belohnung: " .. e.reward, C.accentHi[1], C.accentHi[2], C.accentHi[3], true) end
+            if e.why then GameTooltip:AddLine(e.why, C.dim[1], C.dim[2], C.dim[3], true) end
+            GameTooltip:AddLine(e.inLog and "Steht in deinem Questlog." or "Questnamen auf Englisch – im deutschen Client heißen sie evtl. anders.", C.dim[1], C.dim[2], C.dim[3], true)
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", GameTooltip_Hide)
+        self.qrows[i] = r
+    end
+    local reset = T.Button(qc, "Ausgeblendete zeigen", 150, 20, "quiet")
+    reset:SetPoint("BOTTOMLEFT", 8, 8)
+    reset:SetScript("OnClick", function() HU.ResetHidden(); LV:Refresh() end)
+    self.reset = reset
+    self.none = FS(qc, "GameFontDisable")
+    self.none:SetPoint("TOPLEFT", 14, -34)
+    self.none:SetWidth(RW - 28)
+    self.none:SetText("Gerade keine besondere Quest für deine Stufe.")
+
+    local acc = 0
+    p:HookScript("OnUpdate", function(_, el)
+        acc = acc + (el or 0)
+        if acc >= 3 then acc = 0; LV:Refresh() end
+    end)
+end
+
+local function QHex(q)
+    local c = QCOL[q or 1] or QCOL[1]
+    return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255))
+end
+
+function LV:Refresh()
+    if not self.panel then return end
+    local T = ns.T
+    local C, Hx = T.C, T.HEX
+    local L = ns.S(UnitLevel and UnitLevel("player")) or 1
+    local plan, nNow = HU.LevelPlan(L)
+    self.cap:SetText(T.Upper("Ausrüstung für Stufe " .. L))
+    self.sum:SetText(L >= 60 and (Hx.dim .. "auf 60: Jäger › Ausrüstung|r") or (nNow > 0 and (Hx.accent .. nNow .. (nNow == 1 and " Upgrade" or " Upgrades") .. " jetzt|r") or (Hx.ok .. "nichts Besseres bekannt|r")))
+    for i, r in ipairs(self.rows) do
+        local pl = plan[i]
+        r.p = pl
+        r.slot:SetText(pl.slot.name)
+        local wt = {}
+        for k = 1, #pl.slot.ids do
+            local w = pl.worn[k]
+            if w then wt[#wt + 1] = QHex(w.quality) .. w.name .. "|r" .. (w.ilvl and (Hx.dim .. " " .. w.ilvl .. "|r") or "")
+            else wt[#wt + 1] = Hx.dim .. "leer|r" end
+        end
+        r.worn:SetText(table.concat(wt, Hx.dim .. "  ·  |r"))
+        if #pl.sugg == 0 then
+            r.sug:SetText(Ic("ok", 11) .. Hx.dim .. " passt für deine Stufe|r")
+        else
+            local st = {}
+            for _, c in ipairs(pl.sugg) do
+                local src = HU.GearSource(c.e)
+                st[#st + 1] = (c.now and Hx.accent or Hx.warn) .. "› " .. HU.ItemName(c.e) .. "|r" .. Hx.dim .. " · " .. src .. "|r"
+                    .. (c.now and "" or (Hx.warn .. " (ab " .. c.need .. ")|r")) .. (c.have and (Hx.ok .. " in Taschen|r") or "")
+            end
+            r.sug:SetText(table.concat(st, "   "))
+        end
+    end
+    local list = HU.QuestList(L)
+    local shown = 0
+    for i, r in ipairs(self.qrows) do
+        local e = list[i]
+        r.e = e
+        if e then
+            shown = shown + 1
+            local col = e.special and C.accent or C.accentHi
+            r.stripe:SetVertexColor(col[1], col[2], col[3], e.soon and 0.35 or 0.9)
+            r.t:SetText((e.soon and Hx.dim or "") .. e.title .. (e.soon and "|r" or ""))
+            r.rw:SetText(e.reward or "")
+            local z = HU.Zone(e.zone) or e.where
+            local st = e.inLog and (Hx.ok .. "im Questlog|r") or (e.soon and (Hx.warn .. "ab Stufe " .. (e.from or "?") .. "|r") or (e.info and (Hx.dim .. "noch unbestätigt|r") or ""))
+            r.z:SetText((z and (Hx.dim .. z .. "|r") or "") .. ((z and st ~= "") and Hx.dim .. "  ·  |r" or "") .. st)
+            r:Show()
+        else
+            r:Hide()
+        end
+    end
+    self.qn:SetText(#list > Q_MAX and (Q_MAX .. " von " .. #list) or (#list > 0 and tostring(#list) or ""))
+    self.none:SetShown(shown == 0)
+    local anyHidden = HU.db().qHide and next(HU.db().qHide) ~= nil
+    self.reset:SetShown(anyHidden and true or false)
+end
+
+---------------------------------------------------------------------------
 -- Ausruestung (Tabelle aus Warri, Rolle "hunter")
 ---------------------------------------------------------------------------
 HU.Gear = TK.UI.NewGear("hunter")
@@ -488,6 +690,7 @@ table.insert(TK.UI.GEARS, HU.Gear)
 function HU.Changed()
     if D.panel and D.panel:IsVisible() then D:Refresh() end
     if G.panel and G.panel:IsVisible() then G:Refresh() end
+    if LV.panel and LV.panel:IsVisible() then LV:Refresh() end
 end
 
 ns.Suite:RegisterModule({
@@ -498,6 +701,15 @@ ns.Suite:RegisterModule({
     desc = "Dein Jäger: was jetzt wichtig ist, Begleiter, Munition, Ablauf im Kampf, Upgrades",
     create = function(p) D:Create(p) end,
     onShow = function() TK.Dirty() HU.Dirty() D:Refresh() end,
+})
+
+ns.Suite:RegisterModule({
+    id = "jaegerlvl",
+    name = "Leveln",
+    parent = "jaeger",
+    desc = "Bessere Teile für deine Stufe (mit Quest, Dungeon und Gebiet) und besondere Quests für Jäger",
+    create = function(p) LV:Create(p) end,
+    onShow = function() HU.Dirty() LV:Refresh() end,
 })
 
 ns.Suite:RegisterModule({

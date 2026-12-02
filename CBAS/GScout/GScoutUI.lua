@@ -2486,7 +2486,8 @@ SlashCmdList["CBAS"] = function(msg)
     elseif cmd == "warri" or cmd == "krieger" then
         ns.Suite:Toggle("warri")
     elseif cmd == "jäger" or cmd == "jaeger" or cmd == "hunter" or cmd == "jager" then
-        ns.Suite:Toggle((rest == "gear" or rest == "ausrüstung") and "jaegergear" or ((rest == "start" or rest == "tipps" or rest == "guide") and "jaegerguide" or "jaeger"))
+        ns.Suite:Toggle((rest == "gear" or rest == "ausrüstung") and "jaegergear" or ((rest == "start" or rest == "tipps" or rest == "guide") and "jaegerguide")
+            or ((rest == "leveln" or rest == "level" or rest == "quests" or rest == "quest") and "jaegerlvl") or "jaeger")
     elseif cmd == "hud" or cmd == "overlay" then
         local h = ns.Tank.HUD.db()
         h.on = not h.on

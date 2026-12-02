@@ -322,7 +322,11 @@ function HU.Coach()
                 add(42, "info", "ammo", "Munition: " .. a.count .. " Schuss", "Reicht noch eine Weile. Für einen Dungeon lieber 1000 oder mehr.")
             end
         end
-        if w.minLevel and L - w.minLevel >= 10 and L < 60 then
+        local lp = HU.LevelPlan and L < 60 and HU.LevelPlan(L)
+        local rs = lp and lp[1] and lp[1].slot.key == "ranged" and lp[1].sugg[1]
+        if rs and rs.now then
+            add(66, "warn", "weaponnew", "Bessere Fernkampfwaffe: " .. HU.ItemName(rs.e), "Die Fernkampfwaffe ist dein wichtigstes Teil. Holen: " .. HU.GearSource(rs.e) .. "." .. (rs.have and " Liegt schon in deinen Taschen – anlegen!" or "") .. " Alle Vorschläge: Jäger › Leveln.")
+        elseif w.minLevel and L - w.minLevel >= 10 and L < 60 then
             add(62, "warn", "weaponold", "Fernkampfwaffe ist alt (Stufe " .. w.minLevel .. ")", "Die Fernkampfwaffe ist dein wichtigstes Teil – Bogen-DPS zählt mehr als jeder Wert auf der Rüstung. Schau im Auktionshaus nach einer Waffe um Stufe " .. math.max(1, L - 3) .. "–" .. L .. ".")
         end
     end
@@ -336,7 +340,9 @@ function HU.Coach()
     if L >= 10 then
         local tame = HU.Known(1515)
         if tame == false then
-            add(94, "bad", "pet", "Hol dir deinen Begleiter", "Ab Stufe 10 gibt dir der Jägerlehrer die Quest „Zähmen“. Danach kämpft ein Tier für dich, hält Gegner fest und macht viel Schaden.")
+            local ti = HU.TameInfo and HU.TameInfo()
+            add(94, "bad", "pet", "Hol dir deinen Begleiter (Quest „Taming the Beast“)", "Ab Stufe 10 gibt dir der Jägerlehrer die Zähm-Quest. Danach kämpft ein Tier für dich, hält Gegner fest und macht viel Schaden."
+                .. (ti and (" Start: " .. ti.where .. ". Tiere: " .. ti.beasts .. ".") or ""))
         elseif pet.has and pet.dead then
             add(92, "bad", "pet", "Begleiter ist tot", "Mit „Tier wiederbeleben“ holst du ihn zurück (außerhalb des Kampfes).")
         elseif not pet.has then
@@ -390,6 +396,16 @@ function HU.Coach()
             if not (GetInventoryItemLink and one(GetInventoryItemLink, "player", sid)) then empty = empty + 1 end
         end
         if empty > 0 then add(26, "info", "empty", empty .. (empty == 1 and " Platz leer" or " Plätze leer") .. " (Hals, Ringe, Schmuck, Umhang)", "Auch grüne Teile mit Beweglichkeit sind ein Gewinn. Günstig im Auktionshaus.") end
+    end
+    if HU.LevelPlan and L < 60 then
+        local lp, nNow = HU.LevelPlan(L)
+        local others = 0
+        for _, p in ipairs(lp) do
+            if p.slot.key ~= "ranged" then for _, c in ipairs(p.sugg) do if c.now then others = others + 1 end end end
+        end
+        if others > 0 then
+            add(46, "info", "lvlgear", others .. (others == 1 and " Upgrade" or " Upgrades") .. " für deine Stufe", "Teile aus Quests und Dungeons, die besser sind als deine – mit Quest-Namen und Gebiet unter Jäger › Leveln.")
+        end
     end
     if #out == 0 then add(10, "ok", "ok", "Alles bereit", "Munition, Begleiter, Aspekt und Ausrüstung passen. Gute Jagd!") end
     table.sort(out, function(x, y) return x.prio > y.prio end)
@@ -523,10 +539,11 @@ function HU.HomeRow()
     cache, cacheT = r, now
     return r
 end
-function HU.Dirty() cache = nil end
+function HU.Dirty() cache = nil; if HU.LevelPlanDirty then HU.LevelPlanDirty() end end
 
+local pend
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "TRAINER_SHOW", "UNIT_PET", "PLAYER_LEVEL_UP", "UNIT_HAPPINESS", "PET_UI_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED" }) do
+for _, e in ipairs({ "TRAINER_SHOW", "UNIT_PET", "PLAYER_LEVEL_UP", "UNIT_HAPPINESS", "PET_UI_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "QUEST_LOG_UPDATE" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 ns.TimeFrame(ev, "Hunter")
@@ -540,6 +557,9 @@ ev:SetScript("OnEvent", function(_, e, ...)
     elseif e == "UNIT_PET" and ... ~= "player" then
         return
     end
-    HU.Dirty()
-    if HU.Changed then HU.Changed() end
+    -- haeufige Ereignisse gebuendelt (hoechstens alle 0,5 s neu zeichnen)
+    if pend then return end
+    pend = true
+    local function go() pend = nil; HU.Dirty(); if HU.Changed then HU.Changed() end end
+    if C_Timer and C_Timer.After then C_Timer.After(0.5, go) else go() end
 end)

@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.41.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.42.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -435,6 +435,22 @@ JÄGER (neu in 2.41.0, /crap jäger, /crap jäger start, /crap jäger gear)
   · Rechts die Puppe (unter 60 Rahmen nach Qualität und Ø-Gegenstandsstufe,
     auf 60 BiS-Ränge) und "Bereit?" (Aspekt, Begleiter, Munition, Köcher,
     Ausrüstung).
+- Jäger › Leveln (neu in 2.42.0, /crap jäger leveln):
+  · Links "Ausrüstung für Stufe X": je Platz (Fernkampf zuerst) dein Teil und
+    ein besseres für deine Stufe – mit Quest-Namen und Gebiet bzw. Dungeon und
+    Boss, getrennt nach Allianz/Horde. Verglichen wird die Gegenstandsstufe;
+    gelb = bald (ab Stufe X), "in Taschen" = schon da, nur anlegen.
+  · Rechts "Quests für dich": die Zähm-Quest "Taming the Beast" mit Lehrer-Ort
+    und den drei Tieren deiner Rasse, Quests, deren Belohnung für dich ein
+    Upgrade ist, und ab 50/55/60 die besonderen Jäger-Quests (Stufe-50-Quest,
+    Tier-0,5-Reihe, In Dreams, Voone's Vice Grips, Blackhand's Breadth,
+    Beastslayer's Trident, Pix Xizzix, Rhok'delar). "im Questlog" erscheint,
+    wenn der (englische) Name im Questlog steht. x = ausblenden.
+  · In "Nächste Schritte" stehen jetzt die konkrete bessere Fernkampfwaffe
+    samt Fundort, die Zähm-Quest mit Ort und die Zahl der Upgrades; Klick auf
+    einen Punkt öffnet die passende Ansicht.
+  · Quelle: timesaver.gg (Forever Leveling-Gear, Stufe 5–55), Icy Veins
+    (Jäger-Klassenquests), conquestcapped (Pre-Raid-Quests).
 - Jäger › Erste Schritte: alle wichtigen Fähigkeiten nach Gruppen (Schaden,
   Begleiter, Kontrolle & Überleben, Aspekte) – grün gelernt, gelb jetzt
   beim Lehrer holen, grau später (Lernstufen wie in Classic; ob du sie
@@ -850,7 +866,7 @@ BEFEHLE
 /crap tank            Warri › Tank (/crap tank gear = Tank-Ausrüstung)
 /crap fury            Warri › Fury (/crap fury gear = Fury-Ausrüstung)
 /crap hud             Tank-Overlay an/aus
-/crap jäger           Jäger-Übersicht (start = Erste Schritte, gear = Ausrüstung)
+/crap jäger           Jäger-Übersicht (leveln, start = Erste Schritte, gear = Ausrüstung)
 /crap warri check     Daten-Check zum Kopieren
 /crap raidscan        nächster Raid-Scan-Schritt
 /crap 60              nächster 60er-Gebiets-Scan
