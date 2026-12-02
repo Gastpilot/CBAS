@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.38.2 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.38.3 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -609,6 +609,11 @@ GSCOUT-ANSICHT (neu gestaltet seit 2.38.0)
   diese zeigen, nochmal = alle): Alle Gilden · Rekrutieren jetzt (7 Tage) ·
   Suchen <deine Klasse> (30 Tage; leuchtet, wenn es Treffer gibt) · Neu seit
   gestern · Favoriten (inkl. bewertete).
+  Sucht ihr zu zweit (z. B. Krieger + Magier): Rechtsklick auf die Kachel
+  "Suchen ..." oder Einstellungen > GScout > "Wir suchen eine Gilde als" und
+  beide Klassen wählen. Die Kachel heißt dann "Suchen euch" und zählt Gilden,
+  die eine eurer Klassen suchen; auch die Spalte "Sucht" zeigt eure Klassen
+  zuerst. Nichts gewählt = Klasse des eingeloggten Chars.
 - Darunter Suche und Filter-Chips (Rekrutiert, Meine Fraktion, Ohne
   Blacklist, High Performer, Ohne Mini) und rechts die Instanz-Auswahl.
 - Liste: farbiger Streifen links = Blacklist (rot), Favorit (gold),

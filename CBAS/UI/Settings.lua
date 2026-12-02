@@ -36,6 +36,8 @@ local CATS = {
     },
     {
         id = "gscout", name = "GScout",
+        { section = "Wir suchen eine Gilde als" },
+        { build = function(page, y) return Settings.ClassBlock(page, y) end },
         { section = "Datensammlung" },
         { key = "chatScan", label = "Chat nach Gildenwerbung durchsuchen", desc = "Erkennt Rekrutierungs-Nachrichten und legt die Gilde samt Loot-System und Raidtagen an." },
         { key = "nameplates", label = "Namensplaketten mitlesen", desc = "Gilden von Spielern um dich herum werden nebenbei gespeichert." },
@@ -192,6 +194,32 @@ function Settings.VersionBlock(page, y)
     box:SetPoint("TOPLEFT", 0, y)
     box:SetSize(CW, 104)
     return y - 116
+end
+
+-- Klassen fuer die GScout-Kachel "Suchen ..." (seit 2.38.3)
+function Settings.ClassBlock(page, y)
+    local T = ns.T
+    local p = Settings.panel
+    p.classChips = {}
+    local x = 0
+    for _, c in ipairs(ns.UI.CLASS_FILES) do
+        local name = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[c]) or c
+        local chip = T.Chip(page, name)
+        chip:SetPoint("TOPLEFT", x, y)
+        chip.cls = c
+        chip:SetScript("OnClick", function(cb) ns.UI.ToggleMyClass(cb.cls); Settings.Show(p) end)
+        x = x + chip:GetWidth() + 6
+        p.classChips[#p.classChips + 1] = chip
+    end
+    local d = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    d:SetPoint("TOPLEFT", 0, y - 28)
+    d:SetWidth(CW)
+    d:SetJustifyH("LEFT")
+    d:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
+    d:SetText("Die GScout-Kachel „Suchen …“ und die Spalte „Sucht“ achten auf diese Klassen – z. B. Krieger + Magier, wenn ihr zu zweit sucht. Nichts gewählt = Klasse des eingeloggten Chars. Auch per Rechtsklick auf die Kachel.")
+    Settings.widths = Settings.widths or {}
+    table.insert(Settings.widths, d)
+    return y - 62
 end
 
 function Settings.PartnerBlock(page, y)
@@ -355,6 +383,10 @@ function Settings.Show(p)
     for _, cb in ipairs(p.checks) do
         if cb.key then cb:SetChecked(ns.db.settings[cb.key] and true or false)
         elseif cb.get then cb:SetChecked(cb.get() and true or false) end
+    end
+    if p.classChips and ns.UI and ns.UI.MyClasses then
+        local set = ns.UI.MyClasses()
+        for _, chip in ipairs(p.classChips) do chip:SetChecked(set[chip.cls] and true or false) end
     end
     if p.stats then
         local g, m = 0, 0

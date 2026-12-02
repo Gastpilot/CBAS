@@ -64,10 +64,10 @@ end
 function UI.WantedIcons(g, max)
     if not g.wanted or not next(g.wanted) then return nil end
     local stale = (g.wantedTime or 0) < time() - 30 * 86400
-    local _, my = UnitClass("player")
+    local mine = UI.MyClasses()
     local list = {}
-    if my and g.wanted[my] then list[1] = my end
-    for _, w in ipairs(CLASS_ORDER) do if g.wanted[w] and w ~= my then list[#list + 1] = w end end
+    for _, w in ipairs(CLASS_ORDER) do if g.wanted[w] and mine[w] then list[#list + 1] = w end end
+    for _, w in ipairs(CLASS_ORDER) do if g.wanted[w] and not mine[w] then list[#list + 1] = w end end
     max = max or 4
     local out = {}
     for i = 1, math.min(#list, max) do out[i] = Icon(list[i], stale) end
@@ -108,9 +108,8 @@ local function SortValue(e, key)
     if key == "wanted" then
         -- sucht meine Klasse (frisch) zuerst, dann nach Aktualitaet
         if not g.wanted or not next(g.wanted) then return 0 end
-        local _, my = UnitClass("player")
         local fresh = (g.wantedTime or 0) >= time() - 30 * 86400
-        return ((my and g.wanted[my] and fresh) and 1e10 or 0) + (g.wantedTime or 0)
+        return ((fresh and UI.WantsMe(g)) and 1e10 or 0) + (g.wantedTime or 0)
     end
     if key == "inst" then
         local f = UI.instFilter
@@ -282,7 +281,7 @@ local function DetailWidth(w) return math.max(300, math.min(480, math.floor(w * 
 UI.QUICK = {
     { key = "all", label = "Alle Gilden", tip = "Alle gespeicherten Gilden (Filter darunter gelten weiter)." },
     { key = "hot", label = "Rekrutieren jetzt", tip = "Gilden mit Rekrutierungsnachricht in den letzten 7 Tagen." },
-    { key = "me", label = "Suchen dich", tip = "Gilden, die in den letzten 30 Tagen deine Klasse gesucht haben." },
+    { key = "me", label = "Suchen dich", tip = "Gilden, die in den letzten 30 Tagen eine eurer Klassen gesucht haben." },
     { key = "new", label = "Neu seit gestern", tip = "Gilden, die CBAS in den letzten 24 Std. zum ersten Mal gesehen hat." },
     { key = "fav", label = "Favoriten", tip = "Favoriten und Gilden, die du bewertet hast." },
 }
@@ -293,10 +292,62 @@ function UI.MyClass()
     return c
 end
 
+-- Als welche Klassen sucht ihr eine Gilde? (seit 2.38.3: frei waehlbar, z. B. Krieger + Magier im Duo)
+-- settings.gsClasses = { MAGE = true, WARRIOR = true }; leer = Klasse des eingeloggten Chars
+UI.CLASS_FILES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+function UI.MyClasses()
+    local st = ns.db and ns.db.settings
+    local set = st and st.gsClasses
+    if set and next(set) then return set, false end
+    local c = UI.MyClass()
+    return c and { [c] = true } or {}, true
+end
+function UI.MyClassList()
+    local set = UI.MyClasses()
+    local l = {}
+    for _, c in ipairs(UI.CLASS_FILES) do if set[c] then l[#l + 1] = c end end
+    return l
+end
+function UI.ToggleMyClass(c)
+    local st = ns.db.settings
+    local set, auto = UI.MyClasses()
+    if auto then
+        st.gsClasses = {}
+        for k in pairs(set) do st.gsClasses[k] = true end
+    end
+    if st.gsClasses[c] then st.gsClasses[c] = nil else st.gsClasses[c] = true end
+    if not next(st.gsClasses) then st.gsClasses = nil end
+    UI.offset = 0
+    if UI.frame then UI:Refresh() end
+end
+-- sucht diese Gilde eine eurer Klassen?
+function UI.WantsMe(g)
+    if not g.wanted then return false end
+    for c in pairs(UI.MyClasses()) do if g.wanted[c] then return true end end
+    return false
+end
+
+function UI:ShowClassMenu(owner)
+    if not (MenuUtil and MenuUtil.CreateContextMenu) then
+        ns.Suite:Toggle("settings")
+        if ns.Settings and ns.Settings.SelectCat then ns.Settings.SelectCat("gscout") end
+        return
+    end
+    MenuUtil.CreateContextMenu(owner, function(_, root)
+        root:CreateTitle("Wir suchen eine Gilde als ...")
+        for _, c in ipairs(UI.CLASS_FILES) do
+            root:CreateCheckbox(ClassColor(c) .. ClassName(c) .. "|r", function() return UI.MyClasses()[c] and true or false end,
+                function() UI.ToggleMyClass(c) end)
+        end
+        root:CreateDivider()
+        root:CreateButton("Nur eingeloggter Char", function() ns.db.settings.gsClasses = nil; UI:Refresh() end)
+    end)
+end
+
 function UI.QuickMatch(key, g, my, now)
     if key == "hot" then return ns.IsRecruiting(g, 7) and true or false end
     if key == "me" then
-        return (my and g.wanted and g.wanted[my] and (g.wantedTime or 0) >= now - 30 * 86400) and true or false
+        return ((g.wantedTime or 0) >= now - 30 * 86400 and UI.WantsMe(g)) and true or false
     end
     if key == "new" then return (g.firstSeen or 0) > now - 86400 end
     if key == "fav" then return (g.favorite or (g.rating or 0) > 0) and true or false end
@@ -349,12 +400,19 @@ function UI:CreateKPIs(f)
             ic:SetPoint("TOPRIGHT", -10, -10)
             b.icon = ic
         end
-        b:SetScript("OnClick", function() UI:SetQuick(q.key) end)
+        b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        b:SetScript("OnClick", function(s, button)
+            if button == "RightButton" and q.key == "me" then UI:ShowClassMenu(s) return end
+            UI:SetQuick(q.key)
+        end)
         b:SetScript("OnEnter", function(s)
             if not s.active then T.Box(s, { 1, 1, 1, 0.06 }, C.lineHi) end
             GameTooltip:SetOwner(s, "ANCHOR_BOTTOM")
             GameTooltip:SetText(q.key == "me" and ("Suchen " .. (UI.myClassName or "dich")) or q.label, 1, 1, 1)
             GameTooltip:AddLine(q.tip, C.dim[1], C.dim[2], C.dim[3], true)
+            if q.key == "me" then
+                GameTooltip:AddLine("Rechtsklick: Klassen wählen (z. B. Krieger + Magier, wenn ihr zu zweit sucht)", C.accentHi[1], C.accentHi[2], C.accentHi[3], true)
+            end
             GameTooltip:AddLine(s.active and "Klick: Filter aufheben" or "Klick: nur diese zeigen", C.accentHi[1], C.accentHi[2], C.accentHi[3])
             GameTooltip:Show()
         end)
@@ -394,17 +452,25 @@ end
 function UI:UpdateKPIs()
     if not self.kpis then return end
     local c = self.quickCount or {}
-    local my = UI.MyClass()
-    self.myClassName = my and ClassName(my) or nil
+    local myList = UI.MyClassList()
+    local my = myList[1]
+    local names = {}
+    for _, c in ipairs(myList) do names[#names + 1] = ClassName(c) end
+    self.myClassName = #names > 0 and table.concat(names, " + ") or nil
     for _, b in ipairs(self.kpis) do
         b.count = c[b.key] or 0
         b.num:SetText(tostring(b.count))
         b.active = (self.quick or "all") == b.key
         if b.key == "me" then
-            b.lbl:SetText(ns.T.Upper("Suchen " .. (self.myClassName or "dich")))
-            b.icon:SetText(my and Icon(my) or "")
-            local cc = my and RAID_CLASS_COLORS and RAID_CLASS_COLORS[my]
-            if cc and cc.r and b.count > 0 then b.num:SetTextColor(cc.r, cc.g, cc.b) else b.num:SetTextColor(1, 1, 1) end
+            -- eine Klasse: "SUCHEN MAGIER"; mehrere: "SUCHEN EUCH" + alle Symbole
+            b.lbl:SetText(ns.T.Upper(#myList > 1 and "Suchen euch" or ("Suchen " .. (self.myClassName or "dich"))))
+            local ic = {}
+            for _, c in ipairs(myList) do ic[#ic + 1] = Icon(c) end
+            b.icon:SetText(table.concat(ic, ""))
+            local cc = #myList == 1 and RAID_CLASS_COLORS and RAID_CLASS_COLORS[my]
+            if b.count > 0 and cc and cc.r then b.num:SetTextColor(cc.r, cc.g, cc.b)
+            elseif b.count > 0 and #myList > 1 then b.num:SetTextColor(ns.T.C.accentHi[1], ns.T.C.accentHi[2], ns.T.C.accentHi[3])
+            else b.num:SetTextColor(1, 1, 1) end
         elseif b.key == "hot" then
             if b.count > 0 then b.num:SetTextColor(ns.T.C.ok[1], ns.T.C.ok[2], ns.T.C.ok[3]) else b.num:SetTextColor(1, 1, 1) end
         end
