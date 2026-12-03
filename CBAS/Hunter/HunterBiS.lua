@@ -21,7 +21,7 @@ local L = {
         { 3, 22150, "Beads of Ogre Might", "Falrin's Vendetta" },
     },
     shoulder = {
-        { 5, 272106, "Darkspear Epaulets", "Exalted with Darkspear Raiders" },
+        { 5, 272106, "Darkspear Epaulets", "Exalted with Darkspear Raiders", "H" },
         { 4, 12927, "Truestrike Shoulders", "Pyroguard Emberseer" },
         { 4, 226884, "Beastmaster's Mantle", "Tier 0.5 Questline" },
         { 3, 15051, "Black Dragonscale Shoulders", "Leatherworking" },

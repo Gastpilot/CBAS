@@ -47,10 +47,10 @@ local G = {
     { 10, "main", "H", 4939, "Steady Bastard Sword", "Q", "Skull Rock", "Durotar" },
     { 10, "ranged", "H", 3079, "Skorn's Rifle", "Q", "The Demon Scarred Cloak", "Mulgore" },
     -- Stufe 15
-    { 15, "neck", nil, 270227, "Ephemeral Choker", "D", "Faldrim Anvilmar", "The Hall of Thanes" },
-    { 15, "back", nil, 271097, "Spiritwraith Drape", "D", "Faldrim Anvilmar", "The Hall of Thanes" },
-    { 15, "hands", nil, 270231, "Flamefist Grips", "D", "Magmatus", "The Hall of Thanes" },
-    { 15, "legs", nil, 270260, "Direhammer Leggings", "D", "Durgen Dirgehammer", "The Hall of Thanes" },
+    { 15, "neck", "A", 270227, "Ephemeral Choker", "D", "Faldrim Anvilmar", "The Hall of Thanes" },
+    { 15, "back", "A", 271097, "Spiritwraith Drape", "D", "Faldrim Anvilmar", "The Hall of Thanes" },
+    { 15, "hands", "A", 270231, "Flamefist Grips", "D", "Magmatus", "The Hall of Thanes" },
+    { 15, "legs", "A", 270260, "Direhammer Leggings", "D", "Durgen Dirgehammer", "The Hall of Thanes" },
     { 15, "main", "A", 6094, "Piercing Axe", "Q", "Red Silk Bandanas", "The Deadmines" },
     { 15, "ranged", "A", 279894, "Calibrated Blunderbuss", "Q", "Old Ironforge Incursion", "The Hall of Thanes" },
     { 15, "back", "H", 286744, "Thrice-Stitched Flesh", "Q", "Rear Guard Patrol", "Tirisfal Glades" },
@@ -71,10 +71,10 @@ local G = {
     { 20, "waist", nil, 10412, "Belt of the Fang", "D", "Lady Anacondra", "Wailing Caverns" },
     { 20, "legs", nil, 10410, "Leggings of the Fang", "D", "Lord Cobrahn", "Wailing Caverns" },
     { 20, "feet", nil, 10411, "Footpads of the Fang", "D", "Lord Serpentis", "Wailing Caverns" },
-    { 20, "ring", nil, 1156, "Lavishly Jeweled Ring", "D", "Gilnid", "The Deadmines" },
-    { 20, "ring", nil, 284715, "First Mate Band", "D", "Mr. Smite", "The Deadmines" },
-    { 20, "trinket", nil, 273298, "Lookie's Spyglass", "D", "Cookie", "The Deadmines" },
-    { 20, "main", nil, 5200, "Impaling Harpoon", "D", "Captain Greenskin", "The Deadmines" },
+    { 20, "ring", "A", 1156, "Lavishly Jeweled Ring", "D", "Gilnid", "The Deadmines" },
+    { 20, "ring", "A", 284715, "First Mate Band", "D", "Mr. Smite", "The Deadmines" },
+    { 20, "trinket", "A", 273298, "Lookie's Spyglass", "D", "Cookie", "The Deadmines" },
+    { 20, "main", "A", 5200, "Impaling Harpoon", "D", "Captain Greenskin", "The Deadmines" },
     { 20, "ranged", nil, 6469, "Venomstrike", "D", "Lord Serpentis", "Wailing Caverns" },
     { 20, "chest", nil, 271212, "Bloodied Chestwraps", "D", "Viktor the Vile", "Ruins of Lordaeron" },
     { 20, "ring", "H", 5351, "Bounty Hunter's Ring", "Q", "Hezrul Bloodmark", "The Barrens" },
@@ -97,7 +97,7 @@ local G = {
     { 30, "shoulder", nil, 273047, "Unstable Crystalline Shoulderpads", "M", "Unstable Sentinel", "City of Dalaran" },
     { 30, "back", "A", 271716, "Explorer's League Dustcover", "Q", "Prehistoric Prism", "Excavation Site: Wetlands" },
     { 30, "chest", nil, 273026, "Garb of Florid Feathers", "D", "Shadetooth", "Excavation Site: Wetlands" },
-    { 30, "hands", nil, 273824, "Defias Jailbreakers", "D", "Bazil Thredd", "The Stockade" },
+    { 30, "hands", "A", 273824, "Defias Jailbreakers", "D", "Bazil Thredd", "The Stockade" },
     { 30, "waist", nil, 273041, "Slitherwrap Girdle", "M", "Mana Devourer", "City of Dalaran" },
     { 30, "ring", "A", 2933, "Seal of Wrynn", "Q", "An Audience with the King", "Stormwind City" },
     { 30, "ring", nil, 6748, "Monkey Ring", "Q", "Willix the Importer", "Razorfen Kraul" },
@@ -166,6 +166,33 @@ local G = {
     { 55, "ring", nil, 18314, "Ring of Demonic Guile", "D", "Alzzin the Wildshaper", "Dire Maul" },
     { 55, "main", nil, 280056, "Flameslash Crescent", "D", "Impaan the Imprisoner", "Blackmaw Hold" },
     { 55, "ranged", nil, 12651, "Blackcrow", "D", "Shadow Hunter Vosh'gajin", "Blackrock Spire" },
+
+    -- Fernkampf-Ergaenzungen (v. a. Horde), Stufe = ab wann tragbar. ID nil = unbekannt -> Vergleich geschaetzt.
+    -- Quellen: zockify.com, 60.tools, mobalytics (Sanctum), Icy Veins, buyboost (Forever, Nov. 2026)
+    { 5, "ranged", "H", nil, "Kolkar Bow", "Q", "Lost in the Shadows", "Durotar" },
+    { 7, "ranged", "H", 4931, "Hickory Shortbow", "Q", "Securing the Lines", "Durotar" },
+    { 10, "ranged", "H", 277255, "Misplaced Shooter", "Q", "Leonid's Letter", "Tirisfal Glades" },
+    { 13, "ranged", "H", 5309, "Privateer Musket", "Q", "The Guns of Northwatch", "The Barrens" },
+    { 14, "ranged", "H", 5346, "Orcish Battle Bow", "Q", "Centaur Bracers", "The Barrens" },
+    { 18, "ranged", "H", 20437, "Outrider's Bow", "V", "Kelm Hargunth (Kriegshymnen-Ruf)", "The Barrens" },
+    { 19, "ranged", "H", 3742, "Bow of Plunder", "Q", "Dangerous!", "Hillsbrad Foothills" },
+    { 20, "ranged", "H", nil, "Cliffrunner's Aim", "Q", "The Sacred Flame", "Thousand Needles" },
+    { 28, "ranged", "H", 19561, "Outrider's Bow", "V", "Kelm Hargunth (Kriegshymnen-Ruf)", "The Barrens" },
+    { 28, "ranged", "H", nil, "Nail Spitter", "Q", "An Unholy Alliance", "Razorfen Downs" },
+    { 29, "ranged", "H", 274084, "Quilboar Blaster", "Q", "A Vengeful Fate", "Razorfen Kraul" },
+    { 29, "ranged", "A", 274084, "Quilboar Blaster", "Q", "The Crone of the Kraul", "Razorfen Kraul" },
+    { 29, "ranged", nil, 6696, "Nightstalker Bow", "D", "Blind Hunter", "Razorfen Kraul" },
+    { 34, "ranged", nil, 274293, "Spellsever Crossbow", "D", "Arcanist Doan", "Scarlet Monastery" },
+    { 35, "ranged", nil, 4110, "Master Hunter's Bow", "Q", "Big Game Hunter", "Stranglethorn Vale" },
+    { 35, "ranged", nil, 17687, "Master Hunter's Rifle", "Q", "Big Game Hunter", "Stranglethorn Vale" },
+    { 38, "ranged", "H", 19560, "Outrider's Bow", "V", "Kelm Hargunth (Kriegshymnen-Ruf)", "The Barrens" },
+    { 42, "ranged", nil, 9412, "Galgann's Fireblaster", "D", "Galgann Firehammer", "Uldaman" },
+    { 45, "ranged", nil, 17753, "Verdant Keeper's Aim", "Q", "Corruption of Earth and Seed", "Maraudon" },
+    { 48, "ranged", "H", 19559, "Outrider's Bow", "V", "Kelm Hargunth (Kriegshymnen-Ruf)", "The Barrens" },
+    { 51, "ranged", "H", 19107, "Bloodseeker", "Q", "Hero of the Frostwolf", "Alterac Valley" },
+    { 53, "ranged", nil, 18323, "Satyr's Bow", "D", "Zevrim Thornhoof", "Dire Maul" },
+    { 58, "ranged", "H", 19558, "Outrider's Bow", "V", "Kelm Hargunth (Kriegshymnen-Ruf)", "The Barrens" },
+    { 58, "ranged", nil, 22347, "Fahrad's Reloading Repeater", "Q", "The Perfect Poison", "Silithus" },
 }
 HU.LEVEL_GEAR = G
 
@@ -200,7 +227,7 @@ local ZONE_DE = {
     ["Dustwallow Marsh"] = "Düstermarschen", ["Blackrock Depths"] = "Schwarzfelstiefen", ["Searing Gorge"] = "Sengende Schlucht",
     ["The Hinterlands"] = "Hinterland", ["The Temple of Atal'Hakkar"] = "Versunkener Tempel", ["Dire Maul"] = "Düsterbruch",
     ["Blackrock Spire"] = "Schwarzfelsspitze", ["Western Plaguelands"] = "Westliche Pestländer", ["Felwood"] = "Teufelswald",
-    ["Molten Core"] = "Geschmolzener Kern",
+    ["Molten Core"] = "Geschmolzener Kern", ["Alterac Valley"] = "Alteractal", ["Silithus"] = "Silithus",
 }
 function HU.Zone(z) return z and (ZONE_DE[z] or z) or nil end
 
@@ -229,6 +256,7 @@ end
 local qlog, qlogT = nil, -99
 local asked = {}
 local function Info(id)
+    if not id then return nil end
     local r = call(GetItemInfo, id)
     if r and type(r[1]) == "string" then return { name = r[1], quality = r[3], ilvl = r[4], minLevel = r[5] } end
     if not asked[id] then
@@ -259,6 +287,7 @@ end
 HU.Worn = Worn
 
 local function InBags(id)
+    if not id then return false end
     local b = TK.Cons and TK.Cons.Bags and TK.Cons.Bags()
     return b and b.id and b.id[id] and b.id[id] > 0 or false
 end
@@ -318,7 +347,8 @@ end
 -- ist cand besser als das getragene Teil w?
 local function Better(e, w)
     if not w then return true, false end
-    if w.id == e[4] then return false, false end
+    if e[4] and w.id == e[4] then return false, false end
+    if not e[4] and w.name == e[5] then return false, false end
     local i = Info(e[4])
     if i and type(i.ilvl) == "number" and type(w.ilvl) == "number" then return i.ilvl > w.ilvl + 1, false end
     -- Werte fehlen noch: grob ueber die Stufen schaetzen
@@ -349,7 +379,7 @@ function HU.LevelPlan(level)
         local ref = empty and nil or weakest
         local cands = {}
         for _, e in ipairs(G) do
-            if e[2] == sl.key and (not e[3] or not fac or e[3] == fac) and not wornIds[e[4]] then
+            if e[2] == sl.key and (not e[3] or not fac or e[3] == fac) and not (e[4] and wornIds[e[4]]) then
                 local need = NeedLevel(e)
                 if need <= L + 5 then cands[#cands + 1] = { e = e, need = need, now = need <= L } end
             end
@@ -363,13 +393,14 @@ function HU.LevelPlan(level)
         local sugg, seen = {}, {}
         local maxN = #sl.ids
         for _, c in ipairs(cands) do
-            if not seen[c.e[4]] then
+            local sk = c.e[4] or c.e[5]
+            if not seen[sk] then
                 local better, est = Better(c.e, ref)
                 if better and (c.now or #sugg == 0) then
                     c.better, c.est = true, est
                     c.have = InBags(c.e[4])
                     sugg[#sugg + 1] = c
-                    seen[c.e[4]] = true
+                    seen[sk] = true
                     if c.now then nNow = nNow + 1 end
                     if #sugg >= maxN then break end
                 end
@@ -458,7 +489,7 @@ function HU.QuestList(level)
     for _, p in ipairs(plan) do
         for _, c in ipairs(p.sugg) do
             local g = c.e
-            local key = "g" .. g[4] .. (g[3] or "")
+            local key = "g" .. (g[4] or g[5]) .. (g[3] or "")
             if g[6] == "Q" and not c.have and not Hidden(key) and (not g[3] or not fac or g[3] == fac) then
                 out[#out + 1] = { key = key, title = g[7], zone = g[8], reward = HU.ItemName(g) .. " (" .. p.slot.name .. ")",
                     why = "Belohnung ist ein Upgrade für " .. p.slot.name .. (c.est and " (geschätzt – das Spiel lädt die Werte noch)" or "") .. ".",

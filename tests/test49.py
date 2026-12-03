@@ -73,3 +73,15 @@ ql=ev('function() return '+HU+'.QuestList(22) end')()
 print("Horde:", [q.title for q in ql.values()][:6])
 assert not any(q.title=="Underground Assault" for q in ql.values())
 assert "Donnerfels" in [q for q in ql.values() if q.key=="tame"][0].why
+assert not any(q.title in ("The Defias Brotherhood","Red Silk Bandanas") for q in ql.values())
+plan=ev('function() return ('+HU+'.LevelPlan(22)) end')()
+hr=[(c.e[5], c.e[3], c.est) for c in plan[1].sugg.values()]
+print("Horde Fernkampf 22:", hr)
+assert hr[0][0]=="Cliffrunner's Aim"
+allp=[c.e[5] for p in plan.values() for c in p.sugg.values()]
+print("Horde Vorschläge:", allp)
+assert not any(n in allp for n in ("Lavishly Jeweled Ring","Impaling Harpoon","Lookie's Spyglass")), "keine Todesminen"
+plan=ev('function() return ('+HU+'.LevelPlan(14)) end')()
+print("Horde Fernkampf 14:", [(c.e[5], c.now) for c in plan[1].sugg.values()])
+coach=[e.title for e in ev('function() return ('+HU+'.Coach()) end')().values()]
+print("Horde Coach:", coach)

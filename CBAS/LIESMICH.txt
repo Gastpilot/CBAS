@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.42.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.42.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -451,6 +451,14 @@ JÄGER (neu in 2.41.0, /crap jäger, /crap jäger start, /crap jäger gear)
     einen Punkt öffnet die passende Ansicht.
   · Quelle: timesaver.gg (Forever Leveling-Gear, Stufe 5–55), Icy Veins
     (Jäger-Klassenquests), conquestcapped (Pre-Raid-Quests).
+  · 2.42.1: Horde. Allianz-Quests und Beute aus Allianz-Dungeons (Todes-
+    minen, Verlies, Hall of Thanes) erscheinen für Horde-Jäger nicht mehr.
+    Neu dazu die Horde-Fernkampfwaffen (Kolkar Bow, Hickory Shortbow,
+    Misplaced Shooter, Privateer Musket, Orcish Battle Bow, Bow of Plunder,
+    Cliffrunner's Aim, Nail Spitter, Quilboar Blaster, Bloodseeker) und
+    die Outrider's Bows (Kelm Hargunth, Brachland) sowie Waffen für beide
+    Fraktionen (Master Hunter's Bow/Rifle, Verdant Keeper's Aim, Fahrad's
+    Reloading Repeater, Dungeon-Bögen). Darkspear Epaulets = nur Horde.
 - Jäger › Erste Schritte: alle wichtigen Fähigkeiten nach Gruppen (Schaden,
   Begleiter, Kontrolle & Überleben, Aspekte) – grün gelernt, gelb jetzt
   beim Lehrer holen, grau später (Lernstufen wie in Classic; ob du sie
