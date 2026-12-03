@@ -382,6 +382,7 @@ local function MakeRow(p, i)
 end
 
 function H:Create(p)
+    p.cbasOwnReveal = true   -- eigenes Einblenden der Zeilen
     if self.panel then return end
     self.panel = p
     local C = T().C

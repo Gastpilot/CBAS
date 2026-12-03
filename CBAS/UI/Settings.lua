@@ -22,6 +22,9 @@ local CATS = {
         id = "general", name = "Allgemein",
         { section = "Fenster" },
         { build = function(page, y) return Settings.WindowBlock(page, y) end },
+        { label = "Ansichten animiert aufbauen", desc = "Beim Öffnen einer Ansicht blenden die Bereiche von oben nach unten ein – wie in der Lage. Aus = sofort alles da.",
+          get = function() return not S().noAnim end,
+          set = function(v) S().noAnim = (not v) and true or nil end },
         { label = "Minimap-Knopf anzeigen", desc = "Das Einhorn am Kartenrand: Linksklick öffnet CBAS, Rechtsklick zeigt das Schnellmenü.",
           get = function() return not S().minimapHide end,
           set = function(v) if ns.Standards then ns.Standards.SetMinimap(v) end end },
@@ -349,10 +352,10 @@ end
 ---------------------------------------------------------------------------
 -- Aufbau
 ---------------------------------------------------------------------------
-local function BuildPage(p, cat)
+local function BuildPage(p, cat, x)
     local T = ns.T
     local page = CreateFrame("Frame", nil, p)
-    page:SetPoint("TOPLEFT", CX, 0)
+    page:SetPoint("TOPLEFT", x or CX, 0)
     page:SetPoint("BOTTOMRIGHT", -16, 0)
     page:Hide()
     local y = TOPY
@@ -381,7 +384,31 @@ local function BuildPage(p, cat)
     return page
 end
 
+-- Bereiche, die seit 2.46.0 im eigenen Reiter stehen (Unterpunkt "Einstellungen")
+Settings.TAB = { gscout = "gscout", geier = "geier", flipper = "flipper", mage = "mage", tank = "warri", hunter = "jaeger" }
+Settings.TAB_ORDER = { "gscout", "geier", "flipper", "mage", "tank", "hunter" }
+function Settings.Cat(id)
+    for _, c in ipairs(CATS) do if c.id == id then return c end end
+end
+function Settings.TabId(catId) return Settings.TAB[catId] and ("set_" .. Settings.TAB[catId]) or nil end
+
+-- Einstellungen eines Bereichs als eigene Ansicht im Reiter
+function Settings.CreateTab(p, catId)
+    local cat = Settings.Cat(catId)
+    p.checks, p.cx, p.isTab = {}, 24, true
+    if not cat then return end
+    local oldP, oldW = Settings.panel, Settings.widths
+    Settings.panel, Settings.widths = p, {}
+    local ok, page = pcall(BuildPage, p, cat, p.cx)
+    p.widths = Settings.widths
+    Settings.panel, Settings.widths = oldP, oldW
+    if ok and page then page:Show(); p.page = page end
+end
+
 function Settings.SelectCat(id)
+    -- in einen Reiter umgezogen: dorthin springen
+    local tab = Settings.TabId(id)
+    if tab and ns.Suite.panels and ns.Suite.panels[tab] then ns.Suite:Select(tab); return end
     local p = Settings.panel
     if not p or not p.pages[id] then id = "general" end
     for cid, page in pairs(p.pages) do page:SetShown(cid == id) end
@@ -402,25 +429,40 @@ function Settings.Create(p)
     sep:SetPoint("TOPLEFT", CX - 18, TOPY)
     sep:SetPoint("BOTTOMLEFT", CX - 18, 14)
     local y = TOPY
+    local oldW = Settings.widths
+    Settings.widths = {}
     for _, cat in ipairs(CATS) do
-        local b = ns.Suite.NavItem(p, cat.name, nil, true)
-        b:SetWidth(CX - 40)
-        b:SetPoint("TOPLEFT", 14, y)
-        b:SetScript("OnClick", function() Settings.SelectCat(cat.id) end)
-        p.catBtns[cat.id] = b
-        y = y - 26
-        p.pages[cat.id] = BuildPage(p, cat)
+        if not Settings.TAB[cat.id] then
+            local b = ns.Suite.NavItem(p, cat.name, nil, true)
+            b:SetWidth(CX - 40)
+            b:SetPoint("TOPLEFT", 14, y)
+            b:SetScript("OnClick", function() Settings.SelectCat(cat.id) end)
+            p.catBtns[cat.id] = b
+            y = y - 26
+            p.pages[cat.id] = BuildPage(p, cat)
+        end
     end
-    Settings.SelectCat(ns.db and ns.db.settings.lastSettingsCat or "general")
+    p.widths = Settings.widths
+    Settings.widths = oldW
+    -- Hinweis: Modul-Einstellungen stehen im Reiter
+    local hint = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("TOPLEFT", 22, y - 14)
+    hint:SetWidth(CX - 50)
+    hint:SetJustifyH("LEFT")
+    hint:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
+    hint:SetText("Einstellungen von GScout, Geierwacht, Flipper, Mage, Warri und Jäger findest du im jeweiligen Reiter unter „Einstellungen“.")
+    p.tabHint = hint
+    local last = ns.db and ns.db.settings.lastSettingsCat
+    Settings.SelectCat((last and p.pages[last]) and last or "general")
 end
 
 local function UpdateSizeLabel(p)
-    if p and p.sizeLbl and ns.Suite.frame then
-        p.sizeLbl:SetText(string.format("%d %%", math.floor((ns.Suite.frame:GetScale() or 1) * 100 + 0.5)))
+    if p and rawget(p, "sizeLbl") and ns.Suite.frame then
+        rawget(p, "sizeLbl"):SetText(string.format("%d %%", math.floor((ns.Suite.frame:GetScale() or 1) * 100 + 0.5)))
     end
-    if p and p.whLbl and ns.Suite.frame then
+    if p and rawget(p, "whLbl") and ns.Suite.frame then
         local f = ns.Suite.frame
-        p.whLbl:SetText(string.format("%d × %d", rawget(f, "_cbasW") or ns.Suite.MINW, rawget(f, "_cbasH") or ns.Suite.MINH))
+        rawget(p, "whLbl"):SetText(string.format("%d × %d", rawget(f, "_cbasW") or ns.Suite.MINW, rawget(f, "_cbasH") or ns.Suite.MINH))
     end
 end
 function ns.Suite:OnScaleChanged() UpdateSizeLabel(Settings.panel) end
@@ -428,45 +470,46 @@ function ns.Suite:OnSizeChanged() UpdateSizeLabel(Settings.panel) end
 
 -- Breite der Inhaltsspalte folgt dem Fenster (Erklaerzeilen umbrechen spaeter)
 function Settings.Resize(p, w, h)
-    local cw = math.max(CW, w - CX - 30)
-    for _, cb in ipairs(p.toggles or {}) do
+    local cw = math.max(CW, w - (rawget(p, "cx") or CX) - 30)
+    for _, cb in ipairs(rawget(p, "toggles") or {}) do
         if cb.desc then cb.desc:SetWidth(cw - 44) end
         if cb.SetHitRectInsets then cb:SetHitRectInsets(0, -(cw - 30), -4, -4) end
     end
-    for _, fs in ipairs(Settings.widths or {}) do fs:SetWidth(cw) end
-    if p.partnerEdit then p.partnerEdit:SetWidth(cw - 10) end
-    if p.stats then p.stats:SetWidth(cw) end
+    for _, fs in ipairs(rawget(p, "widths") or {}) do fs:SetWidth(cw) end
+    if rawget(p, "partnerEdit") then rawget(p, "partnerEdit"):SetWidth(cw - 10) end
+    if rawget(p, "stats") then rawget(p, "stats"):SetWidth(cw) end
 end
 
 function Settings.Show(p)
     p = p or Settings.panel
     if not p then return end
+    if rawget(p, "isTab") and rawget(p, "page") then rawget(p, "page"):Show() end
     UpdateSizeLabel(p)
     if ns.Version then ns.Version.UpdateSettings() end
     if ns.ChatFlags then ns.ChatFlags.UpdateSettings() end
-    if p.partnerEdit and not p.partnerEdit:HasFocus() then
+    if rawget(p, "partnerEdit") and not rawget(p, "partnerEdit"):HasFocus() then
         local names = {}
         for _, f in ipairs((ns.Layer and ns.Layer.Partners()) or {}) do names[#names + 1] = ns.SplitName(f) end
-        p.partnerEdit:SetText(table.concat(names, ", "))
+        rawget(p, "partnerEdit"):SetText(table.concat(names, ", "))
     end
-    if p.bgSoundLbl and ns.BGAlarm then
-        p.bgSoundLbl:SetText(ns.BGAlarm.BackgroundSoundOn() and "|cff7fd88fist erlaubt|r" or "|cffff8f8fist aus|r")
+    if rawget(p, "bgSoundLbl") and ns.BGAlarm then
+        rawget(p, "bgSoundLbl"):SetText(ns.BGAlarm.BackgroundSoundOn() and "|cff7fd88fist erlaubt|r" or "|cffff8f8fist aus|r")
     end
     for _, cb in ipairs(p.checks) do
         if cb.key then cb:SetChecked(ns.db.settings[cb.key] and true or false)
         elseif cb.get then cb:SetChecked(cb.get() and true or false) end
     end
-    if p.classChips and ns.UI and ns.UI.MyClasses then
+    if rawget(p, "classChips") and ns.UI and ns.UI.MyClasses then
         local set = ns.UI.MyClasses()
-        for _, chip in ipairs(p.classChips) do chip:SetChecked(set[chip.cls] and true or false) end
+        for _, chip in ipairs(rawget(p, "classChips")) do chip:SetChecked(set[chip.cls] and true or false) end
     end
-    if p.stats then
+    if rawget(p, "stats") then
         local g, m = 0, 0
         for _, gg in pairs(ns.db.guilds) do
             g = g + 1
             m = m + (gg.memberCount or 0)
         end
-        p.stats:SetText(string.format("%d Gilden  ·  %d Spieler\n|cff8f949fRegion %s  ·  Server %s|r",
+        rawget(p, "stats"):SetText(string.format("%d Gilden  ·  %d Spieler\n|cff8f949fRegion %s  ·  Server %s|r",
             g, m, ns.region or "?", ns.ServerName()))
     end
 end

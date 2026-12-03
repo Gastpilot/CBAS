@@ -252,7 +252,7 @@ local DESC = {
     geier = "Loot-Kontrolle: passt der Bedarf-Wurf zur Spec?",
     cihi = "Darf ich Bedarf würfeln? Ehrliche Antwort mit Begründung",
     flipper = "Auktionshaus: kaufen, lagern, verkaufen",
-    settings = "Alle Einstellungen nach Bereichen",
+    settings = "Allgemeines, BG-Alarm, Chat, Layer und Daten",
 }
 local ICONS = {
     home = "Interface\\Icons\\INV_Misc_Spyglass_02",
@@ -643,6 +643,7 @@ function Suite:Create()
     f:HookScript("OnSizeChanged", function() Suite:QueueLayout() end)
     -- beim Oeffnen die Seitenleiste immer frisch setzen (nichts vom alten Zustand stehen lassen)
     f:HookScript("OnShow", function() pcall(Suite.LayoutNav, Suite, true) end)
+    f:HookScript("OnHide", function() Suite.revealedOpen = nil; pcall(Suite.RevealStop, Suite) end)
 
     local last = ns.db and ns.db.settings.lastTab
     self:Select((last and self.panels[last]) and last or "home")
@@ -705,6 +706,139 @@ function Suite:Select(id)
     for _, m in ipairs(self.modules) do
         if m.id == id and m.onShow then m.onShow(self.panels[id]) end
     end
+    -- neue Ansicht (oder Fenster frisch geoeffnet): gestaffelt einblenden
+    local fresh = self.frame and self.frame:IsShown() and (self.revealedId ~= id or not self.revealedOpen)
+    self:RevealStop()
+    if fresh then
+        self.revealedId, self.revealedOpen = id, true
+        pcall(self.Reveal, self, self.panels[id])
+    end
+end
+
+---------------------------------------------------------------------------
+-- Gestaffeltes Einblenden (seit 2.46.0) wie in der Lage: beim Oeffnen einer Ansicht
+-- erscheinen die Bloecke von oben nach unten, jeder blendet auf und gleitet ein Stueck
+-- von rechts herein. Nur Optik: Anker werden nie angefasst (Verschieben per Animation).
+---------------------------------------------------------------------------
+local RV = { DUR = 0.22, STEP = 0.045, MAXT = 0.45, SLIDE = 14, ROWTOL = 8 }
+Suite.RV = RV
+
+local function Visible(o)
+    return o and o.IsShown and o:IsShown() and o.GetTop and o:GetTop()
+end
+
+-- sichtbare Bloecke einer Ansicht; ein einzelner grosser Behaelter wird aufgeloest
+local function Items(p)
+    local list = {}
+    for _, c in ipairs({ p:GetChildren() }) do
+        if Visible(c) and not rawget(c, "cbasNoReveal") then list[#list + 1] = c end
+    end
+    for _, r in ipairs({ p:GetRegions() }) do
+        if r.GetObjectType and r:GetObjectType() == "FontString" and Visible(r) then list[#list + 1] = r end
+    end
+    local depth = 0
+    while #list > 0 and #list < 4 and depth < 2 do
+        depth = depth + 1
+        local out = {}
+        for _, o in ipairs(list) do
+            local kids = {}
+            if o.GetChildren then
+                for _, c in ipairs({ o:GetChildren() }) do if Visible(c) then kids[#kids + 1] = c end end
+            end
+            if #kids >= 2 then
+                for _, c in ipairs(kids) do out[#out + 1] = c end
+                if o.GetRegions then
+                    for _, r in ipairs({ o:GetRegions() }) do
+                        if r.GetObjectType and r:GetObjectType() == "FontString" and Visible(r) then out[#out + 1] = r end
+                    end
+                end
+            else
+                out[#out + 1] = o
+            end
+        end
+        if #out == #list then break end
+        list = out
+    end
+    return list
+end
+
+local function Slide(o)
+    if not o.CreateAnimationGroup or rawget(o, "cbasRV") == false then return end
+    if not rawget(o, "cbasRV") then
+        local ok, ag = pcall(o.CreateAnimationGroup, o)
+        if not ok or not ag then o.cbasRV = false return end
+        local tr = ag:CreateAnimation("Translation")
+        tr:SetOffset(RV.SLIDE, 0)
+        tr:SetDuration(RV.DUR)
+        if tr.SetSmoothing then tr:SetSmoothing("IN") end
+        o.cbasRV = ag
+    end
+    -- rueckwaerts abspielen: startet versetzt, endet an der echten Stelle
+    pcall(rawget(o, "cbasRV").Play, rawget(o, "cbasRV"), true)
+end
+
+function Suite:Reveal(p)
+    if not p or not GetTime then return end
+    if ns.db and ns.db.settings.noAnim then return end
+    if rawget(p, "cbasOwnReveal") then return end   -- Lage hat ihr eigenes Einblenden
+    local items = Items(p)
+    if #items == 0 then return end
+    -- nach Zeilen ordnen (oben zuerst, dann links nach rechts)
+    for _, o in ipairs(items) do
+        o.cbasTop = o:GetTop() or 0
+        o.cbasLeft = (o.GetLeft and o:GetLeft()) or 0
+    end
+    table.sort(items, function(a, b)
+        if math.abs(rawget(a, "cbasTop") - rawget(b, "cbasTop")) > RV.ROWTOL then return rawget(a, "cbasTop") > rawget(b, "cbasTop") end
+        return rawget(a, "cbasLeft") < rawget(b, "cbasLeft")
+    end)
+    local rows, last = 0, nil
+    for _, o in ipairs(items) do
+        if not last or math.abs(last - rawget(o, "cbasTop")) > RV.ROWTOL then rows = rows + 1; last = rawget(o, "cbasTop") end
+        o.cbasRow = rows
+    end
+    local step = math.min(RV.STEP, RV.MAXT / math.max(1, rows - 1))
+    local run = { t0 = GetTime(), items = items, step = step }
+    for _, o in ipairs(items) do
+        local a0 = o.GetAlpha and o:GetAlpha()
+        o.cbasA = type(a0) == "number" and a0 or 1
+        if rawget(o, "cbasA") <= 0 then o.cbasA = 1 end
+        o.cbasStarted = nil
+        o:SetAlpha(0)
+    end
+    self.reveal = run
+    local drv = self.revealDrv
+    if not drv then
+        drv = CreateFrame("Frame", nil, self.frame)
+        self.revealDrv = drv
+        drv:SetScript("OnUpdate", function() Suite:RevealTick() end)
+    end
+    drv:Show()
+    self:RevealTick()
+end
+
+function Suite:RevealTick()
+    local run = self.reveal
+    if not run then if self.revealDrv then self.revealDrv:Hide() end return end
+    local t = GetTime() - run.t0
+    local done = true
+    for _, o in ipairs(run.items) do
+        local k = (t - (rawget(o, "cbasRow") - 1) * run.step) / RV.DUR
+        if k >= 0 and not rawget(o, "cbasStarted") then o.cbasStarted = true; pcall(Slide, o) end
+        k = math.min(1, math.max(0, k))
+        local e = 1 - (1 - k) * (1 - k)
+        o:SetAlpha(rawget(o, "cbasA") * e)
+        if k < 1 then done = false end
+    end
+    if done then self:RevealStop() end
+end
+
+-- sofort fertig (z. B. beim Wechsel mitten im Einblenden)
+function Suite:RevealStop()
+    local run = self.reveal
+    self.reveal = nil
+    if run then for _, o in ipairs(run.items) do o:SetAlpha(rawget(o, "cbasA") or 1) end end
+    if self.revealDrv then self.revealDrv:Hide() end
 end
 
 -- Fenster oeffnen/schliessen; mit id direkt eine Ansicht oeffnen
@@ -730,6 +864,21 @@ end
 
 -- Einstellungen kommen aus UI/Settings.lua
 function Suite:RegisterSettings()
+    -- seit 2.46.0: Modul-Einstellungen als letzter Unterpunkt im jeweiligen Reiter
+    local S = ns.Settings
+    local have = {}
+    for _, m in ipairs(self.modules) do have[m.id] = m end
+    for _, catId in ipairs(S.TAB_ORDER or {}) do
+        local tab = S.TAB[catId]
+        local main = have[tab]
+        if main and not main.parent and not have["set_" .. tab] then
+            self:RegisterModule({ id = "set_" .. tab, parent = tab, name = "Einstellungen",
+                desc = "Einstellungen für " .. (main.name or tab),
+                create = function(p) S.CreateTab(p, catId) end,
+                onShow = function(p) S.Show(p) end,
+                onResize = function(p, w, h) S.Resize(p, w, h) end })
+        end
+    end
     self:RegisterModule({ id = "settings", name = "Einstellungen", hidden = true,
         create = function(p) ns.Settings.Create(p) end, onShow = function(p) ns.Settings.Show(p) end,
         onResize = function(p, w, h) ns.Settings.Resize(p, w, h) end })

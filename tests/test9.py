@@ -35,10 +35,11 @@ print("Profiltext-Auszug:")
 print(ns.UI.DetailText(ns.UI, g)[:600])
 print("--- Einstellungen-Klick")
 print(run('''SlashCmdList["CBAS"]("settings")
-local p = CBAS.Suite.panels.settings
+CBAS.Suite:Select("set_gscout")
+local p = CBAS.Suite.panels.set_gscout
 local cb
 for _, c in ipairs(p.checks) do if c.key == "sync" then cb = c end end
 assert(cb:GetChecked() == true, "sync sollte an sein")
 cb:SetChecked(false); cb._scripts.OnClick(cb)
 assert(CBAS.db.settings.sync == false, "sync nicht gespeichert")
-print("sync jetzt:", CBAS.db.settings.sync, "| Statuszeile:", p.stats:GetText())'''))
+print("sync jetzt:", CBAS.db.settings.sync, "| Statuszeile:", CBAS.Suite.panels.settings.stats:GetText())'''))

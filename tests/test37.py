@@ -25,7 +25,7 @@ for c in ["general","gscout","geier","flipper","chat","layer","data"]:
 print("Schalter:", la.eval('#CBAS.Settings.panel.checks'))
 print("Minimap-Schalter:", run('''local p=CBAS.Settings.panel local cb for _,c in ipairs(p.checks) do if c.get and c.label:GetText():find("Minimap%-Knopf anzeigen") then cb=c end end
 cb:SetChecked(false) cb._scripts.OnClick(cb) assert(CBAS.db.settings.minimapHide==true,"minimap") cb:SetChecked(true) cb._scripts.OnClick(cb) assert(not CBAS.db.settings.minimapHide)'''))
-print("CIHI-Popup-Schalter:", run('''local p=CBAS.Settings.panel local cb for _,c in ipairs(p.checks) do if c.get and c.label:GetText():find("Popup") then cb=c end end
+print("CIHI-Popup-Schalter:", run('''CBAS.Settings.SelectCat("geier") assert(CBAS.Suite.current=="set_geier") local p=CBAS.Suite.panels.set_geier local cb for _,c in ipairs(p.checks) do if c.get and c.label:GetText():find("Popup") then cb=c end end
 cb:SetChecked(false) cb._scripts.OnClick(cb) assert(CBAS.db.settings.cihi.popup==false) cb:SetChecked(true) cb._scripts.OnClick(cb) assert(CBAS.db.settings.cihi.popup==true)'''))
 print("Partner mit Leerzeichen:", run('local e=CBAS.Settings.panel.partnerEdit e:SetText("Fdtd Wächter, Bob Stein") e._scripts.OnEnterPressed(e)'), [x for x in la.eval('CBAS.Layer.Partners()').values()])
 print("Statistik:", la.eval('CBAS.Settings.panel.stats:GetText()'))

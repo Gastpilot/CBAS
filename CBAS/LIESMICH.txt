@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.46.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.47.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -905,6 +905,16 @@ LEISTUNG (neu in 2.45.0, /crap leistung)
   "/reload": alles auf null.
 - Leicht: 1x je Sekunde Bildrate/Latenz/Gesamtwert, alle 5 s je Addon drei
   Zähler; Speicher nur bei offener Ansicht, alle 10 s und nie im Kampf.
+
+EINSTELLUNGEN IM REITER & EINBLENDEN (neu in 2.47.0)
+- Jeder Reiter mit eigenen Optionen hat jetzt als letzten Unterpunkt
+  "Einstellungen": GScout, Geierwacht, Flipper, Mage-Dienste, Warri, Jäger.
+- Das Zahnrad unten links enthält nur noch, was für alles gilt: Allgemein,
+  BG-Alarm, Chat & Flaggen, Layer, Daten.
+- Alle Ansichten bauen sich beim Öffnen gestaffelt auf wie die Lage (von oben
+  nach unten einblenden und leicht hereingleiten, unter 1 Sekunde). Beim
+  Aktualisieren derselben Ansicht nicht erneut. Abschalten: Einstellungen >
+  Allgemein > "Ansichten animiert aufbauen".
 
 BG-ALARM (neu in 2.46.0, /crap bg)
   Meldet die Battleground-/Arena-Einladung, auch wenn du nicht hinschaust.
