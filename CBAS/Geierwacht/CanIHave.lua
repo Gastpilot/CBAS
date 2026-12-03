@@ -271,7 +271,7 @@ function CI.OnDrop(link, tries)
     if not link then return end
     local r = CI.Check(link)
     if r.state == "pending" then
-        if (tries or 0) < 5 then C_Timer.After(1, function() CI.OnDrop(link, (tries or 0) + 1) end) end
+        if (tries or 0) < 5 then ns.After("CanIHave", 1, function() CI.OnDrop(link, (tries or 0) + 1) end) end
         return
     end
     if r.state == "info" then return end   -- kein Ausruestungsgegenstand
@@ -407,7 +407,7 @@ function CI.ShowPopup(e)
     f:Show()
     f.shownAt = GetTime()
     local at = f.shownAt
-    C_Timer.After(90, function() if f.e == e and f.shownAt == at then f:Hide() end end)
+    ns.After("CanIHave", 90, function() if f.e == e and f.shownAt == at then f:Hide() end end)
 end
 
 ---------------------------------------------------------------------------

@@ -328,7 +328,7 @@ ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return en
     pcall(STD.CreateMinimapButton)
     pcall(STD.CreateOptionsPanel)
     -- Ringe der Minimap-Knoepfe: mehrmals, weil Addons ihre Knoepfe spaet anlegen
-    for _, d in ipairs({ 1, 4, 10, 25, 60 }) do C_Timer.After(d, function() if not ns.off then pcall(STD.StripRings) end end) end
+    for _, d in ipairs({ 1, 4, 10, 25, 60 }) do ns.After("Standards", d, function() if not ns.off then pcall(STD.StripRings) end end) end
     -- gruener Punkt nach Versions-Meldungen nachziehen
-    C_Timer.After(25, function() pcall(STD.UpdateMinimap) end)
+    ns.After("Standards", 25, function() pcall(STD.UpdateMinimap) end)
 end)

@@ -406,6 +406,7 @@ end
 -- wiederverwendet und zeigen dann eine andere Gruppe)
 local watcher = CreateFrame("Frame")
 watcher:Hide()
+ns.TimeFrame(watcher, "LFGInfo Wächter")
 local acc = 0
 watcher:SetScript("OnUpdate", function(self, el)
     acc = acc + el
@@ -437,7 +438,7 @@ local function TryHook()
     -- Blizzard-Gruppensuche (Classic-Oberflaeche) - wird auch von LFGForever benutzt
     if not hooked.browse and LFGBrowseSearchEntryTooltip_UpdateAndShow then
         hooked.browse = true
-        hooksecurefunc("LFGBrowseSearchEntryTooltip_UpdateAndShow", function(tooltip, resultID)
+        ns.HookSecure("LFGInfo", "LFGBrowseSearchEntryTooltip_UpdateAndShow", function(tooltip, resultID)
             if ns.off then return end
             pcall(LI.Show, tooltip, resultID)
         end)
@@ -445,7 +446,7 @@ local function TryHook()
     -- moderne Gruppensuche (falls vorhanden)
     if not hooked.list and LFGListUtil_SetSearchEntryTooltip then
         hooked.list = true
-        hooksecurefunc("LFGListUtil_SetSearchEntryTooltip", function(tooltip, resultID)
+        ns.HookSecure("LFGInfo", "LFGListUtil_SetSearchEntryTooltip", function(tooltip, resultID)
             if ns.off then return end
             pcall(LI.Show, tooltip, resultID)
         end)
@@ -454,7 +455,7 @@ local function TryHook()
     for _, fn in ipairs({ "LFGBrowseSearchEntry_Update", "LFGListSearchEntry_Update" }) do
         if not hooked[fn] and type(_G[fn]) == "function" then
             hooked[fn] = true
-            hooksecurefunc(fn, OnRowUpdate)
+            ns.HookSecure("LFGInfo", fn, OnRowUpdate)
         end
     end
     return hooked.browse and hooked.list and hooked.LFGBrowseSearchEntry_Update and hooked.LFGListSearchEntry_Update
@@ -474,7 +475,7 @@ ev:SetScript("OnEvent", function(self, event, arg1) if ns.Off(event) then return
         return
     elseif event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" then
         -- kurz warten, bis die Liste (Blizzard oder LFGForever) ihre Zeilen gefuellt hat
-        if C_Timer and C_Timer.After then C_Timer.After(0.3, function() LI.OnResults() end) else LI.OnResults() end
+        if C_Timer and C_Timer.After then ns.After("LFGInfo", 0.3, function() LI.OnResults() end) else LI.OnResults() end
         return
     end
     -- die Blizzard-Gruppensuche wird teils erst bei Bedarf geladen -> bei jedem Nachladen erneut versuchen

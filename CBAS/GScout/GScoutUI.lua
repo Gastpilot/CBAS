@@ -477,6 +477,7 @@ function UI:CreateKPIs(f)
     -- Puls nur solange sichtbar und nur, wenn es etwas zu sehen gibt
     local acc = 0
     local me = self.kpis[3]
+    ns.TimeFrame(me, "GScout Kachel-Puls")
     me:SetScript("OnUpdate", function(s, el)
         acc = acc + el
         if acc < 0.05 then return end
@@ -547,6 +548,7 @@ function UI:Create(parent)
     f:SetScript("OnShow", function() UI:Refresh() end)
     -- Countdown der /who-Sperre live in den Knoepfen anzeigen
     local acc = 0
+    ns.TimeFrame(f, "GScout Fenster")
     f:SetScript("OnUpdate", function(_, elapsed)
         acc = acc + elapsed
         if acc < 0.1 then return end
@@ -1958,7 +1960,7 @@ end
 function UI:QueueListUpdate()
     if self.queued then return end
     self.queued = true
-    C_Timer.After(0.5, function()
+    ns.After("GScoutUI", 0.5, function()
         UI.queued = false
         if UI.frame and UI.frame:IsVisible() then
             UI:BuildList()
@@ -1971,7 +1973,7 @@ end
 function ns.RefreshUI()
     if not UI.frame or not UI.frame:IsVisible() or UI.refreshQueued then return end
     UI.refreshQueued = true
-    C_Timer.After(3, function()
+    ns.After("GScoutUI", 3, function()
         UI.refreshQueued = false
         UI:Refresh()
     end)
@@ -2487,7 +2489,7 @@ SlashCmdList["CBAS"] = function(msg)
         local cf = _G.CharacterFrame
         if cf and not cf:IsShown() and ToggleCharacter and not (InCombatLockdown and InCombatLockdown()) and C_Timer and C_Timer.After then
             pcall(ToggleCharacter, "PaperDollFrame")
-            C_Timer.After(1, show)
+            ns.After("GScoutUI", 1, show)
         else
             show()
         end

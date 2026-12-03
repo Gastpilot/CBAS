@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.48.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.49.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -904,6 +904,13 @@ LEISTUNG (neu in 2.45.0, /crap leistung)
   Dungeon, BG, Gebiet). Klick auf ein Addon = alle Werte (Bilder über 1/5/10/
   50/100/500/1000 ms, Anteil an einem 60-FPS-Bild, Speicher) und ein Tipp;
   bei CBAS zusätzlich die teuersten CBAS-Teile.
+- "CBAS aufschlüsseln" (neu in 2.49.0): rechts steht, welcher Teil von CBAS
+  wie viel rechnet – Kern (Gilden/Spieler erkennen), Länderflaggen, Tooltips,
+  Spieler-Datenbank, offene Fenster, Timer … je Teil ms pro Sekunde, Anteil,
+  Aufrufe, längster Einzelfall und wobei es meist passiert (z. B. "bei jeder
+  Namensplakette", "bei jedem Tooltip"). Gemessen werden jetzt auch Timer,
+  Ticker, Tooltip-Erweiterungen und alles, was in offenen Fenstern läuft.
+  "Messpunkt setzen" zählt auch das ab jetzt neu. Steht auch im Bericht.
 - "Bericht kopieren" (pink): alles als Text (Strg+A, Strg+C) – z. B. für
   Claude. "Messpunkt setzen": Ruckler ab jetzt neu zählen (vor Dungeon/BG).
   "/reload": alles auf null.

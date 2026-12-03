@@ -476,7 +476,7 @@ function H:Create(p)
         H:Refresh()
     end)
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(5, function() if ns.off then return end if H.panel and H.panel:IsVisible() then pcall(H.Refresh, H) end end)
+        ns.NewTicker("Home", 5, function() if ns.off then return end if H.panel and H.panel:IsVisible() then pcall(H.Refresh, H) end end)
     end
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "GROUP_ROSTER_UPDATE", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "ZONE_CHANGED_NEW_AREA" }) do
@@ -485,7 +485,7 @@ function H:Create(p)
     ns.TimeFrame(ev, "Home")
     ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end
         if H.panel and H.panel:IsVisible() and C_Timer and C_Timer.After then
-            C_Timer.After(0.2, function() pcall(H.Refresh, H) end)
+            ns.After("Home", 0.2, function() pcall(H.Refresh, H) end)
         end
     end)
 end

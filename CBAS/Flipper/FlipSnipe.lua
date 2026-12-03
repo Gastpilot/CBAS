@@ -140,7 +140,7 @@ function S.Toggle(on)
     if S.on then
         if not AHOpen() then ns.Print("Sniper: startet, sobald du das Auktionshaus öffnest.") end
         S.list, S.round, S.checked, S.hits, S.hitId, S.waitId = nil, 0, 0, 0, nil, nil
-        if not S.ticker then S.ticker = C_Timer.NewTicker(0.25, function() if ns.off then return end pcall(Tick) end) end
+        if not S.ticker then S.ticker = ns.NewTicker("FlipSnipe", 0.25, function() if ns.off then return end pcall(Tick) end) end
         ns.Print("Sniper |cff40ff40an|r - prüft deine Ziele reihum. Bei einem Treffer: Alarm + Flip-Taste drücken.")
     else
         if S.ticker then S.ticker:Cancel(); S.ticker = nil end

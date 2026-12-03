@@ -124,7 +124,7 @@ function Suite:QueueLayout()
     if self.layoutQueued then return end
     self.layoutQueued = true
     local function go() Suite.layoutQueued = false; pcall(Suite.Layout, Suite) end
-    if C_Timer and C_Timer.After then C_Timer.After(0.05, go) else go() end
+    if C_Timer and C_Timer.After then ns.After("Suite", 0.05, go) else go() end
 end
 
 -- aktuelle Ansicht an die Groesse anpassen (nur wenn sich etwas geaendert hat)
@@ -612,6 +612,8 @@ function Suite:Create()
         if p.SetHitRectInsets then p:SetHitRectInsets(0, 0, 30, 0) end
         p:Hide()
         self.panels[mod.id] = p
+        -- Laufendes (OnUpdate) und Ereignisse jeder Ansicht messen (seit 2.49.0)
+        ns.TimeFrame(p, "Ansicht " .. (mod.name or mod.id))
         mod.create(p)
         if T.Skin then pcall(T.Skin, p) end
         -- spaeter erzeugte Elemente (Listenzeilen, Menues) beim Anzeigen nachziehen
@@ -639,7 +641,7 @@ function Suite:Create()
     if self.grip then self.grip:SetFrameLevel(top + 4) end
 
     self:UpdateHeader()
-    if C_Timer.NewTicker then C_Timer.NewTicker(3, function() if ns.off then return end pcall(Suite.UpdateHeader, Suite) end) end
+    if C_Timer.NewTicker then ns.NewTicker("Suite", 3, function() if ns.off then return end pcall(Suite.UpdateHeader, Suite) end) end
     f:HookScript("OnSizeChanged", function() Suite:QueueLayout() end)
     -- beim Oeffnen die Seitenleiste immer frisch setzen (nichts vom alten Zustand stehen lassen)
     f:HookScript("OnShow", function() pcall(Suite.LayoutNav, Suite, true) end)
@@ -704,7 +706,11 @@ function Suite:Select(id)
     -- erst an die aktuelle Groesse anpassen, dann Inhalte zeichnen
     self:Layout()
     for _, m in ipairs(self.modules) do
-        if m.id == id and m.onShow then m.onShow(self.panels[id]) end
+        if m.id == id and m.onShow then
+            local t0 = debugprofilestop and debugprofilestop()
+            m.onShow(self.panels[id])
+            if t0 and ns.PerfRecord then ns.PerfRecord("Ansicht " .. (m.name or m.id), "Öffnen", debugprofilestop() - t0) end
+        end
     end
     -- neue Ansicht (oder Fenster frisch geoeffnet): gestaffelt einblenden
     local fresh = self.frame and self.frame:IsShown() and (self.revealedId ~= id or not self.revealedOpen)
@@ -817,6 +823,7 @@ function Suite:Reveal(p)
     local drv = self.revealDrv
     if not drv then
         drv = CreateFrame("Frame", nil, self.frame)
+        ns.TimeFrame(drv, "Einblenden")
         self.revealDrv = drv
         drv:SetScript("OnUpdate", function() Suite:RevealTick() end)
     end

@@ -227,6 +227,6 @@ ev:SetScript("OnEvent", function(_, e)
     PE.Trim()
     if C_Timer and C_Timer.NewTicker then
         -- alle 10 Minuten nur, wenn die Grenze ueberschritten ist (bei 100.000 Eintraegen sonst unnoetig teuer)
-        C_Timer.NewTicker(600, function() if not (ns.off) and PE.Count() > PE.MAX then PE.Trim() end end)
+        ns.NewTicker("People", 600, function() if not (ns.off) and PE.Count() > PE.MAX then PE.Trim() end end)
     end
 end)

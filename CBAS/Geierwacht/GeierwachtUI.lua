@@ -354,7 +354,7 @@ function GUI:Create(p)
     GW.Refresh = function()
         if GUI.frame and GUI.frame:IsVisible() and not GUI.queued then
             GUI.queued = true
-            C_Timer.After(0.3, function() GUI.queued = false; GUI:Refresh() end)
+            ns.After("GeierwachtUI", 0.3, function() GUI.queued = false; GUI:Refresh() end)
         end
     end
 end

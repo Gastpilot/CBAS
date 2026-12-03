@@ -669,7 +669,7 @@ function GW.Judge(h, tries)
     end
     local v, reason, extra = GW.Evaluate(h.link, h.class, h.level)
     if v == "pending" and tries < 10 then
-        C_Timer.After(0.5, function() GW.Judge(h, tries + 1) end)
+        ns.After("Geierwacht", 0.5, function() GW.Judge(h, tries + 1) end)
         h.verdict, h.reason = "pending", reason
         GW.Refresh()
         return
@@ -921,7 +921,7 @@ ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
         pcall(ev.RegisterEvent, ev, "PLAYER_ENTERING_WORLD")
         pcall(ev.RegisterEvent, ev, "ZONE_CHANGED_NEW_AREA")
         if TooltipDataProcessor and Enum and Enum.TooltipDataType then
-            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt) if ns.off then return end pcall(OnTooltip, tt) end)
+            ns.TooltipPostCall("Geierwacht", Enum.TooltipDataType.Unit, function(tt) if ns.off then return end pcall(OnTooltip, tt) end)
         end
     elseif ns.InBG() and event ~= "GROUP_ROSTER_UPDATE" then
         -- Battleground/Arena: im PvP bedarft jeder - nichts ueberwachen, kein Run (seit 2.38.1, auch mit "Auch im BG aktiv")
@@ -940,7 +940,7 @@ ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
         if ns.InBG() then return end
         if not GW.groupQueued then
             GW.groupQueued = true
-            C_Timer.After(ns.Busy() and 10 or 3, function()
+            ns.After("Geierwacht", ns.Busy() and 10 or 3, function()
                 GW.groupQueued = false
                 pcall(GW.CheckGroup)
                 pcall(GW.UpdateRunMembers)
@@ -948,6 +948,6 @@ ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
             end)
         end
     elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
-        C_Timer.After(2, function() pcall(GW.OnPlaceChanged) end)
+        ns.After("Geierwacht", 2, function() pcall(GW.OnPlaceChanged) end)
     end
 end)

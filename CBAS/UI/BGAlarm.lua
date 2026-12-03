@@ -71,11 +71,11 @@ function BA.Start(i, map)
     local d = BA.db()
     if d.shot and Screenshot then
         -- kurz warten, damit das Einladungsfenster mit auf dem Bild ist
-        if C_Timer and C_Timer.After then C_Timer.After(0.6, function() pcall(Screenshot) end) else pcall(Screenshot) end
+        if C_Timer and C_Timer.After then ns.After("BGAlarm", 0.6, function() pcall(Screenshot) end) else pcall(Screenshot) end
     end
     BA.lastPop = { map = map, t = time and time() or 0 }
     BA.Tick()
-    if not ticker and C_Timer and C_Timer.NewTicker then ticker = C_Timer.NewTicker(3, BA.Tick) end
+    if not ticker and C_Timer and C_Timer.NewTicker then ticker = ns.NewTicker("BGAlarm", 3, BA.Tick) end
     if ns.Print then ns.Print("|cffff40a0BG-Einladung:|r " .. (map or "Battleground") .. " – jetzt beitreten!") end
 end
 
@@ -105,7 +105,7 @@ function BA.Test()
     local d = BA.db()
     if d.shot and Screenshot then pcall(Screenshot) end
     BA.Tick()
-    if C_Timer and C_Timer.After then C_Timer.After(4, function() BA.Stop("test") end) end
+    if C_Timer and C_Timer.After then ns.After("BGAlarm", 4, function() BA.Stop("test") end) end
 end
 
 -- Ton auch, wenn WoW im Hintergrund ist (WoW-Einstellung, nur auf Klick)

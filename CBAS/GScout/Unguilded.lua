@@ -546,7 +546,7 @@ ns.RefreshUI = function(...)
     oldRefresh(...)
     if GL.frame and GL.frame:IsVisible() and not GL.queued then
         GL.queued = true
-        C_Timer.After(2, function() GL.queued = false; GL:Refresh() end)
+        ns.After("Unguilded", 2, function() GL.queued = false; GL:Refresh() end)
     end
 end
 

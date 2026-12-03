@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.CBAS = ns
 
-ns.VERSION = "2.48.0"
+ns.VERSION = "2.49.0"
 local PREFIX = "|cff33ccffCBAS|r: "
 
 function ns.Print(...)
@@ -48,21 +48,74 @@ function ns.PerfRecord(label, event, dt)
     Rec(ns.perf.all, label, event, dt)
     if ns.inBGCached then Rec(ns.perf.bg, label, event, dt) end
 end
+-- Wrapper -> Original (fuer Tests und Fehlersuche); schwache Schluessel
+ns.perfOrig = setmetatable({}, { __mode = "k" })
+
+-- Funktion messen: jede Ausfuehrung zaehlt unter label/kind (seit 2.49.0 auch Timer, Ticker, Hooks, OnUpdate)
+function ns.Measure(label, kind, fn)
+    if type(fn) ~= "function" or not dps then return fn end
+    local w = function(...)
+        local t0 = dps()
+        local a, b, c, d = fn(...)
+        ns.PerfRecord(label, kind, dps() - t0)
+        return a, b, c, d
+    end
+    ns.perfOrig[w] = fn
+    return w
+end
+
 function ns.TimeFrame(frame, label)
     if not frame or not dps or rawget(frame, "_cbasTimed") then return end
     rawset(frame, "_cbasTimed", true)
-    local orig = frame.SetScript
-    rawset(frame, "SetScript", function(self, kind, fn, ...)
-        if kind == "OnEvent" and type(fn) == "function" then
+    local function wrap(kind, fn)
+        if type(fn) ~= "function" then return fn end
+        if kind == "OnEvent" then
             local inner = fn
-            fn = function(f, event, ...)
+            local w = function(f, event, ...)
                 local t0 = dps()
                 inner(f, event, ...)
                 ns.PerfRecord(label, event or "?", dps() - t0)
             end
+            ns.perfOrig[w] = inner
+            return w
+        elseif kind == "OnUpdate" then
+            return ns.Measure(label, "laufend (OnUpdate)", fn)
         end
-        return orig(self, kind, fn, ...)
+        return fn
+    end
+    local orig = frame.SetScript
+    rawset(frame, "SetScript", function(self, kind, fn, ...)
+        return orig(self, kind, wrap(kind, fn), ...)
     end)
+    local origHook = frame.HookScript
+    if origHook then
+        rawset(frame, "HookScript", function(self, kind, fn, ...)
+            return origHook(self, kind, wrap(kind, fn), ...)
+        end)
+    end
+end
+
+-- Zeitgeber mit Messung (CBAS ruft nur diese, nie C_Timer direkt)
+function ns.NewTicker(label, sec, fn, n)
+    if not (C_Timer and C_Timer.NewTicker) then return nil end
+    return C_Timer.NewTicker(sec, ns.Measure(label, "Ticker " .. tostring(sec) .. " s", fn), n)
+end
+function ns.After(label, sec, fn)
+    if not (C_Timer and C_Timer.After) then return end
+    return C_Timer.After(sec, ns.Measure(label, "Timer", fn))
+end
+function ns.NewTimer(label, sec, fn)
+    if not (C_Timer and C_Timer.NewTimer) then return nil end
+    return C_Timer.NewTimer(sec, ns.Measure(label, "Timer", fn))
+end
+-- Blizzard-Funktion nachher ausfuehren lassen (hooksecurefunc) – gemessen
+function ns.HookSecure(label, a, b, c)
+    if c ~= nil then return hooksecurefunc(a, b, ns.Measure(label, "Hook " .. tostring(b), c)) end
+    return hooksecurefunc(a, ns.Measure(label, "Hook " .. tostring(a), b))
+end
+function ns.TooltipPostCall(label, kind, fn)
+    if not (TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall) then return end
+    return TooltipDataProcessor.AddTooltipPostCall(kind, ns.Measure(label, "Tooltip", fn))
 end
 -- Bericht: groesste Verbraucher in CBAS (+ Vergleich mit anderen Addons, wenn WoW das misst)
 function ns.PerfReport(bgOnly)
@@ -749,7 +802,7 @@ local function ScanUnitInner(unit, force)
             local _, cf = UnitClass(unit)
             local _, rf = UnitRace(unit)
             local fac = S(UnitFactionGroup(unit))
-            C_Timer.After(1.5, function()
+            ns.After("Core", 1.5, function()
                 pcall(function()
                     if S(UnitGUID(unit)) ~= guid then return end
                     local g2 = S(GetGuildInfo(unit))
@@ -805,7 +858,7 @@ function ns.ScanGroup()
     groupScanQueued = true
     local wait = 2
     if ns.Busy() then wait = math.max(2, 60 - (GetTime() - lastGroupScan)) end
-    C_Timer.After(wait, function()
+    ns.After("Core", wait, function()
         groupScanQueued = false
         lastGroupScan = GetTime()
         if ns.off then return end
@@ -1417,7 +1470,7 @@ ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
         SafeRegister("CLUB_FINDER_CLUB_LIST_RETURNED")
         for _, e in ipairs(ns.CHAT_EVENTS) do SafeRegister(e) end
         if TooltipDataProcessor and Enum and Enum.TooltipDataType then
-            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt) if ns.off then return end
+            ns.TooltipPostCall("Core", Enum.TooltipDataType.Unit, function(tt) if ns.off then return end
                 pcall(OnTooltipUnit, tt)
             end)
         end

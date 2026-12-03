@@ -120,7 +120,7 @@ function MR.OnKill(id, name)
     local p = { id = id, t = GetTime(), credited = false }
     pending = p
     if C_Timer and C_Timer.After then
-        C_Timer.After(MR.WINDOW, function() MR.Settle(p) end)
+        ns.After("MobRep", MR.WINDOW, function() MR.Settle(p) end)
     end
 end
 
@@ -243,9 +243,9 @@ ev:SetScript("OnEvent", function(_, event, a1) if ns.Off(event) then return end
         pcall(ev.RegisterEvent, ev, "CHAT_MSG_COMBAT_FACTION_CHANGE")
         pcall(ev.RegisterEvent, ev, "UPDATE_FACTION")
         if TooltipDataProcessor and Enum and Enum.TooltipDataType then
-            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt) if ns.off then return end pcall(OnTooltip, tt) end)
+            ns.TooltipPostCall("MobRep", Enum.TooltipDataType.Unit, function(tt) if ns.off then return end pcall(OnTooltip, tt) end)
         end
-        if C_Timer and C_Timer.After then C_Timer.After(25, function() pcall(MR.Cleanup) end) end
+        if C_Timer and C_Timer.After then ns.After("MobRep", 25, function() pcall(MR.Cleanup) end) end
     elseif not Enabled() then
         return
     elseif event == "UNIT_HEALTH" then

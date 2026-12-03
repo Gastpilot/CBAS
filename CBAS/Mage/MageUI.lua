@@ -329,7 +329,7 @@ function UI:Create(p)
     end)
     -- Zeiten ("vor 12 s", Werbung in ...) nur bei offener Seite auffrischen
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(2, function() if ns.off then return end if UI.panel and UI.panel:IsVisible() then pcall(UI.Refresh, UI) end end)
+        ns.NewTicker("MageUI", 2, function() if ns.off then return end if UI.panel and UI.panel:IsVisible() then pcall(UI.Refresh, UI) end end)
     end
 end
 

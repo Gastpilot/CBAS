@@ -277,7 +277,7 @@ ev:SetScript("OnEvent", function(_, event, arg1, ...) if ns.Off(event) then retu
             pcall(ev.RegisterEvent, ev, e)
         end
         if C_Timer.NewTicker then
-            C_Timer.NewTicker(30, function() if ns.off then return end pcall(L.SendAll, L, false) end)
+            ns.NewTicker("Layer", 30, function() if ns.off then return end pcall(L.SendAll, L, false) end)
         end
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
         pcall(L.Seen, L, "mouseover")

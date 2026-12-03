@@ -390,7 +390,7 @@ function FUI:Create(p)
     p:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end
         if p:IsVisible() and not FUI.queued then
             FUI.queued = true
-            C_Timer.After(1.5, function() FUI.queued = false; FUI:Build(true) end)
+            ns.After("FlipperUI", 1.5, function() FUI.queued = false; FUI:Build(true) end)
         end
     end)
     F.Refresh = function() if p:IsVisible() then FUI:Build(true) end end

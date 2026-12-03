@@ -171,7 +171,7 @@ ev:SetScript("OnEvent", function(_, event, prefix, msg, channel, sender) if ns.O
         -- Claude-Tipp-Datei kennt die neueste Version auf GitHub
         local c = _G.CBAS_CLAUDE
         if type(c) == "table" and c.latest then V.Note(c.latest, "GitHub") end
-        C_Timer.After(20, function()
+        ns.After("Version", 20, function()
             pcall(V.Announce)
             if IsInGuild and IsInGuild() then pcall(V.Send, "GUILD") end
             local gc = GroupChannel()
@@ -179,7 +179,7 @@ ev:SetScript("OnEvent", function(_, event, prefix, msg, channel, sender) if ns.O
         end)
     elseif event == "GROUP_ROSTER_UPDATE" then
         local gc = GroupChannel()
-        if gc then C_Timer.After(5, function() pcall(V.Send, gc) end) end
+        if gc then ns.After("Version", 5, function() pcall(V.Send, gc) end) end
     elseif event == "CHAT_MSG_ADDON" then
         if prefix ~= PREFIX then return end
         msg, sender = ns.S(msg), ns.S(sender)
@@ -190,7 +190,7 @@ ev:SetScript("OnEvent", function(_, event, prefix, msg, channel, sender) if ns.O
         V.Note(ver, sender and ns.SplitName and ns.SplitName(sender) or sender)
         -- hat der andere eine aeltere Version: einmal antworten, damit er es auch erfaehrt
         if V.Newer(ns.VERSION, ver) and (channel == "GUILD" or channel == "PARTY" or channel == "RAID") then
-            C_Timer.After(2 + math.random() * 6, function() pcall(V.Send, channel) end)
+            ns.After("Version", 2 + math.random() * 6, function() pcall(V.Send, channel) end)
         end
     end
 end)

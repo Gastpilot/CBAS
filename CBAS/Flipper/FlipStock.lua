@@ -273,8 +273,8 @@ ev:SetScript("OnEvent", function(_, event) if ns.Off(event) then return end
         for _, e in ipairs({ "AUCTION_HOUSE_AUCTION_CREATED", "OWNED_AUCTIONS_UPDATED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }) do
             pcall(ev.RegisterEvent, ev, e)
         end
-        if C_Timer.NewTicker then C_Timer.NewTicker(60, function() if ns.off then return end pcall(Remind) end) end
-        C_Timer.After(10, function() pcall(St.Cleanup); pcall(Remind) end)
+        if C_Timer.NewTicker then ns.NewTicker("FlipStock", 60, function() if ns.off then return end pcall(Remind) end) end
+        ns.After("FlipStock", 10, function() pcall(St.Cleanup); pcall(Remind) end)
     elseif event == "AUCTION_HOUSE_AUCTION_CREATED" then
         pcall(OnCreated)
     elseif event == "OWNED_AUCTIONS_UPDATED" then

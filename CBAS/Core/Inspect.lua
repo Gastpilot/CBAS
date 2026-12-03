@@ -166,15 +166,15 @@ ev:SetScript("OnEvent", function(_, event, arg1) if ns.Off(event) then return en
         pcall(ev.RegisterEvent, ev, "PLAYER_TARGET_CHANGED")
         pcall(ev.RegisterEvent, ev, "UPDATE_MOUSEOVER_UNIT")
         if C_Timer.NewTicker then
-            C_Timer.NewTicker(6, function() if ns.off then return end pcall(Insp.TryGroup, Insp) end)
+            ns.NewTicker("Inspect", 6, function() if ns.off then return end pcall(Insp.TryGroup, Insp) end)
         end
     elseif event == "INSPECT_READY" then
         pcall(Insp.OnReady, Insp, arg1)
     elseif event == "PLAYER_TARGET_CHANGED" then
         -- kurz warten, bis GetGuildInfo geladen ist und der Scan gelaufen ist
-        C_Timer.After(0.5, function() pcall(Insp.Try, Insp, "target") end)
+        ns.After("Inspect", 0.5, function() pcall(Insp.Try, Insp, "target") end)
     elseif event == "UPDATE_MOUSEOVER_UNIT" then
         if ns.Busy() then return end
-        C_Timer.After(0.3, function() pcall(Insp.Try, Insp, "mouseover") end)
+        ns.After("Inspect", 0.3, function() pcall(Insp.Try, Insp, "mouseover") end)
     end
 end)

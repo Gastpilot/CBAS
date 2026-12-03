@@ -561,5 +561,5 @@ ev:SetScript("OnEvent", function(_, e, ...)
     if pend then return end
     pend = true
     local function go() pend = nil; HU.Dirty(); if HU.Changed then HU.Changed() end end
-    if C_Timer and C_Timer.After then C_Timer.After(0.5, go) else go() end
+    if C_Timer and C_Timer.After then ns.After("Hunter", 0.5, go) else go() end
 end)

@@ -643,7 +643,7 @@ do
             hooked = true
             cf:HookScript("OnShow", function()
                 if ns.off then return end
-                if C_Timer and C_Timer.After then C_Timer.After(0.8, function() pcall(TK.Snapshot, "Charakterfenster") end) end
+                if C_Timer and C_Timer.After then ns.After("Tank", 0.8, function() pcall(TK.Snapshot, "Charakterfenster") end) end
             end)
         end
     end)

@@ -144,6 +144,7 @@ function PF.SetMark()
     end
     PF.mark = m
     PF.log = {}
+    if ns.PerfReset then ns.PerfReset() end   -- CBAS-Teile ab jetzt neu zaehlen
 end
 
 -- Zeile je Addon
@@ -365,9 +366,14 @@ function UI:Create(p)
     local mk = T.Button(p, "Messpunkt setzen", 120, 22, "normal")
     mk:SetPoint("LEFT", rep, "RIGHT", 6, 0)
     mk:SetScript("OnClick", function() PF.SetMark(); UI:Refresh() end)
-    T.Tip(mk, "Messpunkt setzen", "Ruckler-Zähler ab jetzt neu zählen und das Protokoll leeren – z. B. vor einem Dungeon oder BG. (Die Durchschnitte setzt nur /reload zurück.)")
+    T.Tip(mk, "Messpunkt setzen", "Ruckler-Zähler und die CBAS-Aufschlüsselung ab jetzt neu zählen, Protokoll leeren – z. B. vor einem Dungeon oder BG. (WoWs Durchschnitte setzt nur /reload zurück.)")
+    local cb = T.Button(p, "CBAS aufschlüsseln", 140, 22, "normal")
+    cb:SetPoint("LEFT", mk, "RIGHT", 6, 0)
+    cb:SetScript("OnClick", function() UI.selected = (UI.selected ~= ADDON) and ADDON or nil; UI:Refresh() end)
+    T.Tip(cb, "CBAS aufschlüsseln", "Zeigt rechts, welcher Teil von CBAS wie viel rechnet: Ereignisse, Tooltips, Timer, offene Fenster – mit ms je Sekunde, Anteil und Spitze.")
+    self.cbasBtn = cb
     local rl = T.Button(p, "/reload", 64, 22, "quiet")
-    rl:SetPoint("LEFT", mk, "RIGHT", 6, 0)
+    rl:SetPoint("LEFT", cb, "RIGHT", 6, 0)
     rl:SetScript("OnClick", function() if ReloadUI then ReloadUI() end end)
     T.Tip(rl, "/reload", "Lädt die Oberfläche neu – alle Messwerte beginnen bei null.")
     self.foot = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -549,6 +555,94 @@ function UI:UpdateGraph()
     gc.scale:SetText("Höhe: FPS bis " .. F0(maxF) .. " · Addons bis " .. F1(maxA) .. " ms")
 end
 
+---------------------------------------------------------------------------
+-- CBAS aufgeschluesselt (seit 2.49.0): welcher Teil von CBAS rechnet wie viel
+-- Quelle: ns.perf (Ereignisse, Timer, Ticker, Hooks, Tooltips, laufende Fenster)
+---------------------------------------------------------------------------
+PF.PART = {
+    Core = "Kern: Gilden & Spieler erkennen", Core2 = "Kern: Gruppe & Instanzen", People = "Spieler-Datenbank",
+    ChatFlags = "Länderflaggen (Chat & Tooltip)", LFGInfo = "Flaggen in der Gruppensuche", ["LFGInfo Wächter"] = "Gruppensuche: Zeilen-Wächter",
+    MobRep = "Ruf im Mob-Tooltip", Layer = "Layer-Erkennung", Sync = "Datenaustausch mit CBAS-Nutzern", Version = "Versions-Check",
+    Inspect = "Ausrüstung anderer (Betrachten)", Geierwacht = "Geierwacht (Loot-Kontrolle)", CanIHave = "Darf ich Bedarf?",
+    Flipper = "Flipper", FlipAuto = "Flipper: Autopilot", FlipSnipe = "Flipper: Schnäppchen", FlipStock = "Flipper: Lager",
+    Tank = "Warri: Werte", Tank2 = "Warri: Kampf", TankHUD = "Tank-Overlay", ["TankHUD Anzeige"] = "Tank-Overlay (Anzeige)",
+    TankBiS = "Warri: Ausrüstung", Consumables = "Verbrauchsgüter", Hunter = "Jäger", Mage = "Mage-Dienste",
+    Home = "Lage", Chars = "Chars", Tracker = "Tracker", Standards = "Minimap-Knopf & Ringe", BGAlarm = "BG-Alarm",
+    Perf = "Leistung (diese Messung)", Suite = "Fenster", Einblenden = "Einblende-Animation", GuildChart = "Gildenkurve",
+    GScoutUI = "GScout", ["GScout Fenster"] = "GScout: /who-Countdown", ["GScout Kachel-Puls"] = "GScout: Kachel-Puls",
+    Unguilded = "GScout › Spieler", WarriUI = "Warri", FlipperUI = "Flipper", GeierwachtUI = "Geierwacht", MageUI = "Mage-Dienste",
+}
+function PF.PartName(label)
+    if PF.PART[label] then return PF.PART[label] end
+    local v = label:match("^Ansicht (.+)$")
+    if v then return "Fenster " .. v end
+    return label
+end
+-- was hinter der Art steckt (fuer den Tipp)
+function PF.KindText(kind)
+    kind = kind or ""
+    if kind:find("^laufend") then return "läuft in jedem Bild, solange das Fenster offen ist" end
+    if kind == "Tooltip" then return "bei jedem Tooltip (Mauszeiger auf Spieler/Gegenstand)" end
+    if kind == "Öffnen" then return "beim Öffnen/Aktualisieren der Ansicht" end
+    if kind:find("^Ticker") then return "läuft regelmäßig (" .. kind:gsub("Ticker ", "alle ") .. ")" end
+    if kind == "Timer" then return "verzögerte Aufgabe" end
+    if kind:find("^Hook") then return "hängt an einer Blizzard-Funktion" end
+    if kind:find("NAME_PLATE") then return "bei jeder Namensplakette" end
+    if kind:find("MOUSEOVER") then return "bei jedem Mauszeiger auf eine Figur" end
+    if kind:find("^CHAT_MSG") then return "bei jeder Chatzeile" end
+    if kind:find("COMBAT_LOG") then return "bei jedem Kampflog-Eintrag" end
+    if kind:find("^UNIT_") then return "bei Änderungen an Figuren (Leben, Auren …)" end
+    if kind:find("WHO") then return "bei /who-Ergebnissen" end
+    if kind:find("BAG") then return "bei Änderungen in den Taschen" end
+    if kind:find("AUCTION") then return "im Auktionshaus" end
+    return "Ereignis " .. kind
+end
+function PF.Parts()
+    local perf = ns.perf or { all = {} }
+    local secs = math.max(1, (GetTime and GetTime() or 0) - (perf.since or 0))
+    local list, total = {}, 0
+    for label, p in pairs(perf.all or {}) do
+        local top, topMs = nil, -1
+        for k, e in pairs(p.ev or {}) do if e.ms > topMs then top, topMs = k, e.ms end end
+        list[#list + 1] = { label = label, name = PF.PartName(label), ms = p.ms, n = p.n, max = p.max, maxEv = p.maxEv,
+            perSec = p.ms / secs, top = top, topMs = topMs, topN = top and p.ev[top].n or 0 }
+        total = total + p.ms
+    end
+    for _, e in ipairs(list) do e.share = total > 0 and e.ms / total or 0 end
+    table.sort(list, function(a, b) return a.ms > b.ms end)
+    return list, total, secs
+end
+
+function UI:CBASDetail(r)
+    local T = ns.T
+    local Hx = T.HEX
+    local L = {}
+    local st, word = PF.Verdict(r.score)
+    L[#L + 1] = "Last: " .. (Hx[st] or Hx.dim) .. word .. " (" .. r.score .. "/100)|r  ·  jetzt " .. F1(r.now) .. " ms je Bild  ·  Spitze " .. F0(r.peak) .. " ms"
+    local list, total, secs = PF.Parts()
+    L[#L + 1] = " "
+    L[#L + 1] = "Was in CBAS rechnet " .. Hx.dim .. "(seit " .. (PF.mark and "Messpunkt" or "Laden") .. ", " .. math.floor(secs / 60) .. " Min. · ms je Sekunde)|r"
+    if #list == 0 then L[#L + 1] = Hx.dim .. "  noch keine Messwerte|r" end
+    for i = 1, math.min(10, #list) do
+        local e = list[i]
+        local col = (e.perSec >= 2 or e.max >= 50) and Hx.bad or ((e.perSec >= 0.5 or e.max >= 16) and Hx.warn or "")
+        L[#L + 1] = string.format("%s%d. %s|r  %s ms/s · %s %%%s", col, i, e.name, F1(e.perSec), F0(e.share * 100),
+            Hx.dim .. " · " .. e.n .. "× · max " .. F1(e.max) .. " ms|r")
+        if e.top and i <= 5 then
+            L[#L + 1] = Hx.dim .. "      meist " .. PF.KindText(e.top) .. (e.maxEv and e.maxEv ~= e.top and ("; Spitze bei " .. e.maxEv) or "") .. "|r"
+        end
+    end
+    local top = list[1]
+    L[#L + 1] = " "
+    if top and top.perSec >= 0.5 then
+        L[#L + 1] = Hx.dim .. "Größter Brocken: " .. top.name .. " – " .. PF.KindText(top.top) .. ". Sag Claude Bescheid oder kopier den Bericht, dann wird genau dieser Teil leichter.|r"
+    elseif top then
+        L[#L + 1] = Hx.dim .. "Alle CBAS-Teile zusammen " .. F1(total / secs) .. " ms je Sekunde – unauffällig. Hohe Werte oben in der Tabelle kommen dann eher von Spitzen beim Öffnen von Fenstern.|r"
+    end
+    L[#L + 1] = Hx.dim .. "Hinweis: Die Leistungs-Ansicht selbst kostet etwas, solange sie offen ist („Fenster Leistung“).|r"
+    return L
+end
+
 function UI:UpdateDetail()
     local T = ns.T
     local Hx = T.HEX
@@ -577,6 +671,10 @@ function UI:UpdateDetail()
     for _, x in ipairs(self.rows or {}) do if x.name == name then r = x end end
     if not r then self.selected = nil; return self:UpdateDetail() end
     dc.cap:SetText(T.Upper(r.title:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+    if name == ADDON then
+        dc.body:SetText(table.concat(self:CBASDetail(r), "\n"))
+        return
+    end
     local st, word = PF.Verdict(r.score)
     local L = {}
     L[#L + 1] = "Last: " .. (Hx[st] or Hx.dim) .. word .. " (" .. r.score .. "/100)|r"
@@ -639,6 +737,17 @@ function PF.ShowReport()
     for _, r in ipairs(rows) do
         lines[#lines + 1] = table.concat({ r.name, r.score, F1(r.now), F1(r.sess), F1(r.boss), F0(r.peak), r.c10, r.c50, r.c100, MB(r.mem) }, "\t")
     end
+    -- CBAS aufgeschluesselt (fuer Claude: genau hier sieht man, welcher Teil zu viel rechnet)
+    local parts, _, secs = PF.Parts()
+    if #parts > 0 then
+        lines[#lines + 1] = ""
+        lines[#lines + 1] = "CBAS-Teile seit " .. math.floor(secs / 60) .. " Min.:"
+        lines[#lines + 1] = "Teil\tKennung\tms/s\tAnteil %\tAufrufe\tgesamt ms\tmax ms\tbei max\tmeist"
+        for i = 1, math.min(20, #parts) do
+            local e = parts[i]
+            lines[#lines + 1] = table.concat({ e.name, e.label, F1(e.perSec), F0(e.share * 100), e.n, F0(e.ms), F1(e.max), e.maxEv or "", e.top or "" }, "\t")
+        end
+    end
     if #PF.log > 0 then
         lines[#lines + 1] = ""
         lines[#lines + 1] = "Ruckler-Protokoll:"
@@ -658,7 +767,7 @@ if ns.TimeFrame then ns.TimeFrame(ev, "Perf") end
 ev:SetScript("OnEvent", function(_, e)
     if ns.Off and ns.Off(e) then return end
     PF.loginT = GetTime()
-    if C_Timer and C_Timer.NewTicker then C_Timer.NewTicker(1, function() pcall(PF.Sample) end) end
+    if C_Timer and C_Timer.NewTicker then ns.NewTicker("Perf", 1, function() pcall(PF.Sample) end) end
 end)
 
 ns.Suite:RegisterModule({

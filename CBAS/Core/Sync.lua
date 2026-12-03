@@ -209,7 +209,7 @@ function Sync:Tick()
         return
     end
     if Blocked() then
-        C_Timer.After(5, function() Sync:Tick() end)
+        ns.After("Sync", 5, function() Sync:Tick() end)
         return
     end
     if #self.buffer == 0 then
@@ -238,7 +238,7 @@ function Sync:Tick()
             return
         end
     end
-    C_Timer.After(self.interval, function() Sync:Tick() end)
+    ns.After("Sync", self.interval, function() Sync:Tick() end)
 end
 
 function Sync:Hello(force)
@@ -488,7 +488,7 @@ function Sync:OnAddonMessage(prefix, text, channel, sender)
                 self:Hello(true)      -- antworten, damit er uns auch kennt
                 -- neuer Partner: erneut senden, sofern der letzte Durchgang > 5 Min. her ist
                 if self.lastBroadcast and time() - self.lastBroadcast > 300 then self.lastBroadcast = nil end
-                C_Timer.After(3 + math.random() * 5, function() Sync:StartBroadcast() end)
+                ns.After("Sync", 3 + math.random() * 5, function() Sync:StartBroadcast() end)
             end
         elseif t == "G" then MergeG(f, sender)
         elseif t == "R" then MergeR(f, sender)
@@ -534,7 +534,7 @@ ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
             ev:RegisterEvent("CHAT_MSG_ADDON")
             ev:RegisterEvent("GROUP_ROSTER_UPDATE")
             ev:RegisterEvent("PLAYER_REGEN_ENABLED")
-            if IsInGroup() then C_Timer.After(10, function() Sync:Hello() end) end
+            if IsInGroup() then ns.After("Sync", 10, function() Sync:Hello() end) end
         end
     elseif event == "CHAT_MSG_ADDON" then
         Sync:OnAddonMessage(...)
@@ -547,7 +547,7 @@ ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
         -- kurz warten, bis sich die Gruppe gefuellt hat
         if not Sync.helloQueued then
             Sync.helloQueued = true
-            C_Timer.After(8, function()
+            ns.After("Sync", 8, function()
                 Sync.helloQueued = false
                 Sync:Hello()
             end)

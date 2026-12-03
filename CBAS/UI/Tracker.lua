@@ -909,7 +909,7 @@ function UI:Create(p)
 
     TR.OnChange(function() if UI.panel and UI.panel:IsVisible() then UI:Refresh() end end)
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(10, function() if ns.off then return end if UI.panel and UI.panel:IsVisible() then pcall(UI.Refresh, UI) end end)
+        ns.NewTicker("Tracker", 10, function() if ns.off then return end if UI.panel and UI.panel:IsVisible() then pcall(UI.Refresh, UI) end end)
     end
 end
 

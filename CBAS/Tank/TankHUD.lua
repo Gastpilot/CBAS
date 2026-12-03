@@ -203,6 +203,7 @@ function H:Build()
     foot:SetWordWrap(false)
     self.foot = foot
     local acc = 0
+    ns.TimeFrame(f, "TankHUD Anzeige")
     f:SetScript("OnUpdate", function(_, el)
         acc = acc + (el or 0)
         if acc >= 0.1 then acc = 0; H:Update() end
@@ -341,5 +342,5 @@ ev:SetScript("OnEvent", function(_, e, unit, _, spellID) if ns.Off(e) then retur
         return
     end
     if e == "SPELLS_CHANGED" then known, knownT = {}, -99 end
-    if C_Timer and C_Timer.After then C_Timer.After(0.2, H.Refresh) else H.Refresh() end
+    if C_Timer and C_Timer.After then ns.After("TankHUD", 0.2, H.Refresh) else H.Refresh() end
 end)

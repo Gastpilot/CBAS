@@ -258,7 +258,7 @@ local lfgBusy = false
 function CF.OnLFGResults()
     if lfgBusy or not (C_LFGList and C_LFGList.GetSearchResults) then return end
     lfgBusy = true
-    C_Timer.After(0.5, function()
+    ns.After("ChatFlags", 0.5, function()
         lfgBusy = false
         local ok, _, results = pcall(C_LFGList.GetSearchResults)
         if not ok or type(results) ~= "table" then return end
@@ -462,9 +462,9 @@ ev:SetScript("OnEvent", function(_, event, text, author, a3, a4) if ns.Off(event
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, "D5") end
         pcall(ev.RegisterEvent, ev, "CHAT_MSG_ADDON")
         if TooltipDataProcessor and Enum and Enum.TooltipDataType then
-            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt) if ns.off then return end pcall(CF.OnTooltip, tt) end)
+            ns.TooltipPostCall("ChatFlags", Enum.TooltipDataType.Unit, function(tt) if ns.off then return end pcall(CF.OnTooltip, tt) end)
         end
-        C_Timer.After(15, function() pcall(CF.Cleanup) end)
+        ns.After("ChatFlags", 15, function() pcall(CF.Cleanup) end)
     elseif event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" then
         if Enabled() or ns.db.settings.lfgFlags ~= false then pcall(CF.OnLFGResults) end
     elseif event == "CHAT_MSG_ADDON" then

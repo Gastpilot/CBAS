@@ -640,5 +640,5 @@ ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return en
     if pend then return end
     pend = true
     local function go() pend = nil; if TK.UI and TK.UI.Changed then TK.UI.Changed() end end
-    if C_Timer and C_Timer.After then C_Timer.After(0.5, go) else go() end
+    if C_Timer and C_Timer.After then ns.After("TankBiS", 0.5, go) else go() end
 end)

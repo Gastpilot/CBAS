@@ -369,5 +369,5 @@ ev:SetScript("OnEvent", function(_, event) if ns.Off(event) then return end
     if event == "PLAYER_LOGOUT" then pcall(RC.Save); return end
     if saveQueued then return end
     saveQueued = true
-    C_Timer.After(3, function() saveQueued = false; pcall(RC.Save) end)
+    ns.After("Chars", 3, function() saveQueued = false; pcall(RC.Save) end)
 end)

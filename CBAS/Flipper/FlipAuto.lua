@@ -322,13 +322,13 @@ function M.Next()
                 pcall(TakeInboxMoney, i)
                 M.gold = M.gold + money
                 if M.button then M.button:SetText("Hole Post ... " .. F.Money(M.gold, true)) end
-                C_Timer.After(0.4, M.Next)
+                ns.After("FlipAuto", 0.4, M.Next)
                 return
             elseif hasItem then
                 if FreeSlots() <= 0 then M.Stop("Taschen voll") return end
                 pcall(AutoLootMailItem, i)
                 M.items = M.items + 1
-                C_Timer.After(0.5, M.Next)
+                ns.After("FlipAuto", 0.5, M.Next)
                 return
             end
         end
@@ -377,7 +377,7 @@ ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
         pcall(OnCommodityFailed)
     elseif event == "AUCTION_HOUSE_SHOW" then
         A.Reset()
-        C_Timer.After(0.5, function() pcall(Show) end)
+        ns.After("FlipAuto", 0.5, function() pcall(Show) end)
     elseif event == "AUCTION_HOUSE_CLOSED" then
         A.Reset()
     elseif event == "MAIL_SHOW" then

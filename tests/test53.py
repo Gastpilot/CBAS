@@ -10,7 +10,7 @@ Screenshot=function() CALLS.shot=CALLS.shot+1 end
 RaidWarningFrame={} ChatTypeInfo={RAID_WARNING={r=1,g=0,b=0}}
 RaidNotice_AddMessage=function(f,m) table.insert(CALLS.msg,m) end
 TICKS={}
-C_Timer.NewTicker=function(d,f) local t={f=f,cancelled=false} function t:Cancel() self.cancelled=true end if f==CBAS.BGAlarm.Tick then table.insert(TICKS,t) end return t end
+C_Timer.NewTicker=function(d,f) local t={f=f,cancelled=false} function t:Cancel() self.cancelled=true end if (CBAS.perfOrig[f] or f)==CBAS.BGAlarm.Tick then table.insert(TICKS,t) end return t end
 BF={[1]={"none"},[2]={"queued","Arathibecken"}}
 GetMaxBattlefieldID=function() return 2 end
 GetBattlefieldStatus=function(i) local b=BF[i] return b[1], b[2] end

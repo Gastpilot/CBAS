@@ -620,7 +620,7 @@ function F.Analyze(quiet, onDone)
         sc.i = stop
         if F.Refresh then F.Refresh() end
         if sc.i < sc.n then
-            C_Timer.After(0.05, step)
+            ns.After("Flipper", 0.05, step)
         else
             -- nur die besten 150 Vorschlaege behalten (haelt Speicher und Datei klein)
             local arr = {}
@@ -951,7 +951,7 @@ function F.SellAtMerchant()
             total = total + ((info and info.sell) or 0) * (it.stackCount or 1)
             n = n + 1
         end
-        C_Timer.After(0.15, function() sellNext(i + 1) end)
+        ns.After("Flipper", 0.15, function() sellNext(i + 1) end)
     end
     sellNext(1)
 end
@@ -1014,7 +1014,7 @@ ev:SetScript("OnEvent", function(_, event, arg1) if ns.Off(event) then return en
     if event == "PLAYER_LOGIN" then
         F.db()
         if TooltipDataProcessor and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
-            TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tt, data) if ns.off then return end
+            ns.TooltipPostCall("Flipper", Enum.TooltipDataType.Item, function(tt, data) if ns.off then return end
                 pcall(OnItemTooltip, tt, data)
             end)
         end
@@ -1027,7 +1027,7 @@ ev:SetScript("OnEvent", function(_, event, arg1) if ns.Off(event) then return en
             pcall(Auctionator.API.v1.RegisterForDBUpdate, CALLER, function()
                 if not F.dbUpdateQueued then
                     F.dbUpdateQueued = true
-                    C_Timer.After(10, function() F.dbUpdateQueued = false; pcall(F.Analyze, true) end)
+                    ns.After("Flipper", 10, function() F.dbUpdateQueued = false; pcall(F.Analyze, true) end)
                 end
             end)
         end
@@ -1040,9 +1040,9 @@ ev:SetScript("OnEvent", function(_, event, arg1) if ns.Off(event) then return en
         F.Invalidate()
         -- nach dem AH-Besuch (evtl. neuer Scan) im Hintergrund neu analysieren
         local d = F.db()
-        if not d.analyzed or time() - d.analyzed > 600 then C_Timer.After(2, function() pcall(F.Analyze, true) end) end
+        if not d.analyzed or time() - d.analyzed > 600 then ns.After("Flipper", 2, function() pcall(F.Analyze, true) end) end
     elseif event == "MERCHANT_SHOW" then
-        C_Timer.After(0.3, function() pcall(F.SellAtMerchant) end)
+        ns.After("Flipper", 0.3, function() pcall(F.SellAtMerchant) end)
     elseif event == "MERCHANT_CLOSED" then
         F.selling = false
     end
