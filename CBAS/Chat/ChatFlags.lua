@@ -218,6 +218,9 @@ local function OnLFGSearch(_, _, _, langFilter)
     if type(t) == "table" then
         for code, on in pairs(t) do if on then n = n + 1; one = code end end
     end
+    -- OHNE Sprachfilter liefert der Server nur die eigene Spielsprache (in LFGForever 2.11 getestet,
+    -- core/filterpanel_miscellaneous.lua). Die eigene Sprache zaehlt immer mit.
+    if n == 0 and GetLocale then one, n = GetLocale(), 1 end
     CF.lfgLang = (n == 1 and LOC2LANG[one]) or false
 end
 
@@ -280,6 +283,8 @@ function CF.OnLFGResults()
                 end
             end
         end
+        -- Flaggen in der Ergebnisliste mit den neuen Sprachen neu zeichnen
+        if ns.LFGInfo and ns.LFGInfo.OnResults then pcall(ns.LFGInfo.OnResults) end
     end)
 end
 
@@ -378,6 +383,8 @@ function CF.BuildSettings(page, y, width)
         function(c) ns.db.settings.chatFlags = c:GetChecked() and true or false end)
     box.li = Add("CBAS-Infos in der Gruppensuche", "Zusatzfenster unter jedem Eintrag: Warnstufe, Sprachen, Gilden, Geier-Zahlen, gemeinsame Runs.",
         function(c) ns.db.settings.lfgInfo = c:GetChecked() and true or false; if ns.LFGInfo then pcall(ns.LFGInfo.RefreshRows) end end)
+    box.lf = Add("Länderflaggen in der Gruppensuche", "In jeder Ergebniszeile (Blizzard und LFGForever) links neben den Rollen: Flagge des Spielers bzw. aller bekannten Gruppenmitglieder, ? = Sprache noch unbekannt.",
+        function(c) ns.db.settings.lfgFlags = c:GetChecked() and true or false; if ns.LFGInfo then pcall(ns.LFGInfo.OnResults) end end)
     box.lb = Add("Warn-Symbole in der Ergebnisliste", "Rot = Blacklist, markiert oder Geier · gelb = fragwürdiger Bedarf. Streifen links, Symbol rechts oben, Zahl = wie viele Spieler.",
         function(c) ns.db.settings.lfgBadges = c:GetChecked() and true or false; if ns.LFGInfo then pcall(ns.LFGInfo.RefreshRows) end end)
 
@@ -402,6 +409,7 @@ function CF.UpdateSettings()
     box.cb:SetChecked(Enabled())
     box.li:SetChecked(ns.db.settings.lfgInfo ~= false)
     box.lb:SetChecked(ns.db.settings.lfgBadges ~= false)
+    if box.lf then box.lf:SetChecked(ns.db.settings.lfgFlags ~= false) end
     if box.dbm then box.dbm:SetText(CF.DBMText()) end
 end
 
@@ -458,7 +466,7 @@ ev:SetScript("OnEvent", function(_, event, text, author, a3, a4) if ns.Off(event
         end
         C_Timer.After(15, function() pcall(CF.Cleanup) end)
     elseif event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" then
-        if Enabled() then pcall(CF.OnLFGResults) end
+        if Enabled() or ns.db.settings.lfgFlags ~= false then pcall(CF.OnLFGResults) end
     elseif event == "CHAT_MSG_ADDON" then
         -- Argumente hier: prefix, msg, channel, sender
         -- geschuetzte (secret) Werte nie vergleichen: erst S() pruefen

@@ -125,7 +125,12 @@ function LI.Show(owner, resultID)
     local CF = ns.ChatFlags
     local lp = {}
     for code, c in pairs(langs) do lp[#lp + 1] = (CF and CF.Icon(code, 12) or code) .. (c > 1 and (" x" .. c) or "") end
-    if #lp > 0 then t:AddLine("Sprachen: " .. table.concat(lp, "  "), 1, 1, 1) end
+    local unknown = #lines
+    for _, c in pairs(langs) do unknown = unknown - c end
+    if #lp > 0 then t:AddLine("Sprachen: " .. table.concat(lp, "  ") .. (unknown > 0 and ("  |cff8f949f" .. unknown .. "? unbekannt|r") or ""), 1, 1, 1) end
+    if unknown > 0 then
+        t:AddLine("|cff8f949f? = Sprache unbekannt. Ein Suchergebnis verrät die Sprache nicht – CBAS kennt sie, wenn du mit genau EINER Sprache suchst (ohne Sprachfilter = deine eigene), aus Chat, DBM oder Anzeigentext.|r", 1, 1, 1, true)
+    end
     local max = 12
     for i, l in ipairs(lines) do
         if i > max then
@@ -152,6 +157,10 @@ end
 -- eine Ergebnisliste offen ist.
 ---------------------------------------------------------------------------
 local function BadgesOn() return ns.db and ns.db.settings.lfgBadges ~= false end
+-- Laenderflaggen in der Ergebnisliste (seit 2.44.0): links neben den Rollen-Symbolen
+local function FlagsOn() return ns.db and ns.db.settings.lfgFlags ~= false end
+local function AnyOn() return BadgesOn() or FlagsOn() end
+LI.FlagsOn = FlagsOn
 
 local statCache = { t = -100 }
 local function CachedStats()
@@ -205,8 +214,46 @@ function LI.Evaluate(resultID)
     return worst, bad
 end
 
+-- Sprachen einer Gruppe: Anfuehrer bzw. Solo-Spieler zuerst, dann die anderen Mitglieder (je Land einmal)
+-- Rueckgabe: { codes }, Zahl der Spieler ohne bekannte Sprache, Zahl aller Spieler
+local langList = {}   -- resultID -> { t, codes, unk, n } (begrenzt auf 300)
+function LI.Langs(resultID)
+    if type(resultID) ~= "number" then return {}, 0, 0 end
+    local c = langList[resultID]
+    if c and GetTime() - c.t < 15 then return c.codes, c.unk, c.n end
+    local CF = ns.ChatFlags
+    local ok, info = pcall(C_LFGList.GetSearchResultInfo, resultID)
+    if not ok or type(info) ~= "table" or not CF then return {}, 0, 0 end
+    local codes, have, unk, total, seen = {}, {}, 0, 0, {}
+    local function add(name)
+        if not name then return end
+        local full = ns.NormFull(name)
+        if seen[full] then return end
+        seen[full] = true
+        total = total + 1
+        local code = CF.CountryOf(full)
+        if code then
+            if not have[code] then have[code] = true; codes[#codes + 1] = code end
+        else
+            unk = unk + 1
+        end
+    end
+    add(Readable(info.leaderName))
+    local n = tonumber(Readable(info.numMembers)) or 1
+    for i = 1, math.min(40, n) do
+        local ok2, m = pcall(C_LFGList.GetSearchResultPlayerInfo, resultID, i)
+        add(ok2 and type(m) == "table" and Readable(m.name) or nil)
+    end
+    local cnt = 0
+    for _ in pairs(langList) do cnt = cnt + 1 end
+    if cnt > 300 then wipe(langList) end
+    langList[resultID] = { t = GetTime(), codes = codes, unk = unk, n = total }
+    return codes, unk, total
+end
+
 function LI.ClearCache()
     wipe(evalList)
+    wipe(langList)
     statCache.t = -100
 end
 
@@ -240,10 +287,58 @@ local function Badge(row)
     return b
 end
 
+-- Flaggen-Feld: bis zu 3 Flaggen + "?" fuer unbekannte Sprache; faengt keine Maus
+local function FlagBox(row)
+    local f = rawget(row, "cbasFlag")
+    if f then return f end
+    f = CreateFrame("Frame", nil, row)
+    f:SetSize(60, 14)
+    f:EnableMouse(false)
+    f:SetFrameLevel((row.GetFrameLevel and row:GetFrameLevel() or 1) + 6)
+    local dd = rawget(row, "DataDisplay")
+    if type(dd) == "table" and dd.GetObjectType then
+        f:SetPoint("RIGHT", dd, "LEFT", -6, 0)
+    else
+        f:SetPoint("TOPRIGHT", row, "TOPRIGHT", -22, -3)
+    end
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.text:SetPoint("RIGHT", 0, 0)
+    f.text:SetJustifyH("RIGHT")
+    f:Hide()
+    rawset(row, "cbasFlag", f)
+    return f
+end
+
+function LI.FlagText(codes, unk, total)
+    local CF = ns.ChatFlags
+    local parts = {}
+    for i = 1, math.min(3, #codes) do parts[#parts + 1] = CF.Icon(codes[i], 13) end
+    if #codes > 3 then parts[#parts + 1] = "|cffaaaaaa+" .. (#codes - 3) .. "|r" end
+    if unk > 0 then
+        parts[#parts + 1] = "|cff8f949f" .. ((total > 1 and #codes > 0) and (unk .. "?") or "?") .. "|r"
+    end
+    return table.concat(parts, " ")
+end
+
+local function DecorateFlags(row, id)
+    local f = rawget(row, "cbasFlag")
+    if not FlagsOn() or type(id) ~= "number" or (row.IsShown and not row:IsShown()) then
+        if f then f:Hide(); f.id = nil end
+        return
+    end
+    local codes, unk, total = LI.Langs(id)
+    f = FlagBox(row)
+    f.id, f.t = id, langList[id] and langList[id].t
+    if total == 0 then f:Hide(); return end
+    f.text:SetText(LI.FlagText(codes, unk, total))
+    f:Show()
+end
+
 -- eine Zeile markieren (oder Markierung entfernen)
 function LI.DecorateRow(row)
     if not row or type(row) ~= "table" then return end
     local id = rawget(row, "resultID")
+    pcall(DecorateFlags, row, id)
     local b = rawget(row, "cbasBadge")
     if not BadgesOn() or type(id) ~= "number" or (row.IsShown and not row:IsShown()) then
         if b then b:Hide(); b.id = nil end
@@ -293,10 +388,14 @@ function LI.RefreshRows()
     for row in pairs(rows) do
         if row.IsVisible and row:IsVisible() then any = true end
         local b = rawget(row, "cbasBadge")
+        local fl = rawget(row, "cbasFlag")
         -- nur neu zeichnen, wenn die Zeile eine andere Gruppe zeigt oder das Urteil neu/abgelaufen ist
         local id = rawget(row, "resultID")
         local e = id and evalList[id]
-        if not (BadgesOn() and b and b.id == id and e and b.t == e.t and GetTime() - e.t < 15) then
+        local l = id and langList[id]
+        local badgeOk = not BadgesOn() or (b and b.id == id and e and b.t == e.t and GetTime() - e.t < 15)
+        local flagOk = not FlagsOn() or (fl and fl.id == id and l and fl.t == l.t and GetTime() - l.t < 15)
+        if not (badgeOk and flagOk) then
             LI.DecorateRow(row)
         end
     end
@@ -317,8 +416,8 @@ watcher:SetScript("OnUpdate", function(self, el)
 end)
 
 function LI.OnResults(id)
-    if not BadgesOn() then return end
-    if type(id) == "number" then evalList[id] = nil else LI.ClearCache() end
+    if not AnyOn() then return end
+    if type(id) == "number" then evalList[id] = nil; langList[id] = nil else LI.ClearCache() end
     pcall(LI.ScanRows)
     pcall(LI.RefreshRows)
     watcher:Show()
@@ -329,7 +428,7 @@ local function OnRowUpdate(row)
     if ns.off then return end
     Remember(row)
     pcall(LI.DecorateRow, row)
-    if BadgesOn() then watcher:Show() end
+    if AnyOn() then watcher:Show() end
 end
 
 local hooked = {}
@@ -370,8 +469,8 @@ ev:SetScript("OnEvent", function(self, event, arg1) if ns.Off(event) then return
     if event == "LFG_LIST_SEARCH_RESULT_UPDATED" then
         -- eine einzelne Gruppe hat sich geaendert: nur deren Urteil verwerfen, der Waechter zeichnet neu
         local id = Readable(arg1)
-        if type(id) == "number" then evalList[id] = nil end
-        if BadgesOn() then watcher:Show() end
+        if type(id) == "number" then evalList[id] = nil; langList[id] = nil end
+        if AnyOn() then watcher:Show() end
         return
     elseif event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" then
         -- kurz warten, bis die Liste (Blizzard oder LFGForever) ihre Zeilen gefuellt hat

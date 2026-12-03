@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.." || exit 1
 cp tests/stub.lua tests/uimock.lua /tmp/
 for f in tests/test*.py; do cp "$f" /tmp/; done
-nums=${@:-"9 10 19 22 24 25 26 27 28 30 31 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50"}
+nums=${@:-"9 10 19 22 24 25 26 27 28 30 31 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51"}
 for n in $nums; do
   out=$(timeout 180 python3 /tmp/test$n.py 2>&1)
   err=$(echo "$out" | grep -ciE "traceback|attempt to|FEHLER")

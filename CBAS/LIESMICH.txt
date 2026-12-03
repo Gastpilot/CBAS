@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.43.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.44.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -342,6 +342,17 @@ GRUPPENSUCHE (Blizzard und LFGForever)
   frisch; das Urteil je Gruppe wird 15 s gemerkt.
   An/aus: Einstellungen > Chat & Flaggen > "Warn-Symbole in der Ergebnisliste"
   oder Rechtsklick auf das Einhorn.
+  LÄNDERFLAGGEN IN DER ERGEBNISLISTE (neu in 2.44.0): in jeder Zeile der
+  Blizzard-Gruppensuche und von LFGForever links neben den Rollen-Symbolen die
+  Flagge des Spielers (Solo) bzw. aller bekannten Gruppenmitglieder (bis 3,
+  dann "+n"). "?" = Sprache noch unbekannt, "2?" = zwei Mitglieder unbekannt.
+  WICHTIG: Ein Suchergebnis verrät die Sprache nicht. CBAS weiß sie sicher,
+  wenn du mit genau EINER Sprache suchst – und OHNE Sprachfilter liefert der
+  Server nur Spieler deiner eigenen Spielsprache, die sind dann alle deutsch.
+  Mit mehreren Sprachen im LFGForever-Filter bleiben neue Spieler "?", bis
+  CBAS sie anders kennt (Chat, DBM, Anzeigentext, frühere Suche, 60 Tage).
+  An/aus: Einstellungen > Chat & Flaggen > "Länderflaggen in der Gruppensuche"
+  oder Rechtsklick auf das Einhorn.
 
 WARRI (neu in 2.31.0, /crap warri)
   Reiter für Krieger mit Dashboard als Startseite und den Unteransichten
@@ -639,7 +650,8 @@ LÄNDERFLAGGEN IM CHAT
      Spanisch, Italienisch, Portugiesisch, Polnisch, Niederländisch, Russisch)
   3b. Gruppensuche (LFGForever bzw. Blizzard-Gruppensuche): Suchst du nach
      genau EINER Sprache, haben alle Treffer diese Client-Sprache - CBAS
-     merkt sich das für alle Gruppenmitglieder. Bei gemischter Suche zählt
+     merkt sich das für alle Gruppenmitglieder. Ohne Sprachfilter zählt das
+     als deine eigene Sprache (seit 2.44.0). Bei gemischter Suche zählt
      die Sprache des Anzeigentextes (nur Anführer).
      Tipp: in LFGForever ab und zu nur "Deutsch" bzw. nur "Englisch" suchen.
   4. Sprache der Gilde aus GScout (Notnagel)
