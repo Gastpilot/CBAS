@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.47.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.47.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -911,8 +911,9 @@ EINSTELLUNGEN IM REITER & EINBLENDEN (neu in 2.47.0)
   "Einstellungen": GScout, Geierwacht, Flipper, Mage-Dienste, Warri, Jäger.
 - Das Zahnrad unten links enthält nur noch, was für alles gilt: Allgemein,
   BG-Alarm, Chat & Flaggen, Layer, Daten.
-- Alle Ansichten bauen sich beim Öffnen gestaffelt auf wie die Lage (von oben
-  nach unten einblenden und leicht hereingleiten, unter 1 Sekunde). Beim
+- Alle Ansichten bauen sich beim Öffnen gestaffelt auf wie die Lage: Eintrag
+  für Eintrag von oben nach unten (2.47.1: auch Zeilen in Karten und Listen
+  einzeln, ruhiger Takt, gut 1 Sekunde), einblenden und leicht hereingleiten. Beim
   Aktualisieren derselben Ansicht nicht erneut. Abschalten: Einstellungen >
   Allgemein > "Ansichten animiert aufbauen".
 

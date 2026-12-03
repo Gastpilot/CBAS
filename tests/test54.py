@@ -21,9 +21,17 @@ assert ev('CBAS.Suite.current')=="set_jaeger"
 print("Wechsel zu Flipper:", run('CBAS.Suite:Select("flipper")'), "Lauf:", ev('CBAS.Suite.reveal~=nil'), "Teile:", ev('CBAS.Suite.reveal and #CBAS.Suite.reveal.items'))
 assert ev('CBAS.Suite.reveal~=nil') and ev('#CBAS.Suite.reveal.items')>0
 a0=ev('CBAS.Suite.reveal.items[1]:GetAlpha()')
-la.execute('CLK=CLK+0.11 CBAS.Suite:RevealTick()')
+n=ev('#CBAS.Suite.reveal.items')
+delays=[ev('rawget(CBAS.Suite.reveal.items[%d],"cbasDelay")'%i) for i in range(1,n+1)]
+print("Takt:", ev('CBAS.Suite.reveal.step'), "letzter Start:", round(max(delays),2), "Behälter:", sum(1 for i in range(1,n+1) if ev('rawget(CBAS.Suite.reveal.items[%d],"cbasBox")'%i)))
+assert len(set(round(d,3) for d in delays))>3, "Einträge nacheinander, nicht gleichzeitig"
+assert 0.6 <= max(delays) <= 1.45
+la.execute('CLK=CLK+0.15 CBAS.Suite:RevealTick()')
 a1=ev('CBAS.Suite.reveal.items[1]:GetAlpha()')
-la.execute('CLK=CLK+1 CBAS.Suite:RevealTick()')
+aL=ev('CBAS.Suite.reveal.items[#CBAS.Suite.reveal.items]:GetAlpha()')
+print("nach 0,15 s: erster", round(a1,2), "letzter", aL)
+assert aL==0
+la.execute('CLK=CLK+2 CBAS.Suite:RevealTick()')
 print("Alpha:", a0, round(a1,2), ev('CBAS.Suite.panels.flipper:GetChildren():GetAlpha()'), "fertig:", ev('CBAS.Suite.reveal==nil'))
 assert a0==0 and 0<a1<1 and ev('CBAS.Suite.reveal==nil')
 print("gleiche Ansicht erneut:", run('CBAS.Suite:Select("flipper")'), ev('CBAS.Suite.reveal==nil'))

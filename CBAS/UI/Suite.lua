@@ -720,46 +720,51 @@ end
 -- erscheinen die Bloecke von oben nach unten, jeder blendet auf und gleitet ein Stueck
 -- von rechts herein. Nur Optik: Anker werden nie angefasst (Verschieben per Animation).
 ---------------------------------------------------------------------------
-local RV = { DUR = 0.22, STEP = 0.045, MAXT = 0.45, SLIDE = 14, ROWTOL = 8 }
+-- Takt wie die Lage: jeder Eintrag einzeln, 0,3 s Einblenden, Abstand 0,07 s je Eintrag;
+-- bei sehr vielen Eintraegen wird der Abstand kleiner (gesamt hoechstens ~1,4 s).
+local RV = { DUR = 0.30, STEP = 0.07, MINSTEP = 0.025, MAXT = 1.4, SLIDE = 16, ROWTOL = 4, BOX = 60, DEPTH = 3 }
 Suite.RV = RV
 
 local function Visible(o)
-    return o and o.IsShown and o:IsShown() and o.GetTop and o:GetTop()
+    if not (o and o.IsShown and o:IsShown() and o.GetTop and o:GetTop()) then return false end
+    local a = o.GetAlpha and o:GetAlpha()
+    return not (type(a) == "number" and a <= 0)   -- absichtlich unsichtbar: nicht anfassen
 end
 
--- sichtbare Bloecke einer Ansicht; ein einzelner grosser Behaelter wird aufgeloest
-local function Items(p)
-    local list = {}
-    for _, c in ipairs({ p:GetChildren() }) do
-        if Visible(c) and not rawget(c, "cbasNoReveal") then list[#list + 1] = c end
-    end
-    for _, r in ipairs({ p:GetRegions() }) do
-        if r.GetObjectType and r:GetObjectType() == "FontString" and Visible(r) then list[#list + 1] = r end
-    end
-    local depth = 0
-    while #list > 0 and #list < 4 and depth < 2 do
-        depth = depth + 1
-        local out = {}
-        for _, o in ipairs(list) do
-            local kids = {}
-            if o.GetChildren then
-                for _, c in ipairs({ o:GetChildren() }) do if Visible(c) then kids[#kids + 1] = c end end
-            end
-            if #kids >= 2 then
-                for _, c in ipairs(kids) do out[#out + 1] = c end
-                if o.GetRegions then
-                    for _, r in ipairs({ o:GetRegions() }) do
-                        if r.GetObjectType and r:GetObjectType() == "FontString" and Visible(r) then out[#out + 1] = r end
-                    end
-                end
-            else
-                out[#out + 1] = o
-            end
+local function KidsOf(o)
+    local kids = {}
+    if o.GetChildren then
+        for _, c in ipairs({ o:GetChildren() }) do
+            if Visible(c) and not rawget(c, "cbasNoReveal") then kids[#kids + 1] = c end
         end
-        if #out == #list then break end
-        list = out
     end
-    return list
+    if o.GetRegions then
+        for _, r in ipairs({ o:GetRegions() }) do
+            if r.GetObjectType and r:GetObjectType() == "FontString" and Visible(r) then kids[#kids + 1] = r end
+        end
+    end
+    return kids
+end
+
+-- Eintraege einsammeln: grosse Behaelter (Karten, Listen) werden in ihre Zeilen aufgeloest,
+-- damit wie in der Lage Eintrag fuer Eintrag erscheint. Kleine Teile (Knoepfe, Zeilen) bleiben ganz.
+local function Collect(o, depth, out)
+    out[#out + 1] = o
+    o.cbasBox = nil
+    o.cbasDepth = depth
+    if depth >= RV.DEPTH or not o.GetChildren then return end
+    local h = o.GetHeight and o:GetHeight() or 0
+    if type(h) ~= "number" or h < RV.BOX then return end
+    local kids = KidsOf(o)
+    if #kids < 2 then return end
+    o.cbasBox = true
+    for _, k in ipairs(kids) do Collect(k, depth + 1, out) end
+end
+
+local function Items(p)
+    local out = {}
+    for _, k in ipairs(KidsOf(p)) do Collect(k, 1, out) end
+    return out
 end
 
 local function Slide(o)
@@ -783,30 +788,32 @@ function Suite:Reveal(p)
     if rawget(p, "cbasOwnReveal") then return end   -- Lage hat ihr eigenes Einblenden
     local items = Items(p)
     if #items == 0 then return end
-    -- nach Zeilen ordnen (oben zuerst, dann links nach rechts)
+    -- Lesereihenfolge: oben zuerst, in einer Zeile links nach rechts, Behaelter vor Inhalt
     for _, o in ipairs(items) do
         o.cbasTop = o:GetTop() or 0
         o.cbasLeft = (o.GetLeft and o:GetLeft()) or 0
     end
     table.sort(items, function(a, b)
-        if math.abs(rawget(a, "cbasTop") - rawget(b, "cbasTop")) > RV.ROWTOL then return rawget(a, "cbasTop") > rawget(b, "cbasTop") end
-        return rawget(a, "cbasLeft") < rawget(b, "cbasLeft")
+        local ta, tb = rawget(a, "cbasTop"), rawget(b, "cbasTop")
+        if math.abs(ta - tb) > RV.ROWTOL then return ta > tb end
+        local la, lb = rawget(a, "cbasLeft"), rawget(b, "cbasLeft")
+        if math.abs(la - lb) > 1 then return la < lb end
+        return (rawget(a, "cbasDepth") or 0) < (rawget(b, "cbasDepth") or 0)
     end)
-    local rows, last = 0, nil
-    for _, o in ipairs(items) do
-        if not last or math.abs(last - rawget(o, "cbasTop")) > RV.ROWTOL then rows = rows + 1; last = rawget(o, "cbasTop") end
-        o.cbasRow = rows
-    end
-    local step = math.min(RV.STEP, RV.MAXT / math.max(1, rows - 1))
-    local run = { t0 = GetTime(), items = items, step = step }
+    -- Behaelter blenden nur kurz mit auf (ihr Inhalt kommt einzeln), Eintraege zaehlen im Takt
+    local n = 0
+    for _, o in ipairs(items) do if not rawget(o, "cbasBox") then n = n + 1 end end
+    local step = math.max(RV.MINSTEP, math.min(RV.STEP, RV.MAXT / math.max(1, n)))
+    local i = 0
     for _, o in ipairs(items) do
         local a0 = o.GetAlpha and o:GetAlpha()
         o.cbasA = type(a0) == "number" and a0 or 1
-        if rawget(o, "cbasA") <= 0 then o.cbasA = 1 end
         o.cbasStarted = nil
+        o.cbasDelay = i * step
+        if not rawget(o, "cbasBox") then i = i + 1 end
         o:SetAlpha(0)
     end
-    self.reveal = run
+    self.reveal = { t0 = GetTime(), items = items, step = step }
     local drv = self.revealDrv
     if not drv then
         drv = CreateFrame("Frame", nil, self.frame)
@@ -823,11 +830,15 @@ function Suite:RevealTick()
     local t = GetTime() - run.t0
     local done = true
     for _, o in ipairs(run.items) do
-        local k = (t - (rawget(o, "cbasRow") - 1) * run.step) / RV.DUR
-        if k >= 0 and not rawget(o, "cbasStarted") then o.cbasStarted = true; pcall(Slide, o) end
+        local box = rawget(o, "cbasBox")
+        local k = (t - (rawget(o, "cbasDelay") or 0)) / (box and RV.DUR * 0.6 or RV.DUR)
+        if k >= 0 and not rawget(o, "cbasStarted") then
+            o.cbasStarted = true
+            if not box then pcall(Slide, o) end
+        end
         k = math.min(1, math.max(0, k))
         local e = 1 - (1 - k) * (1 - k)
-        o:SetAlpha(rawget(o, "cbasA") * e)
+        o:SetAlpha((rawget(o, "cbasA") or 1) * e)
         if k < 1 then done = false end
     end
     if done then self:RevealStop() end
