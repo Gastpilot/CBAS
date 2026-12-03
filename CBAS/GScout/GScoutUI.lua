@@ -2438,7 +2438,7 @@ SlashCmdList["CBAS"] = function(msg)
     elseif cmd == "perf" or cmd == "lag" then
         if rest == "reset" then ns.PerfReset(); ns.Print("Lag-Messung neu gestartet.")
         else ns.PerfReport(rest == "bg") end
-    elseif cmd == "kurve" or cmd == "leistung" then
+    elseif cmd == "kurve" then
         ns.Suite:Toggle("gscout")
         ns.GuildChart.Toggle()
     elseif cmd == "gildenlos" or cmd == "suchende" or cmd == "spieler" then
@@ -2493,8 +2493,11 @@ SlashCmdList["CBAS"] = function(msg)
         end
     elseif cmd == "warri" or cmd == "krieger" then
         ns.Suite:Toggle("warri")
-    elseif cmd == "leistung" or cmd == "lag" or cmd == "fps" then
+    elseif cmd == "leistung" or cmd == "fps" then
         ns.Suite:Toggle("perf")
+    elseif cmd == "bg" or cmd == "bgalarm" then
+        if rest == "test" and ns.BGAlarm then ns.BGAlarm.Test()
+        else ns.Suite:Select("settings"); if ns.Settings then ns.Settings.SelectCat("bgalarm") end end
     elseif cmd == "mini" then
         local n = tonumber(rest)
         if n and n >= 2 and n <= 500 then

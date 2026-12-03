@@ -38,6 +38,24 @@ local CATS = {
         { build = function(page, y) return Settings.VersionBlock(page, y) end },
     },
     {
+        id = "bgalarm", name = "BG-Alarm",
+        { section = "Einladung melden" },
+        { label = "BG-Alarm an", desc = "Sobald die Battleground- oder Arena-Einladung da ist: Ton, blinkendes WoW-Symbol in der Taskleiste und großer Text mit Restzeit – bis du beitrittst oder ablehnst. CBAS nimmt nie selbst an.",
+          get = function() return ns.BGAlarm and ns.BGAlarm.db().on end,
+          set = function(v) if ns.BGAlarm then ns.BGAlarm.db().on = v end end },
+        { label = "Ton alle 3 Sekunden", desc = "Läuft über den Hauptkanal – hörbar, auch wenn Effekte leise sind.",
+          get = function() return ns.BGAlarm and ns.BGAlarm.db().sound end,
+          set = function(v) if ns.BGAlarm then ns.BGAlarm.db().sound = v end end },
+        { label = "Taskleisten-Symbol blinken lassen", desc = "Hilft, wenn WoW hinter anderen Fenstern liegt.",
+          get = function() return ns.BGAlarm and ns.BGAlarm.db().flash end,
+          set = function(v) if ns.BGAlarm then ns.BGAlarm.db().flash = v end end },
+        { label = "Screenshot für Handy-Nachricht", desc = "CBAS macht bei der Einladung einen Screenshot. Läuft auf dem PC das Skript Extras\\BG-Alarm-starten.bat, schickt es daraufhin eine Push-Nachricht über ntfy aufs Handy.",
+          get = function() return ns.BGAlarm and ns.BGAlarm.db().shot end,
+          set = function(v) if ns.BGAlarm then ns.BGAlarm.db().shot = v end end },
+        { section = "Testen & Hintergrund" },
+        { build = function(page, y) return Settings.BGAlarmBlock(page, y) end },
+    },
+    {
         id = "gscout", name = "GScout",
         { section = "Wir suchen eine Gilde als" },
         { build = function(page, y) return Settings.ClassBlock(page, y) end },
@@ -218,6 +236,36 @@ function Settings.VersionBlock(page, y)
 end
 
 -- Klassen fuer die GScout-Kachel "Suchen ..." (seit 2.38.3)
+-- BG-Alarm: Test, Ton im Hintergrund, Anleitung Handy (seit 2.46.0)
+function Settings.BGAlarmBlock(page, y)
+    local T = ns.T
+    local p = Settings.panel
+    local test = T.Button(page, "Alarm testen", 130, 22, "primary")
+    test:SetPoint("TOPLEFT", 0, y)
+    test:SetScript("OnClick", function() if ns.BGAlarm then ns.BGAlarm.Test() end end)
+    local bg = T.Button(page, "Ton im Hintergrund erlauben", 210, 22)
+    bg:SetPoint("LEFT", test, "RIGHT", 10, 0)
+    local st = page:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    st:SetPoint("LEFT", bg, "RIGHT", 10, 0)
+    p.bgSoundLbl = st
+    bg:SetScript("OnClick", function()
+        if ns.BGAlarm then ns.BGAlarm.BackgroundSound(not ns.BGAlarm.BackgroundSoundOn()) end
+        Settings.Show(p)
+    end)
+    local d = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    d:SetPoint("TOPLEFT", 0, y - 32)
+    d:SetWidth(CW)
+    d:SetJustifyH("LEFT")
+    d:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
+    d:SetText("Ohne „Ton im Hintergrund“ ist WoW stumm, sobald ein anderes Fenster vorne ist (WoW-Einstellung).\n"
+        .. "Aufs Handy: 1) App „ntfy“ installieren.  2) Im Ordner Interface\\AddOns\\CBAS\\Extras doppelt auf BG-Alarm-starten.bat klicken – das Fenster nennt deinen Kanal.  "
+        .. "3) Den Kanal in der App abonnieren.  4) Oben „Screenshot für Handy-Nachricht“ an und „Alarm testen“ drücken.")
+    Settings.widths = Settings.widths or {}
+    table.insert(Settings.widths, d)
+    return y - 96
+end
+
+-- (Klassen)
 function Settings.ClassBlock(page, y)
     local T = ns.T
     local p = Settings.panel
@@ -400,6 +448,9 @@ function Settings.Show(p)
         local names = {}
         for _, f in ipairs((ns.Layer and ns.Layer.Partners()) or {}) do names[#names + 1] = ns.SplitName(f) end
         p.partnerEdit:SetText(table.concat(names, ", "))
+    end
+    if p.bgSoundLbl and ns.BGAlarm then
+        p.bgSoundLbl:SetText(ns.BGAlarm.BackgroundSoundOn() and "|cff7fd88fist erlaubt|r" or "|cffff8f8fist aus|r")
     end
     for _, cb in ipairs(p.checks) do
         if cb.key then cb:SetChecked(ns.db.settings[cb.key] and true or false)

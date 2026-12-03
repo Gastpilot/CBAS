@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.45.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.46.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -906,6 +906,25 @@ LEISTUNG (neu in 2.45.0, /crap leistung)
 - Leicht: 1x je Sekunde Bildrate/Latenz/Gesamtwert, alle 5 s je Addon drei
   Zähler; Speicher nur bei offener Ansicht, alle 10 s und nie im Kampf.
 
+BG-ALARM (neu in 2.46.0, /crap bg)
+  Meldet die Battleground-/Arena-Einladung, auch wenn du nicht hinschaust.
+  CBAS nimmt nie selbst an – beitreten musst du.
+- Ton alle 3 s (Hauptkanal), blinkendes WoW-Symbol in der Taskleiste und
+  großer Text mit Restzeit, bis du beitrittst/ablehnst oder sie abläuft.
+- Einstellungen > BG-Alarm: an/aus, Ton, Blinken, "Alarm testen",
+  "Ton im Hintergrund erlauben" (sonst ist WoW stumm, wenn ein anderes
+  Fenster vorne ist).
+- AUFS HANDY (wenn du nicht am Rechner bist):
+  1) App "ntfy" aufs Handy (kostenlos, Android/iPhone).
+  2) Interface\AddOns\CBAS\Extras\BG-Alarm-starten.bat doppelklicken.
+     Das Fenster zeigt deinen geheimen Kanal (bleibt nur auf deinem PC).
+  3) In ntfy auf "+" und genau diesen Kanal abonnieren.
+  4) In CBAS "Screenshot für Handy-Nachricht" an, "Alarm testen" drücken.
+  Ablauf: CBAS macht bei der Einladung einen Screenshot, das Skript sieht
+  die neue Datei und schickt die Push-Nachricht. BG-Alarm-mit-Bild.bat
+  schickt den Screenshot gleich mit. Fenster offen lassen, Strg+C beendet.
+  /crap bg test = Probealarm.
+
 BEFEHLE
 /crap                 Fenster öffnen/schließen
 /crap scan            Weiter scannen (nächste sinnvolle /who-Abfrage)
@@ -917,6 +936,7 @@ BEFEHLE
 /crap fury            Warri › Fury (/crap fury gear = Fury-Ausrüstung)
 /crap hud             Tank-Overlay an/aus
 /crap leistung        Reiter Leistung (welche Addons bremsen)
+/crap bg [test]       BG-Alarm-Einstellungen (test = Probealarm)
 /crap mini <Zahl>     GScout "Ohne Mini": Grenze für kleine Gilden (Standard 10)
 /crap jäger           Jäger-Übersicht (leveln, start = Erste Schritte, gear = Ausrüstung)
 /crap warri check     Daten-Check zum Kopieren

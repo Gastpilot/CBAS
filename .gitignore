@@ -4,3 +4,6 @@ __pycache__/
 # Spieldaten nie ins Repo
 *.json
 SavedVariables/
+
+# lokaler Handy-Kanal des BG-Alarms
+BG-Alarm-Kanal.txt
