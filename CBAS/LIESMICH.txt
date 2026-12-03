@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.42.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.42.2 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -874,6 +874,7 @@ BEFEHLE
 /crap tank            Warri › Tank (/crap tank gear = Tank-Ausrüstung)
 /crap fury            Warri › Fury (/crap fury gear = Fury-Ausrüstung)
 /crap hud             Tank-Overlay an/aus
+/crap mini <Zahl>     GScout "Ohne Mini": Grenze für kleine Gilden (Standard 10)
 /crap jäger           Jäger-Übersicht (leveln, start = Erste Schritte, gear = Ausrüstung)
 /crap warri check     Daten-Check zum Kopieren
 /crap raidscan        nächster Raid-Scan-Schritt

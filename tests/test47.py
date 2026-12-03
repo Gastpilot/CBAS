@@ -19,7 +19,7 @@ assert(CBAS.UI.RivalsSheet(c60)=="Krieger 5, Magier 2" or CBAS.UI.RivalsSheet(c6
 return "OK"'''))
 print("GScout:", run('CBAS.Suite:Toggle("gscout") CBAS.UI:Refresh()'))
 print("Spalte sichtbar:", ev('CBAS.UI.colPos.rivals and CBAS.UI.colPos.rivals.w'))
-print("Sortieren:", run('''CBAS.UI.sortKey="rivals" CBAS.UI.sortDesc=false CBAS.UI:Refresh()
+print("Sortieren:", run('''CBAS.UI.cbMini:SetChecked(false) CBAS.UI.sortKey="rivals" CBAS.UI.sortDesc=false CBAS.UI:Refresh()
 local seen; for i,e in ipairs(CBAS.UI.list) do if e.g.name=="KonkTest" then seen=i end end
 assert(seen, "in Liste")
 local txt; for _,r in ipairs(CBAS.UI.rows) do if r.key=="Konkurrenz-T" then txt=r.cells[CBAS.UI.CI.rivals]:GetText() end end

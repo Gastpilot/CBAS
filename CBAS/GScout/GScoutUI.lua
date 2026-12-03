@@ -173,20 +173,28 @@ local function RowValues(g)
     local atMax, _, _, _, c60 = ns.Stats(g)
     c.atMax = atMax or 0
     c.c60 = c60 or {}
+    local seen = 0
+    for _ in pairs(g.members or {}) do seen = seen + 1 end
+    c.seen = seen
     if ns.ScoreText and not g.pseudo then c.scoreText, c.score = ns.ScoreText(g) else c.scoreText, c.score = nil, 0 end
     rowCache[g] = c
     return c
 end
 
--- "Mini-Gilde": vermutlich Bank-/Lagergilde - nur EIN bekannter Charakter, und der ist unter Max-Level.
--- Nie ausgeblendet: Rekrutierer, Favoriten, gewertete, notierte und Blacklist-Gilden, Platzhalter.
-function UI.IsMini(g, atMax)
+-- Mini-Gilde = weniger als settings.gsMiniSize (Standard 10) bekannte Mitglieder.
+-- Groesste bekannte Zahl aus Mitgliederzahl, Inspektion, /who-Hoechststand, Gruppensuche, eigener Angabe
+-- und den von CBAS gesehenen Mitgliedern. Eigene Markierungen (Favorit, Blacklist, Wertung, Notiz) bleiben immer sichtbar.
+function UI.MiniSize()
+    local n = ns.db and ns.db.settings and tonumber(ns.db.settings.gsMiniSize)
+    return (n and n >= 2) and math.floor(n) or 10
+end
+function UI.KnownSize(g, seen)
+    return math.max(g.memberCount or 0, (g.inspect and g.inspect.members) or 0, g.whoMaxOnline or 0,
+        (g.finder and tonumber(g.finder.members)) or 0, g.statedSize or 0, seen or 0)
+end
+function UI.IsMini(g, atMax, seen)
     if g.pseudo or g.favorite or g.blacklist or (g.rating or 0) > 0 or (g.notes or "") ~= "" then return false end
-    if g.recruit and g.recruit.last then return false end
-    if (atMax or 0) > 0 then return false end
-    local size = math.max(g.memberCount or 0, (g.inspect and g.inspect.members) or 0, g.whoMaxOnline or 0,
-        (g.finder and tonumber(g.finder.members)) or 0, g.statedSize or 0)
-    return size <= 1
+    return UI.KnownSize(g, seen) < UI.MiniSize()
 end
 
 function UI:BuildList()
@@ -237,7 +245,7 @@ function UI:BuildList()
             if not hay:find(search, 1, true) then ok = false end
         end
         local rv = ok and RowValues(g)
-        if ok and hideMini and UI.IsMini(g, rv.atMax) then ok = false; nMini = nMini + 1 end
+        if ok and hideMini and UI.IsMini(g, rv.atMax, rv.seen) then ok = false; nMini = nMini + 1 end
         if ok and self.cbTop and self.cbTop:GetChecked() and (rv.score or 0) < 50 then ok = false end
         if ok then
             list[#list + 1] = { key = key, g = g, atMax = rv.atMax, c60 = rv.c60, score = rv.score or 0, scoreText = rv.scoreText }
@@ -572,7 +580,7 @@ function UI:Create(parent)
     self.cbBlacklist = Chip(f, "Ohne Blacklist", "Gilden auf deiner Blacklist ausblenden")
     self.cbBlacklist:SetChecked(true)
     self.cbTop = Chip(f, "High Performer", "Nur Gilden mit Leistungswert ab 50 (stark/Top).\nBeim Anklicken wird nach Leistung sortiert.")
-    self.cbMini = Chip(f, "Ohne Mini", "Blendet Mini-Gilden aus: Gilden, von denen CBAS nur EINEN Charakter kennt, und der ist unter Stufe 60 - meist Bank- oder Lagergilden.\nImmer sichtbar bleiben Gilden mit Rekrutierungsnachricht, Notiz, Wertung, Favorit oder Blacklist.\nGilt auch für \"Liste scannen\".")
+    self.cbMini = Chip(f, "Ohne Mini", "Blendet kleine Gilden aus: weniger als " .. UI.MiniSize() .. " bekannte Mitglieder (größte Zahl aus Mitgliederzahl, /who, Gruppensuche und den von CBAS gesehenen Spielern).\nImmer sichtbar bleiben Gilden mit Notiz, Wertung, Favorit oder Blacklist.\nGrenze ändern: /crap mini <Zahl>. Gilt auch für \"Liste scannen\".")
     self.cbMini:SetChecked(not (ns.db and ns.db.settings.gsShowMini))
     self.chips = { self.cbRecruit, self.cbFaction, self.cbBlacklist, self.cbTop, self.cbMini }
     local prev = search
@@ -2485,6 +2493,15 @@ SlashCmdList["CBAS"] = function(msg)
         end
     elseif cmd == "warri" or cmd == "krieger" then
         ns.Suite:Toggle("warri")
+    elseif cmd == "mini" then
+        local n = tonumber(rest)
+        if n and n >= 2 and n <= 500 then
+            ns.db.settings.gsMiniSize = math.floor(n)
+            print("|cffff40a0CBAS|r: Mini-Gilden = weniger als " .. math.floor(n) .. " Mitglieder.")
+            if UI.Refresh then UI:Refresh() end
+        else
+            print("|cffff40a0CBAS|r: Mini-Grenze ist " .. UI.MiniSize() .. " Mitglieder. Ändern: /crap mini <Zahl> (2–500).")
+        end
     elseif cmd == "jäger" or cmd == "jaeger" or cmd == "hunter" or cmd == "jager" then
         ns.Suite:Toggle((rest == "gear" or rest == "ausrüstung") and "jaegergear" or ((rest == "start" or rest == "tipps" or rest == "guide") and "jaegerguide")
             or ((rest == "leveln" or rest == "level" or rest == "quests" or rest == "quest") and "jaegerlvl") or "jaeger")

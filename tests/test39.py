@@ -161,3 +161,17 @@ la.execute('CBAS.UI.cbMini:SetChecked(false) CBAS.UI.cbMini._scripts.OnClick(CBA
 print("Ohne Mini aus:", names(), "| gemerkt:", ev('CBAS.db.settings.gsShowMini'))
 la.execute('CBAS.UI.cbMini:SetChecked(true) CBAS.UI.cbMini._scripts.OnClick(CBAS.UI.cbMini)')
 print("wieder an:", ev('CBAS.db.settings.gsShowMini'), ev('#CBAS.UI.list'))
+# 2.42.2: Mini = weniger als 10 bekannte Mitglieder (auch mit 60er), Grenze per /crap mini
+la.execute('''for _,n in ipairs({"Klein9","Gross15","Gesehen12"}) do CBAS.GetGuild(n, nil, true, "test") end
+for _,g in pairs(CBAS.db.guilds) do
+  if g.name=="Klein9" then g.members={["Hans Neun"]={level=60}} g.memberCount=9 end
+  if g.name=="Gross15" then g.members={} g.memberCount=15 end
+  if g.name=="Gesehen12" then g.members={} for i=1,12 do g.members["Spieler "..i]={level=30} end g.memberCount=3 end
+end CBAS.UI:Refresh()''')
+nm=names()
+print("Mini<10:", nm)
+assert "Klein9" not in nm and "Twink60" not in nm and "Gross15" in nm and "Gesehen12" in nm and "Notiz1" in nm
+run('SlashCmdList["CBAS"]("mini 5")'); la.execute('CBAS.UI:Refresh()')
+print("Mini<5:", names(), ev('CBAS.UI.MiniSize()'))
+assert "Klein9" in names()
+la.execute('CBAS.db.settings.gsMiniSize=nil')
