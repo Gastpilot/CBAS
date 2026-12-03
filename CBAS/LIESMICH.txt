@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.42.2 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.43.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -12,7 +12,7 @@ AUFBAU DER SUITE (neu seit 2.25.0)
                     Klick auf eine Zeile öffnet das passende Modul. /crap lage
                     Unteransicht "Tracker": was ist heute / diese Woche
                     erledigt? (neu in 2.28.0, siehe TRACKER)
-  * GScout        - die Gildendatenbank: "Gilden" und "Gildenlose"
+  * GScout        - Gilden- und Spielerdatenbank: "Gilden" und "Spieler"
   * Geierwacht    - Loot-Kontrolle: "Spieler & Runs" und "Can I have it"
   * Flipper       - AH-Flips und Händler-Flips planen (mit Auctionator/TSM)
   * Mage-Dienste  - Portale, Wasser & Essen verkaufen (neu in 2.27.0, siehe unten)
@@ -42,21 +42,29 @@ AUFBAU DER SUITE (neu seit 2.25.0)
   Weiter scannen, /who Gilde (5 s) und "In Gruppe melden" (10 s).
 - /crap lage, /crap gscout bzw. /crap settings öffnen direkt die jeweilige Ansicht.
 
-GILDENLOS (Unteransicht von GScout)
-- Alle Spieler, bei denen das Spiel keine Gilde meldet - vor allem aus /who
-  (Who-, 60er-, Städte-Scan) und von Spielern, die du siehst (nach kurzer
-  Nachprüfung, damit nicht "noch nicht geladen" als gildenlos zählt).
-- GILDENSUCHER: Schreibt jemand im Chat "suche Gilde", "sucht eine Raidgilde",
-  "LF guild" ..., wird er mit seiner Nachricht markiert (blau) und du bekommst
-  eine kurze Meldung (abschaltbar in den Einstellungen).
-  * "[noch in <Gilde>]" = sucht, obwohl er in einer Gilde ist (wechselwillig)
-  * "[jetzt in <Gilde>]" = hat inzwischen eine Gilde gefunden
-- Wer eine Gilde verlässt, wandert automatisch hierher ("war früher in ...");
-  wer einer Gilde beitritt, verschwindet aus der Liste.
-- Filter: nur Gildensucher, nur Max-Level, meine Fraktion, Suche (Name, Klasse,
-  Ort, Text). Spalten zum Sortieren anklicken.
-- Knöpfe: Anflüstern, /who Spieler (5 s Sperre), Notiz, Entfernen.
-- Bis zu 3000 Einträge; "Alte Gilden aufräumen" entfernt auch alte Gildenlose.
+GSCOUT › SPIELER (neu in 2.43.0, früher "Gildenlose"; /crap spieler)
+- Spieler-Datenbank: JEDER Spieler, den CBAS sieht – mit und ohne Gilde. Quellen:
+  /who (auch "Spieler scannen"), Mauszeiger, Namensplaketten, Gruppe,
+  Gildenliste, Chat. Beim ersten Start übernimmt CBAS alle bekannten
+  Gildenmitglieder und Gildenlosen.
+- Bis zu 20.000 Spieler; wer 90 Tage nicht gesehen wurde, fliegt raus.
+  Spieler mit Notiz, Wertung oder Blacklist bleiben immer.
+- Schnellfilter: Alle · Ohne Gilde · Suchen Gilde · Markiert (mit Zahl),
+  dazu Max-Level, Meine Fraktion und Suche (Name, Gilde – auch frühere –,
+  Klasse, Ort, Notiz, Gildensuche-Text). Spalten: Spieler, Stufe, Klasse,
+  Land (Flagge), Gilde, zuletzt gesehen, Markierungen (BL, Sterne, N = Notiz).
+  Streifen links: rot Blacklist, gold gewertet, blau sucht Gilde.
+- Karteikarte rechts: Gilde, zuletzt gesehen (wo, Quelle), erstmals gesehen,
+  Land mit Quelle, Gildensuche-Text, GILDEN-HISTORIE (frühere Gilden mit
+  Zeitraum; "seit spätestens" = CBAS hat ihn da erstmals in der Gilde gesehen),
+  Wertung 1–5, Blacklist, Notiz, Flüstern, /who, Gilde (öffnet sie in
+  GScout › Gilden), Entfernen.
+- Blacklist = dieselbe Markierung wie in der Geierwacht (Warnsymbol in der
+  Gruppensuche, Hinweis wenn er in deine Gruppe kommt).
+- "Spieler scannen" (pink): ein Klick = eine /who-Abfrage nach Stufen
+  (1–10, 11–20 …, auf Max-Level je Klasse); "als Nächstes" zeigt die Abfrage.
+- GILDENSUCHER: Schreibt jemand im Chat "suche Gilde", "LF guild" ..., wird
+  er blau markiert und du bekommst eine kurze Meldung (abschaltbar).
 
 GEIERWACHT (Loot-Kontrolle)
 - Nicht in Battleground und Arena (im PvP würfelt jeder Bedarf) - auch dann
@@ -887,7 +895,7 @@ BEFEHLE
 /crap sheet [spieler] Tabelle für Google Sheets (kopieren, in A1 einfügen)
 /crap log             Chat-Log mit Diagnose: erkannte, NICHT erkannte und rohe Nachrichten
 /crap lage             Startseite Lage öffnen
-/crap gildenlos         Ansicht Gildenlose öffnen
+/crap spieler           GScout › Spieler öffnen (auch /crap gildenlos)
 /crap layer             Layer, Welt und Layer-Partner anzeigen
 /crap partner add|del <Name>  Layer-Partner verwalten
 /crap geier             Geierwacht öffnen

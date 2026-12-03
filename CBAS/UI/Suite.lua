@@ -248,7 +248,7 @@ end
 local DESC = {
     home = "Was gerade zählt – je nachdem, wo du bist",
     gscout = "Gilden-Datenbank: finden, vergleichen, notieren",
-    gildenlos = "Spieler ohne Gilde – mögliche Rekruten",
+    gildenlos = "Alle Spieler: Gilde, Gilden-Historie, Land, Wertung, Blacklist",
     geier = "Loot-Kontrolle: passt der Bedarf-Wurf zur Spec?",
     cihi = "Darf ich Bedarf würfeln? Ehrliche Antwort mit Begründung",
     flipper = "Auktionshaus: kaufen, lagern, verkaufen",

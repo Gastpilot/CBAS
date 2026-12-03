@@ -2441,7 +2441,7 @@ SlashCmdList["CBAS"] = function(msg)
     elseif cmd == "kurve" or cmd == "leistung" then
         ns.Suite:Toggle("gscout")
         ns.GuildChart.Toggle()
-    elseif cmd == "gildenlos" or cmd == "suchende" then
+    elseif cmd == "gildenlos" or cmd == "suchende" or cmd == "spieler" then
         ns.Suite:Toggle("gildenlos")
     elseif cmd == "geier" or cmd == "geierwacht" or cmd == "loot" then
         ns.Suite:Toggle("geier")
@@ -2566,7 +2566,7 @@ SlashCmdList["CBAS"] = function(msg)
         ns.Print("Befehle:")
         print("  /crap - Fenster öffnen/schließen")
         print("  /crap gscout - Reiter GScout öffnen")
-        print("  /crap gildenlos - Reiter Gildenlos (gildenlose Spieler, Gildensucher) öffnen")
+        print("  /crap spieler - GScout › Spieler (alle Spieler, mit und ohne Gilde)")
         print("  /crap geier - Reiter Geierwacht (Loot-Kontrolle) öffnen")
         print("  /crap cihi - Can I have it (Offspec fair bekommen) · /crap minimap - Minimap-Knopf an/aus")
         print("  /crap land DE - dein Land für die Chat-Flaggen (an/aus: /crap land an|aus)")
