@@ -8,13 +8,14 @@
 --     note = Notiz, rate = Wertung 1-5, bl = Blacklist }
 -- Speist sich aus ns.AddMember (Spieler in Gilde) und ns.NoteGuildless (Spieler ohne Gilde) –
 -- also aus /who, Mauszeiger/Namensplaketten, Gruppe, Gildenliste, Chat.
--- Grenzen (Spielerwunsch 03.12.): hoechstens 20.000 Spieler, wer 90 Tage nicht gesehen wurde, fliegt raus.
--- Eigene Markierungen (Notiz, Wertung, Blacklist) bleiben immer.
+-- Grenzen (Spielerwunsch 03.12.): hoechstens 100.000 Spieler (bis 2.47.1: 20.000), wer 90 Tage nicht
+-- gesehen wurde, fliegt raus. Seit 2.48.0 nur Chars auf Max-Level (bzw. mit noch unbekannter Stufe):
+-- wer bekannt darunter ist, wird nicht gespeichert. Eigene Markierungen (Notiz, Wertung, Blacklist) bleiben immer.
 local ADDON, ns = ...
 local PE = {}
 ns.People = PE
 
-PE.MAX = 20000
+PE.MAX = 100000
 PE.DAYS = 90
 PE.HIST = 6
 
@@ -49,6 +50,11 @@ function PE.Marked(p, full)
     return full and PE.IsBlack(full) or false
 end
 
+local function MaxLvl() return (ns.MaxLevel and ns.MaxLevel()) or 60 end
+PE.MaxLvl = MaxLvl
+-- bekannt unter Max-Level?
+function PE.Low(level) return type(level) == "number" and level > 0 and level < MaxLvl() end
+
 local count = nil
 function PE.Count()
     if count then return count end
@@ -82,12 +88,17 @@ function PE.Touch(full, info, key, gname, src)
     if full == ns.playerFull then return nil end
     local now = time()
     local p = db[full]
+    info = info or {}
+    -- nur Max-Level speichern (seit 2.48.0); markierte Spieler bleiben trotzdem
+    if PE.Low(info.level) and not PE.Marked(p, full) then
+        if p then db[full] = nil; if count then count = count - 1 end end
+        return nil
+    end
     if not p then
         p = { fs = now }
         db[full] = p
         if count then count = count + 1 end
     end
-    info = info or {}
     if type(info.level) == "number" and info.level > 0 then p.l = info.level end
     p.c = info.class or p.c
     p.r = info.race or p.r
@@ -172,7 +183,7 @@ function PE.Trim(now)
         return (p.note and p.note ~= "") or (p.rate or 0) > 0 or p.bl or black[full]
     end
     for full, p in pairs(db) do
-        if not Marked(p, full) and (p.s or 0) < limit then
+        if not Marked(p, full) and ((p.s or 0) < limit or PE.Low(p.l)) then
             db[full] = nil
             removed = removed + 1
         else
@@ -214,8 +225,8 @@ ev:SetScript("OnEvent", function(_, e)
     if not ns.db then return end
     PE.Migrate()
     PE.Trim()
-    -- alle 10 Minuten aufraeumen (in kleinen Faellen billig)
     if C_Timer and C_Timer.NewTicker then
-        C_Timer.NewTicker(600, function() if not (ns.off) then PE.Trim() end end)
+        -- alle 10 Minuten nur, wenn die Grenze ueberschritten ist (bei 100.000 Eintraegen sonst unnoetig teuer)
+        C_Timer.NewTicker(600, function() if not (ns.off) and PE.Count() > PE.MAX then PE.Trim() end end)
     end
 end)

@@ -83,8 +83,14 @@ function GL:Create(p)
     self.cb60:SetPoint("TOPLEFT", x + 10, -32)
     self.cbFac = T.Chip(p, "Meine Fraktion")
     self.cbFac:SetPoint("LEFT", self.cb60, "RIGHT", 6, 0)
+    -- seit 2.48.0: standardmaessig nur Max-Level (Spielerwunsch), Wahl wird gemerkt
+    self.cb60:SetChecked(ns.db.settings.gl60 ~= false)
+    T.Tip(self.cb60, "Max-Level", "Nur Chars auf Max-Level. Aus: auch Spieler, deren Stufe CBAS noch nicht kennt (z. B. nur aus dem Chat).")
     for _, cb in ipairs({ self.cb60, self.cbFac }) do
-        cb:SetScript("OnClick", function() GL.offset = 0; GL:Refresh() end)
+        cb:SetScript("OnClick", function()
+            ns.db.settings.gl60 = GL.cb60:GetChecked() and nil or false
+            GL.offset = 0; GL:Refresh()
+        end)
     end
     T.Tip(self.cbFac, "Meine Fraktion", "Nur Spieler deiner Fraktion (bzw. mit unbekannter Fraktion).")
 
@@ -160,7 +166,7 @@ function GL:Create(p)
             fs:SetWordWrap(false)
             r.cells[ci] = fs
         end
-        r:SetScript("OnClick", function(b) if b.full then GL.selected = b.full; GL:Refresh() end end)
+        r:SetScript("OnClick", function(b) if b.full then GL.selected = b.full; GL:Refresh(true) end end)
         GL.rows[i] = r
         return r
     end
@@ -345,6 +351,15 @@ local function SortVal(e, key)
     return 0
 end
 
+-- 100000 -> "100.000"
+local function Dots(n)
+    local s = tostring(math.floor(n or 0))
+    local out = s:reverse():gsub("(%d%d%d)", "%1."):reverse()
+    if out:sub(1, 1) == "." then out = out:sub(2) end
+    return out
+end
+GL.Dots = Dots
+
 function GL:BuildList()
     local P = ns.People
     local db = P.DB() or {}
@@ -444,7 +459,7 @@ function GL:UpdateCard()
     if not has then
         self.cName:SetText(Hx.dim .. "Kein Spieler gewählt|r")
         self.cSub:SetText("")
-        self.cBody:SetText(Hx.dim .. "Links einen Spieler anklicken.\n\nCBAS sammelt jeden Spieler, den es sieht: /who (auch über „Spieler scannen“), Mauszeiger, Namensplaketten, Gruppe, Gildenliste und Chat. Gespeichert werden bis zu " .. ns.People.MAX .. " Spieler; wer " .. ns.People.DAYS .. " Tage nicht gesehen wurde, fliegt raus – außer du hast ihn markiert (Wertung, Notiz, Blacklist).|r")
+        self.cBody:SetText(Hx.dim .. "Links einen Spieler anklicken.\n\nCBAS sammelt jeden Spieler, den es sieht: /who (auch über „Spieler scannen“), Mauszeiger, Namensplaketten, Gruppe, Gildenliste und Chat. Gespeichert werden bis zu " .. Dots(ns.People.MAX) .. " Spieler auf Max-Level; wer " .. ns.People.DAYS .. " Tage nicht gesehen wurde, fliegt raus – außer du hast ihn markiert (Wertung, Notiz, Blacklist).|r")
         if not self.note:HasFocus() then self.note:SetText("") end
         for _, b in ipairs(self.rateBtns) do T.SetActive(b, false) end
         T.SetActive(self.blBtn, false)
@@ -501,10 +516,11 @@ function GL:UpdateWhoButton()
     if self.nextText then self.nextText:SetText(q and ("als Nächstes: /who " .. q) or "") end
 end
 
-function GL:Refresh()
+-- keepList = true: nur Auswahl/Karte neu (Zeilenklick), Liste nicht neu bauen (bei 100.000 Spielern spuerbar)
+function GL:Refresh(keepList)
     if not self.frame or not self.frame:IsVisible() then return end
     local T = ns.T
-    self:BuildList()
+    if not (keepList and self.list) then self:BuildList() end
     self.offset = math.max(0, math.min(self.offset, #self.list - (self.nRows or MIN_ROWS)))
     for _, h in ipairs(self.headers) do
         local arrow = (h.col.key == self.sortKey) and (self.sortDesc and " v" or " ^") or ""
@@ -521,7 +537,7 @@ function GL:Refresh()
     self:UpdateRows()
     self:UpdateCard()
     self:UpdateWhoButton()
-    self.count:SetText(#self.list .. " angezeigt · " .. qc.all .. " Spieler gespeichert (max. " .. ns.People.MAX .. ")")
+    self.count:SetText(#self.list .. " angezeigt · " .. Dots(qc.all) .. " Spieler gespeichert (max. " .. Dots(ns.People.MAX) .. ")")
 end
 
 -- GScout-Aktualisierung: hoechstens alle 2 s neu bauen

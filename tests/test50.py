@@ -18,15 +18,15 @@ assert p.gn=="Altgilde" and u.g==False and u.note=="netter Mage"
 la.execute('''
 local g1,k1=CBAS.GetGuild("Erste Gilde", nil, true, "test")
 local g2,k2=CBAS.GetGuild("Zweite Gilde", nil, true, "test")
-CBAS.AddMember(g1,k1,"Wechsel Spieler",{level=30,class="WARRIOR",zone="Brachland"})
-CBAS.AddMember(g2,k2,"Wechsel Spieler",{level=31,class="WARRIOR"})
-CBAS.NoteGuildless("Wechsel Spieler",{level=32,class="WARRIOR"},"who")
-CBAS.AddMember(g1,k1,"Wechsel Spieler",{level=33,class="WARRIOR"})
+CBAS.AddMember(g1,k1,"Wechsel Spieler",{level=60,class="WARRIOR",zone="Brachland"})
+CBAS.AddMember(g2,k2,"Wechsel Spieler",{class="WARRIOR"})
+CBAS.NoteGuildless("Wechsel Spieler",{level=60,class="WARRIOR"},"who")
+CBAS.AddMember(g1,k1,"Wechsel Spieler",{level=60,class="WARRIOR"})
 ''')
 w=ev(P+'.DB()["Wechsel Spieler"]')
 hist=[(h.n, bool(h.b)) for h in w.h.values()]
 print("Historie:", hist, w.l, w.gn, w.z)
-assert hist==[("Erste Gilde",True),("Zweite Gilde",True),("Erste Gilde",False)] and w.l==33
+assert hist==[("Erste Gilde",True),("Zweite Gilde",True),("Erste Gilde",False)] and w.l==60
 # Grenzen: 90 Tage, markierte bleiben, max-Zahl
 la.execute('''
 local db=CBAS.People.DB()
@@ -37,7 +37,7 @@ for i=1,6 do db["Masse "..i]={s=time()-i*60} end
 ''')
 print("Trim:", ev(P+'.Trim()'), ev(P+'.Count()'), ev(P+'.DB()["Uralt A"]'), bool(ev(P+'.DB()["Uralt Markiert"]')))
 assert ev(P+'.DB()["Uralt A"]') is None and ev(P+'.DB()["Uralt Markiert"]') and ev(P+'.Count()')<=6
-la.execute(P+'.MAX=20000')
+la.execute(P+'.MAX=100000')
 # Blacklist ueber Geierwacht
 print("Blacklist:", run(P+'.SetBlack("Wechsel Spieler", true, "Ninja")'), ev(P+'.IsBlack("Wechsel Spieler")'), bool(ev('CBAS.Geier.db().marked["Wechsel Spieler"]')))
 # Ansicht

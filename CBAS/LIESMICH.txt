@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.47.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.48.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -47,8 +47,12 @@ GSCOUT › SPIELER (neu in 2.43.0, früher "Gildenlose"; /crap spieler)
   /who (auch "Spieler scannen"), Mauszeiger, Namensplaketten, Gruppe,
   Gildenliste, Chat. Beim ersten Start übernimmt CBAS alle bekannten
   Gildenmitglieder und Gildenlosen.
-- Bis zu 20.000 Spieler; wer 90 Tage nicht gesehen wurde, fliegt raus.
-  Spieler mit Notiz, Wertung oder Blacklist bleiben immer.
+- Bis zu 100.000 Spieler (seit 2.48.0, vorher 20.000); wer 90 Tage nicht
+  gesehen wurde, fliegt raus. Seit 2.48.0 nur Chars auf Max-Level (60): wer
+  bekannt darunter ist, wird nicht gespeichert (alte Einträge fliegen beim
+  Login raus). Spieler mit Notiz, Wertung oder Blacklist bleiben immer.
+- "Max-Level" ist jetzt standardmäßig an. Aus = auch Spieler, deren Stufe
+  CBAS noch nicht kennt (z. B. nur aus dem Chat gesehen).
 - Schnellfilter: Alle · Ohne Gilde · Suchen Gilde · Markiert (mit Zahl),
   dazu Max-Level, Meine Fraktion und Suche (Name, Gilde – auch frühere –,
   Klasse, Ort, Notiz, Gildensuche-Text). Spalten: Spieler, Stufe, Klasse,
