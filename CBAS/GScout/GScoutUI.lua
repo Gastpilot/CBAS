@@ -2493,6 +2493,8 @@ SlashCmdList["CBAS"] = function(msg)
         end
     elseif cmd == "warri" or cmd == "krieger" then
         ns.Suite:Toggle("warri")
+    elseif cmd == "leistung" or cmd == "lag" or cmd == "fps" then
+        ns.Suite:Toggle("perf")
     elseif cmd == "mini" then
         local n = tonumber(rest)
         if n and n >= 2 and n <= 500 then

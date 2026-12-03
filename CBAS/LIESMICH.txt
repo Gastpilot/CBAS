@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.44.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.45.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -884,6 +884,28 @@ TIPPS
   Sheets: Daten > Text in Spalten aufteilen). Befehl: /crap sheet [spieler]
 - "CSV (Excel, Semikolon)" = der bisherige Export.
 
+LEISTUNG (neu in 2.45.0, /crap leistung)
+  Welche Addons dein Spiel bremsen – deutlich genauer als WoWs "?"-Anzeige.
+  Quelle: WoWs eigener Addon-Profiler (misst immer, /reload setzt zurück).
+- Kacheln: Bildrate (jetzt + Minimum 2 Min.), Latenz (Welt/Heim), Rechenzeit
+  aller Addons je Bild + Anteil an der ganzen Bildzeit, Ruckler (Bilder mit
+  mehr als 50 ms Addon-Zeit, davon > 100 ms), Addon-Speicher.
+- Tabelle aller geladenen Addons: Last (grün kaum · gelb spürbar · rot bremst,
+  aus Dauerlast, Rucklern und Spitze), Jetzt ms (Ø der letzten 60 Bilder),
+  Ø ms seit Laden, Boss ms (Ø in Bosskämpfen), Spitze (längstes Bild),
+  > 50 ms (Hänger), Speicher. Spalten zum Sortieren anklicken.
+- Rechts: Verlauf der letzten 2 Minuten (grün FPS, pink Addon-ms) und das
+  RUCKLER-PROTOKOLL: alle 5 s prüft CBAS, welches Addon neue Hänger > 50 ms
+  erzeugt hat – mit Uhrzeit, Anzahl, neuer Spitze und Lage (Kampf, Raid,
+  Dungeon, BG, Gebiet). Klick auf ein Addon = alle Werte (Bilder über 1/5/10/
+  50/100/500/1000 ms, Anteil an einem 60-FPS-Bild, Speicher) und ein Tipp;
+  bei CBAS zusätzlich die teuersten CBAS-Teile.
+- "Bericht kopieren" (pink): alles als Text (Strg+A, Strg+C) – z. B. für
+  Claude. "Messpunkt setzen": Ruckler ab jetzt neu zählen (vor Dungeon/BG).
+  "/reload": alles auf null.
+- Leicht: 1x je Sekunde Bildrate/Latenz/Gesamtwert, alle 5 s je Addon drei
+  Zähler; Speicher nur bei offener Ansicht, alle 10 s und nie im Kampf.
+
 BEFEHLE
 /crap                 Fenster öffnen/schließen
 /crap scan            Weiter scannen (nächste sinnvolle /who-Abfrage)
@@ -894,6 +916,7 @@ BEFEHLE
 /crap tank            Warri › Tank (/crap tank gear = Tank-Ausrüstung)
 /crap fury            Warri › Fury (/crap fury gear = Fury-Ausrüstung)
 /crap hud             Tank-Overlay an/aus
+/crap leistung        Reiter Leistung (welche Addons bremsen)
 /crap mini <Zahl>     GScout "Ohne Mini": Grenze für kleine Gilden (Standard 10)
 /crap jäger           Jäger-Übersicht (leveln, start = Erste Schritte, gear = Ausrüstung)
 /crap warri check     Daten-Check zum Kopieren
