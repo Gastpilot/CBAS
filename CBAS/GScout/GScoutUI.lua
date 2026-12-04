@@ -2495,6 +2495,8 @@ SlashCmdList["CBAS"] = function(msg)
         end
     elseif cmd == "warri" or cmd == "krieger" then
         ns.Suite:Toggle("warri")
+    elseif cmd == "pvp" or cmd == "rang" or cmd == "ehre" or cmd == "hkf" then
+        ns.Suite:Toggle("pvp")
     elseif cmd == "leistung" or cmd == "fps" then
         ns.Suite:Toggle("perf")
     elseif cmd == "bg" or cmd == "bgalarm" then

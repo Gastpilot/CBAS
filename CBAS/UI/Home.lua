@@ -269,7 +269,12 @@ local function HunterRow()
     return ns.Hunter and ns.Hunter.HomeRow() or nil
 end
 
-local SOURCES = { GroupRow, AHRow, MageRow, TankRow, HunterRow, TrackerRow, CharsRow, CIHIRow, GScoutRow, LayerRow, UpdateRow, AddonsRow }
+-- PvP: Rangpunkte bis zur Wochengrenze (PvP/PvP.lua)
+local function PvPRow()
+    return ns.PvP and ns.PvP.HomeRow() or nil
+end
+
+local SOURCES = { GroupRow, AHRow, MageRow, TankRow, HunterRow, PvPRow, TrackerRow, CharsRow, CIHIRow, GScoutRow, LayerRow, UpdateRow, AddonsRow }
 
 function H.Collect()
     local list = {}

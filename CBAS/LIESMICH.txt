@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.49.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.50.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -928,6 +928,21 @@ EINSTELLUNGEN IM REITER & EINBLENDEN (neu in 2.47.0)
   Aktualisieren derselben Ansicht nicht erneut. Abschalten: Einstellungen >
   Allgemein > "Ansichten animiert aufbauen".
 
+PVP (neu in 2.50.0, /crap pvp)
+- Dein Weg zum höchsten PvP-Titel (Rang 14: Hochkriegsfürst / Großmarschall).
+- Kopf: aktueller Rang, Rangpunkte, Balken über alle 14 Ränge. Gelb = Wochengrenze
+  (so weit lässt das Spiel dich diese Woche). * = Rang mit Legacy-Punkt.
+- Diese Woche: wie viele Rangpunkte bis zur Grenze, ungefähr wie viele Spiele im
+  schnellsten BG. Prognose: Rang 14 frühestens Saisonwoche 10, dazu dein Tempo.
+- Ehre & Belohnung: Ehre (max. 25.000, kauft Ausrüstung – kein Rang), nächste Rang-Belohnung.
+- Fahrplan: 10 Saisonwochen mit Grenze, Haken = Grenze in dieser Woche erreicht.
+- Wochenplan: Field of Honor → Feiertags-BG → schnellstes BG bis zur Grenze → danach BG-Ruf/Ehre.
+  Unten: Legacy-Punkte aus PvP (Ränge, Field of Honor, BG-Ruf).
+- Deine BGs: CBAS misst jedes BG (Rangpunkte, Ehre, Dauer inkl. Warteschlange, Sieg)
+  und zeigt Rangpunkte pro Stunde je Karte. ★ = dein schnellstes BG.
+- Rangpunkte kommen direkt aus dem Spiel (wie Charakterfenster › PvP). Wochengrenzen
+  laut Datamining. Lage zeigt eine PvP-Zeile, solange die Wochengrenze offen ist.
+
 BG-ALARM (neu in 2.46.0, /crap bg)
   Meldet die Battleground-/Arena-Einladung, auch wenn du nicht hinschaust.
   CBAS nimmt nie selbst an – beitreten musst du.
@@ -958,6 +973,7 @@ BEFEHLE
 /crap fury            Warri › Fury (/crap fury gear = Fury-Ausrüstung)
 /crap hud             Tank-Overlay an/aus
 /crap leistung        Reiter Leistung (welche Addons bremsen)
+/crap pvp             Reiter PvP (Weg zu Rang 14, auch /crap rang)
 /crap bg [test]       BG-Alarm-Einstellungen (test = Probealarm)
 /crap mini <Zahl>     GScout "Ohne Mini": Grenze für kleine Gilden (Standard 10)
 /crap jäger           Jäger-Übersicht (leveln, start = Erste Schritte, gear = Ausrüstung)

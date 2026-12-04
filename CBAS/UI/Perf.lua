@@ -567,7 +567,7 @@ PF.PART = {
     Flipper = "Flipper", FlipAuto = "Flipper: Autopilot", FlipSnipe = "Flipper: Schnäppchen", FlipStock = "Flipper: Lager",
     Tank = "Warri: Werte", Tank2 = "Warri: Kampf", TankHUD = "Tank-Overlay", ["TankHUD Anzeige"] = "Tank-Overlay (Anzeige)",
     TankBiS = "Warri: Ausrüstung", Consumables = "Verbrauchsgüter", Hunter = "Jäger", Mage = "Mage-Dienste",
-    Home = "Lage", Chars = "Chars", Tracker = "Tracker", Standards = "Minimap-Knopf & Ringe", BGAlarm = "BG-Alarm",
+    Home = "Lage", PvP = "PvP: Rang & BG-Protokoll", Chars = "Chars", Tracker = "Tracker", Standards = "Minimap-Knopf & Ringe", BGAlarm = "BG-Alarm",
     Perf = "Leistung (diese Messung)", Suite = "Fenster", Einblenden = "Einblende-Animation", GuildChart = "Gildenkurve",
     GScoutUI = "GScout", ["GScout Fenster"] = "GScout: /who-Countdown", ["GScout Kachel-Puls"] = "GScout: Kachel-Puls",
     Unguilded = "GScout › Spieler", WarriUI = "Warri", FlipperUI = "Flipper", GeierwachtUI = "Geierwacht", MageUI = "Mage-Dienste",
