@@ -34,3 +34,8 @@ for i in range(1,8):
     r=la.eval('CBAS.Chars.UI.rows[%d]'%i)
     if r.key=="Kaputt Alt": print("  Zeile:", r.barTxt.GetText(r.barTxt), r.pct.GetText(r.pct), r.sub.GetText(r.sub))
 print("Lage ohne Altdaten:", la.eval('CBAS.Chars.HomeRow() and CBAS.Chars.HomeRow().title'))
+# 2.50.2: ausgeruht-Wechsel speichert sofort
+la.execute('''UnitXP=function() return 1000 end UnitXPMax=function() return 50000 end IsResting=function() return false end''')
+run('CBAS.Chars.Save()')
+la.execute('IsResting=function() return true end')
+print("Resting sofort:", run('FIRE("PLAYER_UPDATE_RESTING")'), la.eval('CBAS.db.restChars["Anna Treoninka"].resting'))

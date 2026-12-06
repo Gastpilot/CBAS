@@ -392,6 +392,8 @@ local saveQueued = false
 ns.TimeFrame(ev, "Chars")
 ev:SetScript("OnEvent", function(_, event) if ns.Off(event) then return end
     if event == "PLAYER_LOGOUT" then pcall(RC.Save, true); return end
+    -- ausgeruht an/aus (Gasthaus, Stadt, Schlafsack): sofort speichern, sonst fehlt der Stand bei schnellem Ausloggen
+    if event == "PLAYER_UPDATE_RESTING" then pcall(RC.Save); return end
     if saveQueued then return end
     saveQueued = true
     ns.After("Chars", 3, function() saveQueued = false; pcall(RC.Save) end)
