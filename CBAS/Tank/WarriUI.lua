@@ -480,7 +480,9 @@ function D:BuildCommon(p, role, V)
             if not s.r then return end
             local r = s.r
             GameTooltip:SetOwner(s, "ANCHOR_TOP")
-            GameTooltip:SetText(TK.NameOf(r.cand), 1, 1, 1)
+            -- das vorgeschlagene Teil selbst zeigen (nicht das getragene)
+            local ok = r.cand[2] and GameTooltip.SetItemByID and pcall(GameTooltip.SetItemByID, GameTooltip, r.cand[2])
+            if ok then GameTooltip:AddLine(" ") else GameTooltip:SetText(TK.NameOf(r.cand), 1, 1, 1) end
             GameTooltip:AddDoubleLine("Rang", TK.RankText(r.cand[1]), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
             GameTooltip:AddDoubleLine("Quelle", TK.Src(r.cand[4]), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
             GameTooltip:AddDoubleLine("Jetzt", r.link and (TK.RankText(r.rank)) or "leer", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)

@@ -407,6 +407,18 @@ function G:Layout()
             fs:SetPoint("LEFT", r, "LEFT", x, 0)
             fs:SetWidth(w[i] - 4)
         end
+        if c.key == "bis" then
+            -- Mausfläche über Ziel + Gewinn: zeigt das Ziel-Teil statt des getragenen
+            local gw = w[i]
+            for j = i + 1, #G.COLS do if G.COLS[j].key == "gain" then gw = gw + w[j] end end
+            for _, r in ipairs(self.rows) do
+                if r.hitBis then
+                    r.hitBis:ClearAllPoints()
+                    r.hitBis:SetPoint("TOPLEFT", r, "TOPLEFT", x, 0)
+                    r.hitBis:SetSize(gw, 22)
+                end
+            end
+        end
         x = x + w[i]
         local g = self.grips[i]
         if g then
@@ -523,6 +535,11 @@ function G:Create(p)
             fs:SetWordWrap(false)
             r[c.key] = fs
         end
+        local hb = CreateFrame("Frame", nil, r)
+        hb:EnableMouse(true)
+        hb:SetScript("OnEnter", function(s) me:TargetTip(s, r) end)
+        hb:SetScript("OnLeave", GameTooltip_Hide)
+        r.hitBis = hb
         r:SetScript("OnEnter", function(s)
             if not s.r then return end
             GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
@@ -570,6 +587,30 @@ function G:Create(p)
     sum:SetPoint("TOPLEFT", 16, -74 - #TK.SlotsFor(role) * 23 - 8)
     sum:SetPoint("RIGHT", -16, 0)
     self.sum = sum
+end
+
+-- Tooltip über der Ziel-Spalte: das Ziel-Teil selbst (Werte aus dem Spiel), dazu Rang, Quelle, Gewinn
+function G:TargetTip(owner, r)
+    local u = r.u
+    if not (u and u.cand and (u.rank or 0) < 5) then
+        local f = r.GetScript and r:GetScript("OnEnter")
+        if f then f(r) end
+        return
+    end
+    local C = ns.T.C
+    local e = u.cand
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    local ok = e[2] and GameTooltip.SetItemByID and pcall(GameTooltip.SetItemByID, GameTooltip, e[2])
+    if not ok then GameTooltip:SetText(TK.NameOf(e), 1, 1, 1) end
+    GameTooltip:AddLine(" ")
+    local slot = r.r and r.r.slot and r.r.slot.name or ""
+    GameTooltip:AddLine("CBAS-Ziel " .. slot .. ": " .. TK.RankText(e[1]), C.accentHi[1], C.accentHi[2], C.accentHi[3])
+    GameTooltip:AddDoubleLine("Quelle", TK.Src(e[4]), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+    GameTooltip:AddDoubleLine("Jetzt getragen", (r.r and r.r.link and r.r.name) or "leer", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+    if u.exact then
+        GameTooltip:AddDoubleLine("Gewinn", string.format("%+d Punkte", math.floor((u.gain or 0) + 0.5)), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+    end
+    GameTooltip:Show()
 end
 
 local function StatText(st, role)
