@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.50.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.50.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -601,6 +601,9 @@ LAGE › CHARS: ERHOLUNGSBONUS ALLER CHARS (seit 2.37.0, /crap chars)
   In der Lage steht, welcher Char voll erholt ist. "x" nimmt einen Char aus
   der Liste. Jeder Char erscheint nach dem ersten Ein- und Ausloggen mit
   dieser Version.
+  Seit 2.50.1: Forever liefert beim Ausloggen keine XP-Werte mehr. CBAS
+  nimmt deshalb den letzten Stand vor dem Ausloggen. Chars mit
+  "Noch keine XP-Daten" einmal kurz einloggen, dann stimmt die Anzeige.
 
 MINIMAP-KNÖPFE OHNE GOLDRING (seit 2.36.0)
   CBAS blendet bei allen Addon-Knöpfen am Kartenrand den goldenen Ring aus

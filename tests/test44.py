@@ -23,3 +23,14 @@ print("vergessen:", run('CBAS.Chars.Forget("Max Char")'), la.eval('CBAS.db.restC
 print("alt raus:", run('CBAS.db.restChars["Uralt"]={level=10,xpMax=1000,t=NOW-200*86400} CBAS.Chars.List()'), la.eval('CBAS.db.restChars["Uralt"] == nil'))
 print("Logout speichert:", run('NOW=NOW+60 FIRE("PLAYER_LOGOUT")'), la.eval('CBAS.db.restChars["Anna Treoninka"].t == NOW'))
 print("Dauer:", la.eval('CBAS.Chars.Dur(90000)'), la.eval('CBAS.Chars.Dur(7200)'), la.eval('CBAS.Chars.Dur(600)'))
+# 2.50.1: Forever liefert beim Ausloggen 0/false/"" -> darf den guten Stand nicht ueberschreiben
+la.execute('''UnitXP=function() return 0 end UnitXPMax=function() return 0 end GetXPExhaustion=function() return nil end
+IsResting=function() return false end GetRealmName=function() return "" end''')
+print("Logout leer:", run('NOW=NOW+60 FIRE("PLAYER_LOGOUT")'), la.eval('CBAS.db.restChars["Anna Treoninka"].xpMax'), la.eval('CBAS.db.restChars["Anna Treoninka"].rested'), la.eval('CBAS.db.restChars["Anna Treoninka"].resting'), la.eval('CBAS.db.restChars["Anna Treoninka"].t == NOW'))
+print("Save leer:", run('CBAS.Chars.Save()'), la.eval('CBAS.db.restChars["Anna Treoninka"].xpMax'), la.eval('CBAS.db.restChars["Anna Treoninka"].resting'))
+la.execute('CBAS.db.restChars["Kaputt Alt"]={level=5,xp=0,xpMax=0,rested=0,resting=false,class="PRIEST",server="",t=NOW-3600}')
+print("Altdaten:", la.eval('CBAS.Chars.HasData(CBAS.db.restChars["Kaputt Alt"])'), run('CBAS.Chars.UI:Refresh()'))
+for i in range(1,8):
+    r=la.eval('CBAS.Chars.UI.rows[%d]'%i)
+    if r.key=="Kaputt Alt": print("  Zeile:", r.barTxt.GetText(r.barTxt), r.pct.GetText(r.pct), r.sub.GetText(r.sub))
+print("Lage ohne Altdaten:", la.eval('CBAS.Chars.HomeRow() and CBAS.Chars.HomeRow().title'))

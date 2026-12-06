@@ -32,29 +32,48 @@ function RC.Key()
     return ns.NormFull(ns.FullName(S(n) or "?", S(r)))
 end
 
+local function Str(v) v = S(v); return (type(v) == "string" and v ~= "") and v or nil end
+
 -- aktuellen Char festhalten
-function RC.Save()
+-- logout = true: WoW: Forever liefert beim Ausloggen fuer XP, XP-Max, Erholung, IsResting und
+-- GetRealmName nur noch 0/false/"" (bis 2.50.0 hat das die guten Werte ueberschrieben -> alles 0 %).
+-- Deshalb beim Ausloggen nur den Zeitpunkt setzen; der Rest stammt vom letzten guten Stand.
+-- Auch sonst werden XP-Werte nur uebernommen, wenn XP-Max > 0 ist.
+function RC.Save(logout)
     if not ns.db then return end
-    local lvl = Num(UnitLevel("player"))
-    if not lvl or lvl < 1 then return end
     local key = RC.Key()
     if not key or key == "?" then return end
+    local c = RC.db()[key]
+    if logout then
+        if c and c.ok then c.t = time() end
+        return c
+    end
+    local lvl = Num(UnitLevel("player"))
+    if not lvl or lvl < 1 then return end
+    c = c or {}
     local _, cls = UnitClass("player")
-    local resting = IsResting and S(IsResting()) and true or false
-    local c = RC.db()[key] or {}
+    local xpMax = Num(UnitXPMax("player"))
+    if xpMax and xpMax > 0 then
+        c.xpMax = xpMax
+        c.xp = Num(UnitXP("player")) or 0
+        c.rested = Num(GetXPExhaustion and GetXPExhaustion()) or 0   -- nil = keine Erholung
+        c.resting = (IsResting and S(IsResting())) and true or false
+        c.ok = true
+    else
+        c.xp, c.xpMax, c.rested = c.xp or 0, c.xpMax or 0, c.rested or 0
+    end
     c.level = lvl
-    c.xp = Num(UnitXP("player")) or c.xp or 0
-    c.xpMax = Num(UnitXPMax("player")) or c.xpMax or 0
-    c.rested = Num(GetXPExhaustion and GetXPExhaustion()) or 0
-    c.resting = resting
     c.class = S(cls) or c.class
-    c.zone = S(GetRealZoneText and GetRealZoneText()) or c.zone
-    c.server = S(GetRealmName and GetRealmName()) or c.server
+    c.zone = Str(GetRealZoneText and GetRealZoneText()) or c.zone
+    c.server = Str(ns.ServerName and ns.ServerName() ~= "?" and ns.ServerName() or nil) or (c.server ~= "" and c.server or nil)
     c.max = lvl >= ns.MaxLevel()
     c.t = time()
     RC.db()[key] = c
     return c
 end
+
+-- hat der Char brauchbare Daten? (Altdaten bis 2.50.0 haben xpMax = 0)
+function RC.HasData(c) return c.max or (c.xpMax or 0) > 0 end
 
 -- hochgerechneter Stand eines Chars: rested (XP), pct (0..150), full (bool), untilFull (s), live (bool)
 function RC.Project(key, c, now)
@@ -120,7 +139,7 @@ function RC.HomeRow()
     local me = RC.Key()
     local full, best, n = {}, nil, 0
     for _, e in ipairs(RC.List()) do
-        if e.key ~= me and not e.c.max then
+        if e.key ~= me and not e.c.max and RC.HasData(e.c) then
             n = n + 1
             if e.p.full then full[#full + 1] = e end
             if not best then best = e end
@@ -297,7 +316,7 @@ function UI:Refresh()
     local list = RC.List()
     local lvlChars, full = 0, 0
     for _, e in ipairs(list) do
-        if not e.c.max then lvlChars = lvlChars + 1; if e.p.full then full = full + 1 end end
+        if not e.c.max then lvlChars = lvlChars + 1; if e.p.full and RC.HasData(e.c) then full = full + 1 end end
     end
     self.sum:SetText(#list .. (#list == 1 and " Char" or " Chars") .. Hx.dim .. "  ·  |r" .. lvlChars .. " am Leveln" .. Hx.dim .. "  ·  |r"
         .. (full > 0 and (Hx.ok .. full .. " voll erholt|r") or (Hx.dim .. "keiner voll erholt|r")))
@@ -317,7 +336,7 @@ function UI:Refresh()
             r.stripe:SetVertexColor(col[1], col[2], col[3], 0.9)
             local nm = (cc and cc.colorStr and ("|c" .. cc.colorStr) or "") .. e.key .. "|r"
             r.name:SetText(nm .. (e.key == me and (Hx.accent .. "  · du|r") or ""))
-            r.sub:SetText("Stufe " .. (c.level or "?") .. (c.server and (Hx.dim .. " · " .. c.server .. "|r") or ""))
+            r.sub:SetText("Stufe " .. (c.level or "?") .. ((c.server and c.server ~= "") and (Hx.dim .. " · " .. c.server .. "|r") or ""))
             local w = (c.xpMax or 0) > 0 and math.min(1, (c.xp or 0) / c.xpMax) or 0
             if c.max then
                 r.xp:SetWidth(0.01); r.xp:Hide()
@@ -325,6 +344,12 @@ function UI:Refresh()
                 r.barTxt:SetText(Hx.dim .. "Höchststufe – kein XP mehr|r")
                 r.pct:SetText(Hx.dim .. "–|r")
                 r.pctSub:SetText("")
+            elseif not RC.HasData(c) then
+                -- Altdaten bis 2.50.0 (beim Ausloggen mit 0 ueberschrieben) oder noch nie richtig gespeichert
+                r.xp:Hide(); r.rest:Hide(); r.mark:Hide()
+                r.barTxt:SetText(Hx.warn .. "Noch keine XP-Daten – Char einmal einloggen|r")
+                r.pct:SetText(Hx.dim .. "?|r")
+                r.pctSub:SetText(Hx.dim .. "unbekannt|r")
             else
                 r.xp:Show(); r.mark:Show()
                 r.xp:SetWidth(math.max(0.01, w * BAR_W / 1.5))
@@ -338,7 +363,7 @@ function UI:Refresh()
                 r.pct:SetText(pcol .. pc .. " %|r")
                 r.pctSub:SetText(p.full and (Hx.ok .. "voll|r") or ("voll in " .. RC.Dur(p.untilFull)))
             end
-            r.where:SetText(c.resting and (Hx.ok .. "Gasthaus/Stadt|r") or (Hx.warn .. "draußen|r"))
+            r.where:SetText(not RC.HasData(c) and (Hx.dim .. "–|r") or c.resting and (Hx.ok .. "Gasthaus/Stadt|r") or (Hx.warn .. "draußen|r"))
             r.seen:SetText(e.key == me and "jetzt eingeloggt" or ("aus " .. RC.Ago(c.t)))
             T.Tip(r, e.key, (c.zone and ("Zuletzt in " .. c.zone .. ". ") or "")
                 .. (c.resting and "Stand ausgeruht – volle Geschwindigkeit." or "Stand draußen – Erholung nur ein Viertel so schnell. Nächstes Mal im Gasthaus ausloggen."))
@@ -366,7 +391,7 @@ end
 local saveQueued = false
 ns.TimeFrame(ev, "Chars")
 ev:SetScript("OnEvent", function(_, event) if ns.Off(event) then return end
-    if event == "PLAYER_LOGOUT" then pcall(RC.Save); return end
+    if event == "PLAYER_LOGOUT" then pcall(RC.Save, true); return end
     if saveQueued then return end
     saveQueued = true
     ns.After("Chars", 3, function() saveQueued = false; pcall(RC.Save) end)
