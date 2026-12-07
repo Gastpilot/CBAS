@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.51.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.51.2 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -618,6 +618,9 @@ LAGE › INIS: BOSSE FÜR LORENHALL-REALS (seit 2.51.0, /crap inis)
   nimmt den Haken zurück. Neuer Tag = täglicher Server-Reset, gilt je Char.
   In der Lage: offene Bosse hier in der Ini, sonst Reals heute und wo am
   meisten offen ist; Warnung am Cap. Mengen je Boss: Method.gg.
+  Seit 2.51.2 auch kompakt im Tracker (Heute): eine Zeile "Dungeon-Bosse
+  (Reals)" mit geholt/gesamt, darunter die Dungeons mit offenen Reals.
+  Klick öffnet Inis.
 
 MINIMAP-KNÖPFE OHNE GOLDRING (seit 2.36.0)
   CBAS blendet bei allen Addon-Knöpfen am Kartenrand den goldenen Ring aus

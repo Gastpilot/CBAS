@@ -297,6 +297,8 @@ function TR.Items()
             if q.period == "week" then week[#week + 1] = e else day[#day + 1] = e end
         end
     end
+    -- Heute: Ini-Tracker kompakt (Lorenhall-Reals, ab 55; Details in Lage > Inis)
+    TR.InisItems(day, level)
     -- Heute: Mage-Studieren (nur Info)
     TR.StudyItems(day)
     -- Woche: Pix-Xizzix-Weekly (wechselt jede Woche)
@@ -345,6 +347,34 @@ function TR.Items()
         if task.period == "week" then week[#week + 1] = e else day[#day + 1] = e end
     end
     return day, week, c
+end
+
+-- Kompakte Ini-Zeilen: eine Hauptzeile (Reals heute) + je offener Dungeon eine kleine Zeile (max. 6)
+function TR.InisItems(day, level)
+    local IN = ns.Inis
+    if not IN or (level or 0) < 55 then return end
+    local ok, s = pcall(IN.Summary)
+    if not ok or not s then return end
+    local Hx = ns.T.HEX
+    day[#day + 1] = { id = "inis", text = "Dungeon-Bosse (Reals)", auto = true, open = "inis",
+        done = s.open <= 0, partial = s.got > 0 and s.open > 0,
+        detail = (s.open <= 0 and Hx.ok or "") .. s.got .. "/" .. s.total .. " Reals" .. (s.open <= 0 and "|r" or "") }
+    if s.open <= 0 then return end
+    local list = {}
+    for _, e in ipairs(s.list) do if e.open > 0 then list[#list + 1] = e end end
+    table.sort(list, function(a, b)
+        if a.total ~= b.total then return a.total > b.total end
+        return a.d.name < b.d.name
+    end)
+    local MAX = 6
+    for i, e in ipairs(list) do
+        if i > MAX then
+            day[#day + 1] = { id = "inis:more", text = "+ " .. (#list - MAX) .. " weitere", sub = true, open = "inis", info = true }
+            break
+        end
+        day[#day + 1] = { id = "inis:" .. e.d.key, text = e.d.name, sub = true, auto = true, open = "inis",
+            partial = e.done > 0, detail = Hx.dim .. e.done .. "/" .. e.n .. " · |r" .. e.open .. " offen" }
+    end
 end
 
 function TR.Count(list)
@@ -779,7 +809,8 @@ local function MakeRow(p, x, y)
         local e = r.e
         if not e then return end
         if e.task and not e.task.quest then TR.ToggleTask(e.task.id)
-        elseif e.raid then TR.ToggleRaid(e.raid) end
+        elseif e.raid then TR.ToggleRaid(e.raid)
+        elseif e.open then ns.Suite:Toggle(e.open) end
     end)
     r:SetScript("OnEnter", function(s)
         s.bg:SetVertexColor(1, 1, 1, 0.04)
@@ -789,6 +820,7 @@ local function MakeRow(p, x, y)
             if s.e.questHint then GameTooltip:AddLine(s.e.questHint, C.dim[1], C.dim[2], C.dim[3], true) end
             if s.e.task and s.e.task.quest then GameTooltip:AddLine("Quest " .. s.e.task.quest .. " – hakt sich selbst ab, sobald du sie abgibst.", C.dim[1], C.dim[2], C.dim[3], true)
             elseif s.e.task then GameTooltip:AddLine("Klick: abhaken / wieder öffnen", C.dim[1], C.dim[2], C.dim[3])
+            elseif s.e.open then GameTooltip:AddLine("Hakt sich selbst ab, sobald du die Bosse gelegt hast.\nKlick: Inis öffnen (alle Bosse, von Hand abhaken).", C.dim[1], C.dim[2], C.dim[3], true)
             elseif s.e.raid then GameTooltip:AddLine("Hakt sich selbst ab, sobald alle Bosse liegen.\nKlick: aus der Liste nehmen (solange keine ID besteht).", C.dim[1], C.dim[2], C.dim[3], true)
             else GameTooltip:AddLine("Hakt sich selbst ab.", C.dim[1], C.dim[2], C.dim[3]) end
             GameTooltip:Show()

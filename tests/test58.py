@@ -41,3 +41,13 @@ print("Slash:", run('SlashCmdList["CBAS"]("inis")'))
 la.execute('C_CurrencyInfo.GetCurrencyInfo=function() return {quantity=165,maxQuantity=165} end')
 print("Cap:", la.eval('CBAS.Inis.HomeRow().title'))
 print("Login aufraeumen:", run('CBAS.db.inis.chars["Alt"]={k={},seen=-99999999} CBAS.Inis.Cleanup()'), la.eval('CBAS.db.inis.chars["Alt"] == nil'))
+# 2.51.2: kompakt im Tracker
+la.execute('NOW=NOW+86400 UnitLevel=function() return 60 end CBAS.Inis.Toggle("gordok")')
+print("Tracker:", run('CBAS.Suite:Toggle("tracker")'))
+la.execute('_DAY=(CBAS.Tracker.Items())')
+for i in range(1,int(la.eval('#_DAY'))+1):
+    e=la.eval('_DAY[%d]'%i)
+    if str(e.id).startswith("inis"): print("  ", e.id, "|", e.text, "|", e.detail, "|", e.sub, e.done, e.partial)
+print("Klick:", run('for _,r in ipairs(CBAS.Tracker.UI.day.rows) do if r.e and r.e.id=="inis" then r:GetScript("OnEnter")(r) r:GetScript("OnClick")(r) end end'), la.eval('CBAS.Suite.titleText:GetText()'))
+la.execute('UnitLevel=function() return 40 end')
+print("unter 55:", la.eval('(function() for _,e in ipairs((CBAS.Tracker.Items())) do if e.id=="inis" then return "da" end end return "weg" end)()'))
