@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.51.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.51.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -611,7 +611,8 @@ LAGE › INIS: BOSSE FÜR LORENHALL-REALS (seit 2.51.0, /crap inis)
   Jeder Dungeon-Boss ab Stufe 55 (außer Rare-Bossen) gibt einmal am Tag
   "Angelaufene Lorenhall-Reals" (Cap 165). Die Ansicht zeigt je Dungeon,
   welche Bosse du heute schon gelegt hast (Haken) und wie viele Reals noch
-  offen sind; der Dungeon, in dem du stehst, kommt nach oben. Erkennung
+  offen sind. Sortiert nach Reals gesamt (die meisten zuerst), der Dungeon,
+  in dem du stehst, ist pink markiert. Erkennung
   automatisch über die Encounter-ID (wie DBM, egal welche Sprache), sonst
   über den toten Boss im Ziel. Klick auf einen Boss hakt von Hand ab oder
   nimmt den Haken zurück. Neuer Tag = täglicher Server-Reset, gilt je Char.

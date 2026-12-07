@@ -563,14 +563,11 @@ function UI:Refresh()
         .. (have and (Hx.dim .. "  ·  Bestand |r" .. ((have >= IN.CAP and Hx.warn or Hx.text) .. have .. "/" .. IN.CAP .. "|r")) or ""))
     self.note:SetText("Jeder Boss ab 55 gibt einmal am Tag Reals (Rare-Bosse nicht).\nNeuer Tag in " .. IN.Dur(untilReset) .. " (Server-Reset) · gilt je Char")
     local here = IN.HereZone()
-    -- Reihenfolge: hier > meiste offene Reals > fertig
+    -- Reihenfolge (Spielerwunsch 2.51.1): fest nach Reals gesamt, die meisten zuerst
     local list = s.list
     for _, e in ipairs(list) do e.here = (here and e.d.zone == here) and 1 or 0 end
     table.sort(list, function(a, b)
-        if a.here ~= b.here then return a.here > b.here end
-        local af, bf = (a.open == 0 and a.unk == 0) and 1 or 0, (b.open == 0 and b.unk == 0) and 1 or 0
-        if af ~= bf then return af < bf end
-        if a.open ~= b.open then return a.open > b.open end
+        if a.total ~= b.total then return a.total > b.total end
         return a.d.name < b.d.name
     end)
     self.order = {}
