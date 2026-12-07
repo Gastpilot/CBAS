@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.51.2 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.51.3 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -591,7 +591,8 @@ BATTLEGROUND & LAG-SUCHE (seit 2.39.4)
   messen. Notschalter: Einstellungen > Allgemein > "Im Battleground
   ausschalten" (dann ist CBAS dort komplett aus, wie früher).
 
-LAGE › CHARS: ERHOLUNGSBONUS ALLER CHARS (seit 2.37.0, /crap chars)
+LAGE › RESTEDXP: ERHOLUNGSBONUS ALLER CHARS (seit 2.37.0, /crap restedxp
+  oder /crap chars; bis 2.51.2 hieß die Ansicht "Chars")
   In der Charakterauswahl laufen keine Addons. Deshalb merkt sich CBAS bei
   jedem Char beim Ausloggen Stufe, XP, Erholung und ob er im Gasthaus/in
   der Stadt steht, und rechnet ab dann hoch: ausgeruht 5 % einer Stufe je

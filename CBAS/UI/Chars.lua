@@ -1,4 +1,4 @@
--- CBAS - Lage > Chars: Erholungsbonus (Rested XP) aller eigenen Charaktere
+-- CBAS - Lage > RestedXP (frueher "Chars", Modul-ID bleibt "chars"): Erholungsbonus (Rested XP) aller eigenen Charaktere
 -- In der Charakterauswahl laufen keine Addons. Deshalb merkt sich CBAS bei jedem Char
 -- Stufe, XP, Erholung und "ausgeruht?" (Gasthaus/Stadt) - beim Ausloggen und bei Aenderungen -
 -- und rechnet ab dem Ausloggen hoch:
@@ -147,7 +147,7 @@ function RC.HomeRow()
     end
     if n == 0 then return nil end
     local Hx = ns.T.HEX
-    local r = { cat = "Chars", target = "chars" }
+    local r = { cat = "RestedXP", target = "chars" }
     if #full > 0 then
         r.prio, r.state = 45, "ok"
         r.title = #full == 1 and (full[1].key .. " ist voll erholt") or (#full .. " Chars voll erholt")
@@ -375,7 +375,7 @@ end
 
 ns.Suite:RegisterModule({
     id = "chars",
-    name = "Chars",
+    name = "RestedXP",
     parent = "home",
     desc = "Erholungsbonus (Rested XP) aller deiner Chars – hochgerechnet seit dem Ausloggen",
     create = function(p) UI:Create(p) end,
