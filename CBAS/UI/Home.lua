@@ -259,6 +259,11 @@ local function CharsRow()
     return ns.Chars and ns.Chars.HomeRow() or nil
 end
 
+-- Inis: Bosse fuer Lorenhall-Reals heute (UI/Inis.lua)
+local function InisRow()
+    return ns.Inis and ns.Inis.HomeRow() or nil
+end
+
 -- Tank: Verteidigung, Schmetterschlaege, Verzauberungen (Tank/Tank.lua)
 local function TankRow()
     return ns.Tank and (ns.Tank.HomeRow() or (ns.Tank.FuryHomeRow and ns.Tank.FuryHomeRow())) or nil
@@ -274,7 +279,7 @@ local function PvPRow()
     return ns.PvP and ns.PvP.HomeRow() or nil
 end
 
-local SOURCES = { GroupRow, AHRow, MageRow, TankRow, HunterRow, PvPRow, TrackerRow, CharsRow, CIHIRow, GScoutRow, LayerRow, UpdateRow, AddonsRow }
+local SOURCES = { GroupRow, AHRow, MageRow, TankRow, HunterRow, PvPRow, TrackerRow, InisRow, CharsRow, CIHIRow, GScoutRow, LayerRow, UpdateRow, AddonsRow }
 
 function H.Collect()
     local list = {}

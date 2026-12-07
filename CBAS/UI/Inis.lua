@@ -1,0 +1,665 @@
+-- CBAS - Ini-Tracker (Lage > Inis): Welche Dungeon-Bosse habe ich HEUTE schon gelegt?
+-- Hintergrund (WoW Forever): Jeder Dungeon-Boss ab Stufe 55 (ausser Rare-Bossen) gibt einmal pro Tag
+-- "Angelaufene Lorenhall-Reals" (Tarnished Undermine Real), Cap 165. Wer jeden Boss einmal am Tag legt,
+-- sammelt am schnellsten. Mengen je Boss: Method.gg (WoW Forever, Stand Dez. 2026).
+-- Erkennung (sprachunabhaengig):
+--   1. ENCOUNTER_END / BOSS_KILL mit der Encounter-ID (IDs aus DBM-Party-Vanilla / DBM-Party-Forever)
+--   2. Ziel stirbt und ist ein bekannter Boss (NPC-ID) - fuer Bosse ohne Encounter (z. B. Pusillin)
+--   3. englischer oder schon gelernter (deutscher) Bossname
+--   4. von Hand: Klick auf den Boss hakt ab / nimmt zurueck
+-- Haken gelten je Charakter bis zum taeglichen Server-Reset (GetQuestResetTime).
+-- Leichtgewichtig: Ereignisse nur in Instanzen ausgewertet, Ansicht rechnet nur, wenn sie offen ist.
+local ADDON, ns = ...
+local S = ns.S
+local IN = {}
+ns.Inis = IN
+
+IN.CAP = 165
+IN.SOURCE = "Method.gg (Reals je Boss), Encounter-IDs aus DBM"
+
+-- k = Schluessel, en = englisch, de = deutsch (wo bekannt), n = Reals (nil = unbestaetigt), enc = Encounter-IDs, npc = NPC-IDs
+IN.DUNGEONS = {
+    { key = "bmh", name = "Blackmaw Hold", zone = 2974, bosses = {
+        { k = "impaan", en = "Impaan the Imprisoner", de = "Impaan der Kerkermeister", n = 1, enc = { 3316 } },
+        { k = "bonesnout", en = "Bonesnout the Unbroken", de = "Knochenschnauze der Ungebrochene", n = 1, enc = { 3322 } },
+        { k = "withermaw", en = "Withermaw", de = "Welkschlund", n = 1, enc = { 3315 } },
+        { k = "bloodmane", en = "Elder Shaman Bloodmane", de = "Schamanenältester Bloodmane", n = 1, enc = { 3327 } },
+        { k = "behemoth", en = "Blackmaw Behemoth", de = "Behemoth des Schwarzschlunds", n = 1, enc = { 3323 } },
+        { k = "unbound", en = "Unbound Spirit", de = "Ungebundener Geist", n = 1, enc = { 3336 } },
+        { k = "varrox", en = "Varrox Bleakhoof", n = 1, enc = { 3334 } },
+    } },
+    { key = "brd", name = "Schwarzfelstiefen", zone = 230, bosses = {
+        { k = "fineous", en = "Fineous Darkvire", n = 1, enc = { 234 }, npc = { 9056 } },
+        { k = "incendius", en = "Lord Incendius", n = 1, enc = { 232 }, npc = { 9017 } },
+        { k = "baelgar", en = "Bael'Gar", n = 1, enc = { 235 }, npc = { 9016 } },
+        { k = "angerforge", en = "General Angerforge", n = 1, enc = { 236 }, npc = { 9033 } },
+        { k = "argelmach", en = "Golem Lord Argelmach", n = 1, enc = { 237 }, npc = { 8983 } },
+        { k = "hurley", en = "Hurley Blackbreath", n = 1, enc = { 238 }, npc = { 9537 } },
+        { k = "phalanx", en = "Phalanx", n = 1, enc = { 239 }, npc = { 9502 } },
+        { k = "seven", en = "The Seven", n = nil, enc = { 243 }, npc = { 9035, 9036, 9037, 9038, 9039, 9040, 9034 } },
+        { k = "flamelash", en = "Ambassador Flamelash", n = 1, enc = { 242 }, npc = { 9156 } },
+        { k = "magmus", en = "Magmus", n = 1, enc = { 244 }, npc = { 9938 } },
+        { k = "emperor", en = "Emperor Dagran Thaurissan", n = 2, enc = { 245, 2790 }, npc = { 9019 } },
+    } },
+    { key = "lbrs", name = "Untere Schwarzfelsspitze", zone = 229, bosses = {
+        { k = "omokk", en = "Highlord Omokk", n = 1, enc = { 267 }, npc = { 9196 } },
+        { k = "voshgajin", en = "Shadow Hunter Vosh'gajin", n = 1, enc = { 268 }, npc = { 9236 } },
+        { k = "voone", en = "War Master Voone", n = 1, enc = { 269 }, npc = { 9237 } },
+        { k = "smolderweb", en = "Mother Smolderweb", n = 1, enc = { 270 }, npc = { 10596 } },
+        { k = "urok", en = "Urok Doomhowl", n = 1, enc = { 271 }, npc = { 10584 } },
+        { k = "halycon", en = "Halycon", n = 1, enc = { 274 }, npc = { 10220 } },
+        { k = "gizrul", en = "Gizrul the Slavener", n = 1, enc = { 273 }, npc = { 10268 } },
+        { k = "wyrmthalak", en = "Overlord Wyrmthalak", n = 3, enc = { 275 }, npc = { 9568 } },
+    } },
+    { key = "ubrs", name = "Obere Schwarzfelsspitze", zone = 229, bosses = {
+        { k = "emberseer", en = "Pyroguard Emberseer", n = 1, enc = { 3062 }, npc = { 9816 } },
+        { k = "rend", en = "Warchief Rend Blackhand", n = 1, enc = { 3063 }, npc = { 10429 } },
+        { k = "beast", en = "The Beast", n = 1, enc = { 3068 }, npc = { 10430 } },
+        { k = "drakkisath", en = "General Drakkisath", n = 3, enc = { 3069 }, npc = { 10363 } },
+    } },
+    { key = "dme", name = "Düsterbruch Ost", zone = 429, bosses = {
+        { k = "pusillin", en = "Pusillin", n = 1, npc = { 14354 } },
+        { k = "zevrim", en = "Zevrim Thornhoof", n = 1, enc = { 343 }, npc = { 11490 } },
+        { k = "hydrospawn", en = "Hydrospawn", n = 1, enc = { 344 }, npc = { 13280 } },
+        { k = "lethtendris", en = "Lethtendris", n = 1, enc = { 345 }, npc = { 14327 } },
+        { k = "alzzin", en = "Alzzin the Wildshaper", n = 1, enc = { 346 }, npc = { 11492 } },
+    } },
+    { key = "dmn", name = "Düsterbruch Nord", zone = 429, bosses = {
+        { k = "gordok", en = "King Gordok", n = 3, enc = { 368 }, npc = { 11501 } },
+    } },
+    { key = "dmw", name = "Düsterbruch West", zone = 429, bosses = {
+        { k = "tendris", en = "Tendris Warpwood", n = 1, enc = { 350 }, npc = { 11489 } },
+        { k = "kalendris", en = "Magister Kalendris", n = 1, enc = { 348 }, npc = { 11487 } },
+        { k = "illyanna", en = "Illyanna Ravenoak", n = 1, enc = { 347 }, npc = { 11488 } },
+        { k = "immolthar", en = "Immol'thar", n = 1, enc = { 349 }, npc = { 11496 } },
+        { k = "tortheldrin", en = "Prince Tortheldrin", n = 1, enc = { 361 }, npc = { 11486 } },
+    } },
+    { key = "scholo", name = "Scholomance", zone = 289, bosses = {
+        { k = "kirtonos", en = "Kirtonos the Herald", n = 1, enc = { 2805, 451 }, npc = { 10506 } },
+        { k = "jandice", en = "Jandice Barov", n = 1, enc = { 2804, 452 }, npc = { 10503 } },
+        { k = "rattlegore", en = "Rattlegore", n = 1, enc = { 2811, 453 }, npc = { 11622 } },
+        { k = "marduk", en = "Marduk Blackpool", n = 1, enc = { 2809, 454 }, npc = { 10433 } },
+        { k = "vectus", en = "Vectus", n = 1, enc = { 2813, 455 }, npc = { 10432 } },
+        { k = "ras", en = "Ras Frostwhisper", n = 1, enc = { 2810, 456 }, npc = { 10508 } },
+        { k = "malicia", en = "Instructor Malicia", n = 1, enc = { 2803, 457 }, npc = { 10505 } },
+        { k = "theolen", en = "Doctor Theolen Krastinov", n = 1, enc = { 2802, 458 }, npc = { 11261 } },
+        { k = "polkelt", en = "Lorekeeper Polkelt", n = 1, enc = { 2808, 459 }, npc = { 10901 } },
+        { k = "ravenian", en = "The Ravenian", n = 1, enc = { 2812, 460 }, npc = { 10507 } },
+        { k = "alexei", en = "Lord Alexei Barov", n = 1, enc = { 2807, 461 }, npc = { 10504 } },
+        { k = "illucia", en = "Lady Illucia Barov", n = 1, enc = { 2806, 462 }, npc = { 10502 } },
+        { k = "gandling", en = "Darkmaster Gandling", n = 1, enc = { 2801, 463 }, npc = { 1853 } },
+    } },
+    { key = "shaper", name = "Shaper's Terrace", zone = 3001, bosses = {
+        { k = "titanosaur", en = "Titanosaur", de = "Titanosaurus", n = 1, enc = { 3498 } },
+        { k = "venomridge", en = "Venomridge", de = "Giftkamm", n = 1, enc = { 3501 } },
+        { k = "thunderhoof", en = "Thunderhoof", n = 1, enc = { 3500 } },
+        { k = "direhorn", en = "Direhorn Matriarch", de = "Terrorhornmatriarchin", n = 1, enc = { 3507 } },
+        { k = "ravasaur", en = "Izha'Rel and Tor'Rel", de = "Ravasaurusjäger", alt = { "Ravasaur Hunters" }, n = 1, enc = { 3499 } },
+        { k = "kingop", en = "King Op", de = "König Op", n = nil, enc = { 3504 } },
+        { k = "nanaya", en = "Nanaya", n = 1, enc = { 3502 } },
+    } },
+    { key = "stratl", name = "Stratholme (lebendig)", zone = 329, bosses = {
+        { k = "unforgiven", en = "The Unforgiven", n = 1, enc = { 472 }, npc = { 10516 } },
+        { k = "timmy", en = "Timmy the Cruel", n = 1, enc = { 474 }, npc = { 10808 } },
+        { k = "malor", en = "Malor the Zealous", alt = { "Commander Malor" }, n = 1, enc = { 476 }, npc = { 11032 } },
+        { k = "malown", en = "Postmaster Malown", n = 1, enc = { 1885 }, npc = { 11143 } },
+        { k = "ezra", en = "Ezra Grimm", n = 1 },
+        { k = "willey", en = "Cannon Master Willey", n = 1, enc = { 475 }, npc = { 10997 } },
+        { k = "galford", en = "Archivist Galford", n = 1, enc = { 477 }, npc = { 10811 } },
+        { k = "balnazzar", en = "Balnazzar", n = 1, enc = { 478 }, npc = { 10813, 10812 } },
+    } },
+    { key = "stratu", name = "Stratholme (untot)", zone = 329, bosses = {
+        { k = "nerubenkan", en = "Nerub'enkan", n = 1, enc = { 480 }, npc = { 10437 } },
+        { k = "anastari", en = "Baroness Anastari", n = 1, enc = { 479 }, npc = { 10436 } },
+        { k = "maleki", en = "Maleki the Pallid", n = 1, enc = { 481 }, npc = { 10438 } },
+        { k = "barthilas", en = "Magistrate Barthilas", n = 1, enc = { 482 }, npc = { 10435 } },
+        { k = "ramstein", en = "Ramstein the Gorger", n = 1, enc = { 483 }, npc = { 10439 } },
+        { k = "rivendare", en = "Baron Rivendare", n = 2, enc = { 484 }, npc = { 10440 } },
+    } },
+    { key = "st", name = "Versunkener Tempel", zone = 109, bosses = {
+        { k = "atalalarion", en = "Atal'alarion", n = 1, enc = { 3582 }, npc = { 8580 } },
+        { k = "morphaz", en = "Morphaz & Hazzas", n = 1, enc = { 490, 491, 3586, 3585 }, npc = { 5719, 5722 } },
+        { k = "jammalan", en = "Jammal'an & Ogom", n = 1, enc = { 488, 3589 }, npc = { 5710, 5711 } },
+        { k = "dreamscythe", en = "Dreamscythe & Weaver", n = 1, enc = { 486, 487, 3588, 3587 }, npc = { 5721, 5720 } },
+        { k = "eranikus", en = "Shade of Eranikus", n = 1, enc = { 493, 3584 }, npc = { 5709 } },
+        { k = "avatar", en = "Avatar of Hakkar", n = 1, enc = { 492, 3583 }, npc = { 8443 } },
+    } },
+}
+
+-- Index: Encounter-ID, NPC-ID, Name -> Boss (Boss.d = Dungeon)
+local byEnc, byNpc, byName, byKey = {}, {}, {}, {}
+local function Low(s) return type(s) == "string" and s:lower() or nil end
+for _, d in ipairs(IN.DUNGEONS) do
+    for _, b in ipairs(d.bosses) do
+        b.d = d
+        byKey[b.k] = b
+        for _, id in ipairs(b.enc or {}) do byEnc[id] = b end
+        for _, id in ipairs(b.npc or {}) do byNpc[id] = b end
+        byName[Low(b.en)] = b
+        if b.de then byName[Low(b.de)] = b end
+        for _, a in ipairs(b.alt or {}) do byName[Low(a)] = b end
+    end
+end
+IN.byKey = byKey
+
+---------------------------------------------------------------------------
+-- Daten
+---------------------------------------------------------------------------
+function IN.db()
+    local db = ns.db
+    db.inis = db.inis or {}
+    local t = db.inis
+    t.chars = t.chars or {}
+    t.names = t.names or {}            -- gelernte Bossnamen im Client (Schluessel -> Name)
+    t.hide = t.hide                    -- Erledigte ausblenden
+    return t
+end
+
+local function CharKey()
+    local nm, rl = UnitName("player")
+    if UnitFullName then
+        local n2, r2 = UnitFullName("player")
+        nm, rl = n2 or nm, r2 or rl
+    end
+    return ns.NormFull(ns.FullName(S(nm) or "?", S(rl)))
+end
+
+function IN.Char()
+    local t = IN.db()
+    local key = CharKey()
+    local c = t.chars[key]
+    if not c then c = { k = {} }; t.chars[key] = c end
+    c.k = c.k or {}
+    c.seen = time()
+    return c, key
+end
+
+-- Beginn des aktuellen Tages (letzter Server-Reset)
+function IN.DayStart()
+    local u = ns.Tracker and ns.Tracker.UntilDaily and ns.Tracker.UntilDaily() or 86400
+    return time() + u - 86400
+end
+
+function IN.Name(b)
+    local n = IN.db().names[b.k]
+    if n and n ~= "" then return n end
+    if b.de and GetLocale and GetLocale() == "deDE" then return b.de end
+    return b.en
+end
+
+function IN.DoneAt(b, c)
+    c = c or IN.Char()
+    local e = c.k[b.k]
+    local t = type(e) == "table" and e.t or e
+    if type(t) == "number" and t >= IN.DayStart() then return t, type(e) == "table" and e.how or nil end
+    return nil
+end
+
+local listeners = {}
+function IN.OnChange(fn) listeners[#listeners + 1] = fn end
+function IN.Changed()
+    for _, fn in ipairs(listeners) do pcall(fn) end
+    if IN.UI and IN.UI.panel and IN.UI.panel:IsVisible() then IN.UI:Refresh() end
+end
+
+function IN.Mark(b, how)
+    local c = IN.Char()
+    if IN.DoneAt(b, c) then return false end
+    c.k[b.k] = { t = time(), how = how or "auto" }
+    IN.Changed()
+    return true
+end
+
+function IN.Unmark(b)
+    IN.Char().k[b.k] = nil
+    IN.Changed()
+end
+
+function IN.Toggle(key)
+    local b = byKey[key]
+    if not b then return end
+    if IN.DoneAt(b) then IN.Unmark(b) else IN.Mark(b, "hand") end
+end
+
+-- Encounter-Ende (Erfolg) -> Boss suchen und abhaken, Namen lernen
+function IN.OnEncounter(id, name, ok)
+    id, name = tonumber(S(id)), S(name)
+    if ok == false then return nil end
+    local b = (id and byEnc[id]) or byName[Low(name)] or (name and IN.LearnedByName(name))
+    if not b then return nil end
+    if type(name) == "string" and name ~= "" and name ~= b.en then IN.db().names[b.k] = name end
+    IN.Mark(b, "auto")
+    return b
+end
+
+function IN.LearnedByName(name)
+    local l = Low(name)
+    for k, n in pairs(IN.db().names) do if Low(n) == l then return byKey[k] end end
+    return nil
+end
+
+-- Ziel gestorben: NPC-ID aus der GUID
+function IN.NpcID(guid)
+    guid = S(guid)
+    if type(guid) ~= "string" then return nil end
+    local kind, npc = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
+    if kind == "Creature" or kind == "Vehicle" then return tonumber(npc) end
+    return nil
+end
+
+function IN.OnTargetDead()
+    local dead = UnitIsDead and S(UnitIsDead("target"))
+    if dead ~= true then return nil end
+    local npc = IN.NpcID(UnitGUID and UnitGUID("target"))
+    local b = (npc and byNpc[npc]) or byName[Low(S(UnitName("target")))] or IN.LearnedByName(S(UnitName("target")))
+    if not b then return nil end
+    -- Name im Client merken (z. B. deutscher Bossname)
+    local nm = S(UnitName("target"))
+    if type(nm) == "string" and nm ~= "" and nm ~= b.en and not b.enc then IN.db().names[b.k] = nm end
+    IN.Mark(b, "auto")
+    return b
+end
+
+-- Reals: Bestand aus der Waehrungsliste (ID wird gelernt, Name de/en)
+local function IsReal(name)
+    local l = Low(name)
+    return l and (l:find("undermine", 1, true) or l:find("lorenhall", 1, true)) and true or false
+end
+
+function IN.Reals()
+    if not C_CurrencyInfo then return nil end
+    local t = IN.db()
+    if t.realId and C_CurrencyInfo.GetCurrencyInfo then
+        local ok, i = pcall(C_CurrencyInfo.GetCurrencyInfo, t.realId)
+        if ok and type(i) == "table" and i.quantity then return S(i.quantity), S(i.maxQuantity) end
+    end
+    if not (C_CurrencyInfo.GetCurrencyListSize and C_CurrencyInfo.GetCurrencyListInfo) then return nil end
+    local ok, n = pcall(C_CurrencyInfo.GetCurrencyListSize)
+    if not ok or type(n) ~= "number" then return nil end
+    for i = 1, math.min(n, 200) do
+        local ok2, info = pcall(C_CurrencyInfo.GetCurrencyListInfo, i)
+        if ok2 and type(info) == "table" and not info.isHeader and IsReal(S(info.name)) then
+            if C_CurrencyInfo.GetCurrencyListLink then
+                local ok3, link = pcall(C_CurrencyInfo.GetCurrencyListLink, i)
+                local id = ok3 and type(S(link)) == "string" and tonumber(S(link):match("currency:(%d+)"))
+                if id then t.realId = id end
+            end
+            return S(info.quantity), S(info.maxQuantity)
+        end
+    end
+    return nil
+end
+
+-- Ueberblick fuer heute
+function IN.Summary()
+    local c = IN.Char()
+    local s = { total = 0, got = 0, open = 0, bosses = 0, done = 0, list = {} }
+    for _, d in ipairs(IN.DUNGEONS) do
+        local e = { d = d, total = 0, open = 0, n = 0, done = 0, unk = 0 }
+        for _, b in ipairs(d.bosses) do
+            local v = b.n or 0
+            e.n = e.n + 1
+            e.total = e.total + v
+            if IN.DoneAt(b, c) then e.done = e.done + 1; s.got = s.got + v
+            else e.open = e.open + v; if not b.n then e.unk = e.unk + 1 end end
+        end
+        s.total, s.open = s.total + e.total, s.open + e.open
+        s.bosses, s.done = s.bosses + e.n, s.done + e.done
+        s.list[#s.list + 1] = e
+    end
+    return s
+end
+
+-- in welchem Dungeon der Liste stehe ich gerade? (Zonen-ID; geteilte Zonen -> mehrere)
+function IN.HereZone()
+    if not (IsInInstance and GetInstanceInfo) then return nil end
+    local inside = S(IsInInstance())
+    if inside ~= true then return nil end
+    local ok, _, _, _, _, _, _, _, id = pcall(GetInstanceInfo)
+    id = ok and tonumber(S(id)) or nil
+    return id
+end
+
+function IN.Dur(s)
+    s = math.max(0, math.floor(s or 0))
+    if s >= 3600 then return string.format("%d Std. %d Min.", math.floor(s / 3600), math.floor(s % 3600 / 60)) end
+    return math.floor(s / 60) .. " Min."
+end
+
+function IN.HomeRow()
+    if not ns.db then return nil end
+    local lvl = UnitLevel and S(UnitLevel("player"))
+    if type(lvl) ~= "number" or lvl < 55 then return nil end
+    local Hx = ns.T.HEX
+    local s = IN.Summary()
+    local r = { cat = "Inis", target = "inis" }
+    local have = IN.Reals()
+    local here = IN.HereZone()
+    if have and have >= IN.CAP then
+        r.prio, r.state = 60, "warn"
+        r.title = "Reals am Cap (" .. have .. "/" .. IN.CAP .. ")"
+        r.detail = "Bei Pix Xizzix (Beutebucht) ausgeben, sonst verfallen die Reals der Bosse heute."
+        return r
+    end
+    if here then
+        local open = {}
+        for _, e in ipairs(s.list) do
+            if e.d.zone == here then
+                for _, b in ipairs(e.d.bosses) do if not IN.DoneAt(b) then open[#open + 1] = IN.Name(b) end end
+            end
+        end
+        if #open > 0 then
+            r.prio, r.state = 70, "info"
+            r.title = "Hier noch " .. #open .. (#open == 1 and " Boss" or " Bosse") .. " mit Reals offen"
+            r.detail = table.concat(open, "  ·  ", 1, math.min(6, #open)) .. (#open > 6 and (Hx.dim .. "  …|r") or "")
+            return r
+        end
+    end
+    if s.open <= 0 then
+        r.prio, r.state = 10, "ok"
+        r.title = "Alle Bosse heute gelegt"
+        r.detail = s.got .. " Reals · neu in " .. IN.Dur(ns.Tracker and ns.Tracker.UntilDaily() or 0)
+        return r
+    end
+    table.sort(s.list, function(a, b) return a.open > b.open end)
+    local t = {}
+    for i = 1, math.min(3, #s.list) do
+        local e = s.list[i]
+        if e.open > 0 then t[#t + 1] = e.d.name .. Hx.dim .. " " .. e.open .. "|r" end
+    end
+    r.prio, r.state = 22, "info"
+    r.title = "Reals heute: " .. s.got .. " von " .. s.total .. (have and (Hx.dim .. "  ·  Bestand " .. have .. "/" .. IN.CAP .. "|r") or "")
+    r.detail = "Am meisten offen: " .. table.concat(t, "  ·  ")
+    return r
+end
+
+---------------------------------------------------------------------------
+-- Ansicht: Karten je Dungeon (Spalten nach Fensterbreite), Mausrad scrollt
+---------------------------------------------------------------------------
+local UI = {}
+IN.UI = UI
+local CARD_W, GAP, HEAD_H, ROW_H = 268, 12, 40, 16
+
+local function FS(p, font, col)
+    local f = p:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+    if col then f:SetTextColor(col[1], col[2], col[3]) end
+    return f
+end
+
+function UI:Create(p)
+    if self.panel then return end
+    self.panel = p
+    local T = ns.T
+    local C = T.C
+    local hero = T.Card(p)
+    hero:SetPoint("TOPLEFT", 16, -38)
+    hero:SetSize(828, 52)
+    local cap = FS(hero, "GameFontNormalSmall", C.accentHi)
+    cap:SetPoint("TOPLEFT", 14, -9)
+    cap:SetText(T.Upper("Lorenhall-Reals heute"))
+    self.sum = FS(hero, "GameFontHighlightLarge")
+    self.sum:SetPoint("TOPLEFT", 14, -25)
+    self.note = FS(hero, "GameFontDisableSmall")
+    self.note:SetPoint("TOPRIGHT", -150, -10)
+    self.note:SetJustifyH("RIGHT")
+    self.note:SetWidth(340)
+    self.hide = T.Chip(hero, "Erledigte ausblenden")
+    self.hide:SetPoint("RIGHT", -12, 0)
+    self.hide:SetScript("OnClick", function(b) IN.db().hide = b:GetChecked() and true or nil; self.scroll = 0; self:Refresh() end)
+    T.Tip(self.hide, "Erledigte ausblenden", "Zeigt nur Bosse, die heute noch Reals geben. Fertige Dungeons schrumpfen auf die Kopfzeile.")
+    self.hero = hero
+
+    -- Inhalt (wird beim Scrollen verschoben)
+    local body = CreateFrame("Frame", nil, p)
+    body:SetAllPoints(p)
+    self.body = body
+    if p.SetClipsChildren then pcall(p.SetClipsChildren, p, true) end
+    self.cards = {}
+    self.scroll = 0
+    if p.EnableMouseWheel then p:EnableMouseWheel(true) end
+    p:SetScript("OnMouseWheel", function(_, delta)
+        self.scroll = math.max(0, math.min(self.maxScroll or 0, (self.scroll or 0) - delta * 48))
+        self:Place()
+    end)
+    self.more = FS(p, "GameFontDisableSmall")
+    self.more:SetPoint("BOTTOMRIGHT", -18, 8)
+    self.src = FS(p, "GameFontDisableSmall")
+    self.src:SetPoint("BOTTOMLEFT", 18, 8)
+    self.src:SetText("Klick auf einen Boss = von Hand abhaken · Quelle: " .. IN.SOURCE)
+    self.ticker = 0
+    p:SetScript("OnUpdate", function(_, el)
+        self.ticker = self.ticker + el
+        if self.ticker > 30 then self.ticker = 0; self:Refresh() end
+    end)
+end
+
+function UI:Card(i)
+    local c = self.cards[i]
+    if c then return c end
+    local T = ns.T
+    local C = T.C
+    c = T.Card(self.body)
+    c:SetSize(CARD_W, 100)
+    c.stripe = c:CreateTexture(nil, "ARTWORK")
+    c.stripe:SetTexture(T.WHITE)
+    c.stripe:SetPoint("TOPLEFT")
+    c.stripe:SetPoint("BOTTOMLEFT")
+    c.stripe:SetWidth(3)
+    c.name = FS(c, "GameFontNormal", C.text)
+    c.name:SetPoint("TOPLEFT", 12, -8)
+    c.name:SetWidth(CARD_W - 90)
+    c.name:SetJustifyH("LEFT")
+    c.name:SetWordWrap(false)
+    c.cnt = FS(c, "GameFontHighlightSmall")
+    c.cnt:SetPoint("TOPRIGHT", -10, -9)
+    c.cnt:SetJustifyH("RIGHT")
+    c.sub = FS(c, "GameFontDisableSmall")
+    c.sub:SetPoint("TOPLEFT", 12, -24)
+    c.sub:SetWidth(CARD_W - 24)
+    c.sub:SetJustifyH("LEFT")
+    c.rows = {}
+    self.cards[i] = c
+    return c
+end
+
+function UI:Row(c, j)
+    local r = c.rows[j]
+    if r then return r end
+    local T = ns.T
+    r = CreateFrame("Button", nil, c)
+    r:SetSize(CARD_W - 16, ROW_H)
+    r:SetPoint("TOPLEFT", 8, -HEAD_H - (j - 1) * ROW_H)
+    r.hl = r:CreateTexture(nil, "BACKGROUND")
+    r.hl:SetTexture(T.WHITE)
+    r.hl:SetAllPoints()
+    r.hl:SetVertexColor(1, 1, 1, 0)
+    r.ic = r:CreateTexture(nil, "ARTWORK")
+    r.ic:SetSize(12, 12)
+    r.ic:SetPoint("LEFT", 2, 0)
+    r.name = FS(r, "GameFontHighlightSmall")
+    r.name:SetPoint("LEFT", 18, 0)
+    r.name:SetWidth(CARD_W - 70)
+    r.name:SetJustifyH("LEFT")
+    r.name:SetWordWrap(false)
+    r.n = FS(r, "GameFontHighlightSmall")
+    r.n:SetPoint("RIGHT", -4, 0)
+    r.n:SetJustifyH("RIGHT")
+    r:SetScript("OnClick", function(s) if s.b then IN.Toggle(s.b.k) end end)
+    r:SetScript("OnEnter", function(s)
+        s.hl:SetVertexColor(1, 1, 1, 0.05)
+        local b = s.b
+        if not b then return end
+        local C = ns.T.C
+        GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+        GameTooltip:SetText(IN.Name(b), 1, 1, 1)
+        if IN.Name(b) ~= b.en then GameTooltip:AddLine(b.en, C.dim[1], C.dim[2], C.dim[3]) end
+        GameTooltip:AddDoubleLine("Reals", b.n and tostring(b.n) or "unbestätigt", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        local t, how = IN.DoneAt(b)
+        if t then
+            GameTooltip:AddDoubleLine("Heute", "gelegt um " .. date("%H:%M", t) .. (how == "hand" and " (von Hand)" or ""), C.dim[1], C.dim[2], C.dim[3], C.ok[1], C.ok[2], C.ok[3])
+            GameTooltip:AddLine("Klick: Haken zurücknehmen", C.dim[1], C.dim[2], C.dim[3])
+        else
+            GameTooltip:AddDoubleLine("Heute", "offen", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+            GameTooltip:AddLine("Klick: von Hand abhaken (falls CBAS den Kill nicht gesehen hat)", C.dim[1], C.dim[2], C.dim[3], true)
+        end
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function(s) s.hl:SetVertexColor(1, 1, 1, 0); GameTooltip_Hide() end)
+    c.rows[j] = r
+    return r
+end
+
+function UI:Layout(w, h)
+    if not self.panel then return end
+    self.W = math.max(828, (w or 860) - 32)
+    self.H = h or 545
+    self.hero:SetWidth(self.W)
+    self:Refresh()
+end
+
+-- Karten in Spalten setzen (immer in die kuerzeste Spalte)
+function UI:Place()
+    if not self.order then return end
+    local W = self.W or 828
+    local ncol = math.max(1, math.floor((W + GAP) / (CARD_W + GAP)))
+    local cw = math.floor((W - (ncol - 1) * GAP) / ncol)
+    local colH = {}
+    for i = 1, ncol do colH[i] = 0 end
+    local top = -98
+    local viewH = (self.H or 545) - 98 - 26
+    for _, c in ipairs(self.order) do
+        local best = 1
+        for i = 2, ncol do if colH[i] < colH[best] then best = i end end
+        c:SetWidth(cw)
+        for _, r in ipairs(c.rows) do r:SetWidth(cw - 16); r.name:SetWidth(cw - 70) end
+        c.name:SetWidth(cw - 90)
+        c.sub:SetWidth(cw - 24)
+        c:ClearAllPoints()
+        local y = top - colH[best] + (self.scroll or 0)
+        c:SetPoint("TOPLEFT", self.panel, "TOPLEFT", 16 + (best - 1) * (cw + GAP), y)
+        -- ausserhalb des Sichtbereichs ausblenden (kein Ueberlappen mit Kopf/Fuss)
+        local vis = (y <= top + 1) and (y - c.h >= top - viewH - 1)
+        c:SetShown(vis)
+        colH[best] = colH[best] + c.h + GAP
+    end
+    local maxH = 0
+    for i = 1, ncol do if colH[i] > maxH then maxH = colH[i] end end
+    self.maxScroll = math.max(0, maxH - GAP - viewH)
+    if (self.scroll or 0) > self.maxScroll then self.scroll = self.maxScroll end
+    self.more:SetText(self.maxScroll > 0 and ("Mausrad: mehr Dungeons (" .. math.floor((self.scroll or 0) / math.max(1, self.maxScroll) * 100 + 0.5) .. " %)") or "")
+end
+
+function UI:Refresh()
+    if not self.panel then return end
+    local T = ns.T
+    local C, Hx = T.C, T.HEX
+    local db = IN.db()
+    local hide = db.hide and true or false
+    self.hide:SetChecked(hide)
+    local s = IN.Summary()
+    local have = IN.Reals()
+    local untilReset = ns.Tracker and ns.Tracker.UntilDaily() or 0
+    self.sum:SetText(Hx.ok .. s.got .. "|r" .. Hx.dim .. " von " .. s.total .. " geholt  ·  |r" .. s.done .. "/" .. s.bosses .. " Bosse"
+        .. (have and (Hx.dim .. "  ·  Bestand |r" .. ((have >= IN.CAP and Hx.warn or Hx.text) .. have .. "/" .. IN.CAP .. "|r")) or ""))
+    self.note:SetText("Jeder Boss ab 55 gibt einmal am Tag Reals (Rare-Bosse nicht).\nNeuer Tag in " .. IN.Dur(untilReset) .. " (Server-Reset) · gilt je Char")
+    local here = IN.HereZone()
+    -- Reihenfolge: hier > meiste offene Reals > fertig
+    local list = s.list
+    for _, e in ipairs(list) do e.here = (here and e.d.zone == here) and 1 or 0 end
+    table.sort(list, function(a, b)
+        if a.here ~= b.here then return a.here > b.here end
+        local af, bf = (a.open == 0 and a.unk == 0) and 1 or 0, (b.open == 0 and b.unk == 0) and 1 or 0
+        if af ~= bf then return af < bf end
+        if a.open ~= b.open then return a.open > b.open end
+        return a.d.name < b.d.name
+    end)
+    self.order = {}
+    local c = IN.Char()
+    for i, e in ipairs(list) do
+        local card = self:Card(i)
+        local fin = e.open == 0 and e.unk == 0
+        card.name:SetText((e.here == 1 and (Hx.accent .. "› |r") or "") .. e.d.name)
+        card.cnt:SetText((fin and Hx.ok or Hx.text) .. e.done .. "/" .. e.n .. "|r")
+        card.sub:SetText(fin and (Hx.ok .. "heute alles gelegt|r") or (e.open .. " Reals offen" .. Hx.dim .. " · " .. (e.total - e.open) .. " geholt|r"))
+        local sc = e.here == 1 and C.accent or (fin and C.ok or (e.done > 0 and C.warn or C.dim))
+        card.stripe:SetVertexColor(sc[1], sc[2], sc[3], 0.9)
+        T.Box(card, C.card, e.here == 1 and C.accent or C.line)
+        local j = 0
+        for _, b in ipairs(e.d.bosses) do
+            local done = IN.DoneAt(b, c)
+            if not (hide and done) then
+                j = j + 1
+                local r = self:Row(card, j)
+                r.b = b
+                if done then
+                    r.ic:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+                    r.ic:SetVertexColor(1, 1, 1, 1)
+                    r.name:SetText(Hx.dim .. IN.Name(b) .. "|r")
+                else
+                    r.ic:SetTexture(T.WHITE)
+                    r.ic:SetVertexColor(1, 1, 1, 0.18)
+                    r.name:SetText(IN.Name(b))
+                end
+                r.ic:SetSize(done and 12 or 6, done and 12 or 6)
+                r.n:SetText(b.n and ((done and Hx.dim or (b.n > 1 and Hx.accent or Hx.text)) .. "×" .. b.n .. "|r") or (Hx.dim .. "?|r"))
+                r:Show()
+            end
+        end
+        for k = j + 1, #card.rows do card.rows[k]:Hide(); card.rows[k].b = nil end
+        card.h = HEAD_H + j * ROW_H + (j > 0 and 8 or -6)
+        card:SetHeight(card.h)
+        self.order[#self.order + 1] = card
+    end
+    for k = #list + 1, #self.cards do self.cards[k]:Hide() end
+    self:Place()
+end
+
+ns.Suite:RegisterModule({
+    id = "inis",
+    name = "Inis",
+    parent = "home",
+    desc = "Welche Dungeon-Bosse hast du heute schon gelegt? Jeder gibt einmal am Tag Lorenhall-Reals.",
+    create = function(p) UI:Create(p) end,
+    onShow = function() UI.scroll = 0; UI:Refresh() end,
+    onResize = function(p, w, h) UI:Layout(w, h) end,
+})
+
+---------------------------------------------------------------------------
+-- Ereignisse (Kill-Erkennung nur in Instanzen)
+---------------------------------------------------------------------------
+local ev = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_LOGIN", "ENCOUNTER_END", "BOSS_KILL", "CURRENCY_DISPLAY_UPDATE", "PLAYER_ENTERING_WORLD" }) do
+    pcall(ev.RegisterEvent, ev, e)
+end
+if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_HEALTH", "target") end
+ns.TimeFrame(ev, "Inis")
+ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5) if ns.Off(event) then return end
+    if event == "ENCOUNTER_END" then
+        -- encounterID, name, difficulty, groupSize, success
+        if S(a5) == 1 or S(a5) == true then IN.OnEncounter(a1, a2, true) end
+    elseif event == "BOSS_KILL" then
+        IN.OnEncounter(a1, a2, true)
+    elseif event == "UNIT_HEALTH" then
+        if S(a1) ~= "target" or not IN.HereZone() then return end
+        IN.OnTargetDead()
+    elseif event == "CURRENCY_DISPLAY_UPDATE" then
+        if IN.UI.panel and IN.UI.panel:IsVisible() then IN.UI:Refresh() end
+    elseif event == "PLAYER_LOGIN" then
+        IN.Cleanup()
+    end
+end)
+
+-- alte Chars (60 Tage) und alte Haken (2 Tage) aufraeumen
+function IN.Cleanup()
+    local t = IN.db()
+    local now = time()
+    for k, c in pairs(t.chars) do
+        if (c.seen or 0) < now - 60 * 86400 then t.chars[k] = nil
+        else
+            for bk, e in pairs(c.k or {}) do
+                local tt = type(e) == "table" and e.t or e
+                if type(tt) ~= "number" or tt < now - 2 * 86400 then c.k[bk] = nil end
+            end
+        end
+    end
+end
