@@ -450,6 +450,7 @@ function G:Create(p)
     local nf = #TK.FocusOrder(role)
     self.focusBtns = TK.FocusButtons(p, 828 + 16 - nf * 82 + 4, -34, 78, role)
     local R = TK.ROLES[role]
+    self.top = top
     top:SetText("Rang = wo dein Teil in der Pre-BiS-Liste steht (– = nicht drin). Ziel = bestes Teil der Liste, das dir noch fehlt. Gewinn = Punkte der Ausrichtung mehr als jetzt. Quelle: " .. ((R and R.source) or (role == "fury" and TK.BIS_SOURCE_FURY or TK.BIS_SOURCE)) .. ".")
     top:SetWordWrap(true)
     self.heads, self.grips = {}, {}
@@ -585,7 +586,7 @@ function G:Create(p)
                     GameTooltip:AddLine(" ")
                     if u.exact then
                         GameTooltip:AddLine(string.format("Ziel (%s): %s – %+d Punkte.", TK.FocusTable(u.role)[u.focus].name, TK.NameOf(u.cand), math.floor(u.gain + 0.5)), C.accentHi[1], C.accentHi[2], C.accentHi[3], true)
-                        if u.focus ~= "wowhead" then GameTooltip:AddLine((TK.ROLES[u.role] and TK.ROLES[u.role].capsText) or u.role == "fury" and "Bewertet bis zu deinen Caps (Treffer 8 %, Auto-Angriffe 27 %, Waffenkunde 6,5 %)." or "Bewertet bis zu deinen Caps (Verteidigung krit-immun, Treffer-Cap).", C.dim[1], C.dim[2], C.dim[3], true) end
+                        if u.focus ~= "wowhead" and u.focus ~= "wowtbc" then GameTooltip:AddLine((TK.ROLES[u.role] and TK.ROLES[u.role].capsText) or u.role == "fury" and "Bewertet bis zu deinen Caps (Treffer 8 %, Auto-Angriffe 27 %, Waffenkunde 6,5 %)." or "Bewertet bis zu deinen Caps (Verteidigung krit-immun, Treffer-Cap).", C.dim[1], C.dim[2], C.dim[3], true) end
                     elseif u.pending then
                         GameTooltip:AddLine("Ziel vorerst nach Wowhead-Reihenfolge – das Spiel lädt noch Werte der Listen-Teile.", C.dim[1], C.dim[2], C.dim[3], true)
                     elseif u.odd then
@@ -703,6 +704,10 @@ function G:Refresh()
     if not self.panel then return end
     local Hx = ns.T.HEX
     local role = self.role
+    if role == "fury" and self.top and not TK.ROLES[role] then
+        TK.SyncFury()
+        self.top:SetText("Rang = wo dein Teil in der Liste steht (– = nicht drin). Ziel = nächstbesseres Teil der Liste, das dir noch fehlt. Quelle: " .. TK.BIS_SOURCE_FURY .. ".")
+    end
     local rows, sum, missE, missO, repair = TK.Gear(role)
     local plan = TK.UpgradePlan(nil, role)
     for i, w in ipairs(self.rows) do

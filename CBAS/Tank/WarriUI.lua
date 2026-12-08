@@ -40,12 +40,17 @@ function TK.FocusButtons(parent, x, y, w, role)
         b:SetScript("OnClick", function()
             local R = TK.ROLES[role]
             if R then TK.db()[R.focusKey] = key
+            elseif role == "fury" and FT[key].toggle then
+                -- Schalter "Realistisch": gilt fuer die wowtbc-Liste (Wowhead hat keine realistische Liste)
+                local db = TK.db()
+                if db.ffocus ~= "wowtbc" then db.ffocus = "wowtbc"; db.fReal = true else db.fReal = not db.fReal end
             elseif role == "fury" then TK.db().ffocus = key else TK.db().focus = key end
             TK.Dirty()
             if TK.UI and TK.UI.Changed then TK.UI.Changed() end
         end)
-        local tip = FT[key].tip or (role == "fury" and key == "caps") and "Treffer bis 8 % (Fähigkeiten) zählt voll, bis 27 % (Auto-Angriffe) noch etwas; Waffenkunde bis 6,5 %; dazu Waffen-DPS, Stärke, Krit, Beweglichkeit. Nur Teile aus der Wowhead-Liste."
-            or (role == "fury" and key == "wowhead") and "Genau die Reihenfolge der Wowhead-Fury-Liste (laut Autor spekulativ)."
+        local tip = FT[key].tip or (role == "fury" and key == "wowhead") and "Liste von Wowhead (Babyhoof, Stand 05.12.2026): BiS / Great / Good / Option. Wowhead hat nur diese eine Liste."
+            or (role == "fury" and key == "wowtbc") and "Liste von wowtbc.gg (Pre-Raid, gesimmt): absolutes BiS mit allen Alternativen. Ohne Ranked-PvP und epische BoE-Weltdrops."
+            or (role == "fury" and key == "real") and "Realistische wowtbc-Liste: zusätzlich ohne alle Epics und BoE-Weltdrops. Nochmal klicken = zurück zur absoluten Liste."
             or (key == "wowhead") and "Genau die Reihenfolge der Wowhead-Liste, ohne CBAS-Bewertung (eher Bedrohung, z. B. Lionheart Helm)."
             or (key == "threat") and "Treffer bis zum Cap und Waffenkunde bis keine Paraden mehr zählen am meisten, dazu Stärke und Krit. Verteidigung bis krit-immun zählt weiter. Nur Teile aus der Wowhead-Liste."
             or (key == "bal") and "Erst die Caps: Verteidigung bis krit-immun und Treffer bis zum Cap zählen voll, darüber kaum. Danach Ausdauer und Vermeidung. Nur Teile aus der Wowhead-Liste."
@@ -59,8 +64,19 @@ end
 function TK.FocusRefresh()
     for _, set in ipairs(focusSets) do
         local f = TK.Focus(set.role)
-        for _, b in ipairs(set) do ns.T.SetActive(b, b.key == f) end
+        for _, b in ipairs(set) do
+            if b.key == "real" and set.role == "fury" then
+                ns.T.SetActive(b, f == "wowtbc" and TK.db().fReal and true or false)
+            else
+                ns.T.SetActive(b, b.key == f)
+            end
+        end
     end
+end
+-- Kurzname der aktuellen Fury-Liste (Dashboard, Tabellen-Kopf)
+function TK.FuryListName()
+    local k = TK.FuryListKey and TK.FuryListKey() or "wowhead"
+    return (k == "wowtbcR" and "wowtbc realistisch") or (k == "wowtbc" and "wowtbc absolut") or "Wowhead 05.12."
 end
 -- "mit allen Zielen": Verteidigung und Treffer nach dem Tausch
 function TK.ProjText(pj)
@@ -592,7 +608,7 @@ function D:BuildCommon(p, role, V)
     src:SetPoint("TOP", 0, -306)
     src:SetWidth(RW - 20)
     src:SetJustifyH("CENTER")
-    src:SetText((R and R.src) or (role == "fury" and "Liste: Wowhead, 23.11. (spekulativ)" or "Liste: Wowhead, Phase 1, Stand 22.11."))
+    src:SetText((R and R.src) or (role == "fury" and "Liste: Wowhead 05.12." or "Liste: Wowhead, Phase 1, Stand 22.11."))
     V.src = src
     -- Bereit? (Tank) unten in der Puppen-Karte
     local rcap = Cap(dc, "Bereit?")
@@ -980,6 +996,7 @@ function D:RefreshCommon(V, role, s, plan)
     end
     V.none:SetShown(#plan.ups == 0)
     TK.FocusRefresh()
+    if role == "fury" and V.src and not TK.ROLES[role] then V.src:SetText("Liste: " .. TK.FuryListName()) end
     V.proj:SetText(TK.ProjText(plan.proj))
 
     -- Wohin?

@@ -326,7 +326,9 @@ TK.SLOT_LISTS.fury[16], TK.SLOT_LISTS.fury[17] = "mainhand", "offhand"
 
 -- schneller Zugriff id -> Eintrag je Liste (erst bei Bedarf, damit spaeter angemeldete Rollen mitkommen)
 local byIdRole = {}
+function TK.ResetById(role) byIdRole[role] = nil end
 local function ById(role)
+    if role == "fury" and TK.SyncFury then TK.SyncFury() end
     local b = byIdRole[role]
     if b then return b end
     b = {}
@@ -392,6 +394,7 @@ TK.MyFaction = MyFaction
 
 -- Liste fuer einen Platz, ohne Teile der anderen Fraktion
 function TK.ListFor(key, role)
+    if role == "fury" and TK.SyncFury then TK.SyncFury() end
     local fac, out = MyFaction(), {}
     for _, e in ipairs((TK.BIS_ROLE[role or "tank"] or L)[key] or {}) do
         if not e[5] or not fac or e[5] == fac then out[#out + 1] = e end
@@ -413,14 +416,18 @@ TK.FOCUS = {
 }
 TK.FOCUS_ORDER = { "surv", "bal", "threat", "wowhead" }
 TK.HIT_UNIT = 1     -- 1 Punkt "hit" auf dem Teil = 1 % (Forever: Treffer auf Ausruestung ist ein Prozentwert)
--- Fury: "caps" (Treffer/Waffenkunde bis zum Cap, dann Waffen-DPS, Staerke, Krit) und "wowhead"
+-- Fury: Listen-Modi "wowhead" / "wowtbc" (+ Schalter "real"), siehe Tank/FuryLists.lua
 -- Treffer: bis zum Faehigkeiten-Cap (8 %) voll, darueber bis zum Auto-Angriff-Cap (27 %) noch etwas.
+-- Seit 2.54.0 (Spielerwunsch): zwei Quellen statt "Caps zuerst" – Wowhead und wowtbc (Listen in Tank/FuryLists.lua).
+-- "real" ist kein eigener Modus, sondern der Schalter "Realistisch" fuer die wowtbc-Liste.
 TK.FFOCUS = {
-    caps = { name = "Caps zuerst", hit = 25, hitWhite = 6, exp = 15, expOver = 0, wdps = 7, str = 1, ap = 0.5, agi = 0.8,
-             crit = 15, sta = 0.1, armor = 0 },
-    wowhead = { name = "Wowhead" },
+    wowhead = { name = "Wowhead", list = true },
+    wowtbc  = { name = "wowtbc", list = true },
+    real    = { name = "Realistisch", toggle = true },
 }
-TK.FFOCUS_ORDER = { "caps", "wowhead" }
+TK.FFOCUS_ORDER = { "wowhead", "wowtbc", "real" }
+-- Fury-Gewichte (frueher "Caps zuerst"): nur noch fuer die Zahl "Gewinn" in den Listen-Modi
+TK.FURY_WEIGHTS = { hit = 25, hitWhite = 6, exp = 15, expOver = 0, wdps = 7, str = 1, ap = 0.5, agi = 0.8, crit = 15, sta = 0.1, armor = 0 }
 function TK.FocusTable(role)
     local R = TK.ROLES[role]
     if R then return R.focus end
@@ -439,7 +446,7 @@ function TK.Focus(role)
     end
     if role == "fury" then
         local f = TK.db().ffocus
-        return TK.FFOCUS[f] and f or "caps"
+        return (f == "wowtbc") and "wowtbc" or "wowhead"
     end
     local f = TK.db().focus
     return TK.FOCUS[f] and f or "bal"
@@ -515,6 +522,15 @@ function TK.Upgrades(focus, role)
         local w = worn[sid]
         local cur = w.id and (byId[key] or {})[w.id]
         local r = { slot = sid, key = key, link = w.link, id = w.id, cur = cur, rank = cur and cur[1] or (w.id and 0 or -1), focus = focus, role = role }
+        -- Fury: getragenes Teil fehlt in der gewaehlten Liste (z. B. Epic in "Realistisch")? Dann gilt sein Rang
+        -- aus den anderen Fury-Listen – so wird nie ein schwaecheres Teil als Ziel vorgeschlagen.
+        if role == "fury" and r.rank == 0 and TK.FURY_LISTS then
+            for _, L2 in pairs(TK.FURY_LISTS) do
+                for _, e in ipairs(L2[key] or {}) do
+                    if e[2] == w.id and e[1] > r.rank then r.rank = e[1]; r.otherList = true end
+                end
+            end
+        end
         local curSt = w.link and TK.ItemStats(w.link) or {}
         local curKnown = not w.link or HasStats(curSt)
         r.curScore = w.link and TK.Score(curSt) or 0
@@ -523,11 +539,21 @@ function TK.Upgrades(focus, role)
             local id = e[2]
             return not ((partner and worn[partner].id == id) or taken[key .. id]) and id ~= w.id
         end
-        if focus == "wowhead" then
+        if focus == "wowhead" or (fx and fx.list) then
             for _, e in ipairs(list) do
                 if free(e) and e[1] > r.rank then r.cand = e; break end
             end
-            if r.cand then
+            if r.cand and role == "fury" then
+                -- Fury: Gewinn mit Fury-Gewichten bis zu den Caps (nicht mit Tank-Punkten)
+                local st = TK.ItemStats("item:" .. r.cand[2])
+                if HasStats(st) and curKnown then
+                    local g = TK.FurySwapValue(TK.FURY_WEIGHTS, base, curSt, st)
+                    if g > 0 then r.gain, r.exact = g, true else r.odd = true end
+                    r.candStats, r.curStats = st, curSt
+                else
+                    CandScore(r.cand)
+                end
+            elseif r.cand then
                 local cs = CandScore(r.cand)
                 if cs and r.curScore and curKnown then
                     local g = cs - r.curScore

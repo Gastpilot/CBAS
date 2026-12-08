@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.53.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.54.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -607,6 +607,18 @@ LAGE › RESTEDXP: ERHOLUNGSBONUS ALLER CHARS (seit 2.37.0, /crap restedxp
   "Noch keine XP-Daten" einmal kurz einloggen, dann stimmt die Anzeige.
   Seit 2.50.2 speichert CBAS sofort, wenn "ausgeruht" an- oder ausgeht
   (Gasthaus, Stadt, Schlafsack) - schnelles Ausloggen danach ist kein Problem.
+
+FURY-LISTEN: WOWHEAD | WOWTBC | REALISTISCH (seit 2.54.0)
+  Statt „Caps zuerst / Wowhead“ wählst du in Warri › Fury und
+  Fury-Ausrüstung die Quelle der BiS-Liste:
+  - Wowhead (Babyhoof, Stand 05.12.2026): BiS/Great/Good/Option. Wowhead
+    hat nur diese eine Liste.
+  - wowtbc (wowtbc.gg, Pre-Raid, gesimmt): absolutes BiS und je Platz bis
+    zu 10 Alternativen, gereiht nach wowtbcs Abstand zur Hauptwahl.
+  - Realistisch: die realistische wowtbc-Liste (ohne Epics und BoE-Welt-
+    drops). Nochmal klicken = zurück zur absoluten Liste.
+  Ziel = nächstbesseres Teil der gewählten Liste; „Gewinn“ rechnet mit
+  Fury-Gewichten bis zu deinen Treffer-/Waffenkunde-Caps.
 
 AUSRÜSTUNG: SPALTE „VERZAUBERUNG“ (seit 2.53.0; Tank, Fury, Jäger)
   Statt „Tank-Werte“ (stehen ja auf dem Teil) zeigt die Tabelle, welche
