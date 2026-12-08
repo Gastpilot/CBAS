@@ -367,8 +367,7 @@ G.COLS = {
     { key = "item",  title = "Getragen",   w = 166 },
     { key = "rank",  title = "Rang",       w = 54 },
     { key = "ilvl",  title = "St.",        w = 26 },
-    { key = "stats", title = "Tank-Werte", w = 170 },
-    { key = "ench",  title = "Verz.",      w = 46 },
+    { key = "ench",  title = "Verzauberung", w = 216 },
     { key = "bis",   title = "Ziel",       w = 194 },
     { key = "gain",  title = "Gewinn",     w = 58 },
     { key = "dur",   title = "Halt.",      w = 44 },
@@ -406,6 +405,16 @@ function G:Layout()
             fs:ClearAllPoints()
             fs:SetPoint("LEFT", r, "LEFT", x, 0)
             fs:SetWidth(w[i] - 4)
+        end
+        if c.key == "ench" then
+            -- Mausfläche über der Verzauberung: was drauf ist, was empfohlen ist, Materialien
+            for _, r in ipairs(self.rows) do
+                if r.hitEnch then
+                    r.hitEnch:ClearAllPoints()
+                    r.hitEnch:SetPoint("TOPLEFT", r, "TOPLEFT", x, 0)
+                    r.hitEnch:SetSize(w[i], 22)
+                end
+            end
         end
         if c.key == "bis" then
             -- Mausfläche über Ziel + Gewinn: zeigt das Ziel-Teil statt des getragenen
@@ -540,6 +549,11 @@ function G:Create(p)
         hb:SetScript("OnEnter", function(s) me:TargetTip(s, r) end)
         hb:SetScript("OnLeave", GameTooltip_Hide)
         r.hitBis = hb
+        local he = CreateFrame("Frame", nil, r)
+        he:EnableMouse(true)
+        he:SetScript("OnEnter", function(s) me:EnchTip(s, r) end)
+        he:SetScript("OnLeave", GameTooltip_Hide)
+        r.hitEnch = he
         r:SetScript("OnEnter", function(s)
             if not s.r then return end
             GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
@@ -548,7 +562,11 @@ function G:Create(p)
             else
                 GameTooltip:SetText(s.r.slot.name .. ": leer", 1, 1, 1)
             end
-            if s.r.slot.tip then
+            local eb = TK.EnchRec(me.role, s.r.slot.id)
+            if eb and not eb.none then
+                GameTooltip:AddLine(" ")
+                GameTooltip:AddLine("Verzauberung: " .. eb.short .. " (" .. eb.name .. ") – Maus auf die Spalte zeigt die Materialien", C.dim[1], C.dim[2], C.dim[3], true)
+            elseif s.r.slot.tip then
                 GameTooltip:AddLine(" ")
                 GameTooltip:AddLine("Verzauberung (klassische Wahl): " .. s.r.slot.tip, C.dim[1], C.dim[2], C.dim[3], true)
             end
@@ -613,6 +631,64 @@ function G:TargetTip(owner, r)
     GameTooltip:Show()
 end
 
+-- Tooltip über der Verzauberungs-Spalte
+function G:EnchTip(owner, w)
+    local r = w.r
+    if not r then return end
+    local C = ns.T.C
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(r.slot.name .. ": Verzauberung", 1, 1, 1)
+    local es = TK.EnchState(r, self.role)
+    if not r.link then
+        GameTooltip:AddLine("Nichts angelegt.", C.dim[1], C.dim[2], C.dim[3])
+    elseif r.enchant then
+        local col = es.state == "best" and C.ok or (es.state == "alt" and C.text or C.warn)
+        GameTooltip:AddDoubleLine("Drauf", es.text or ("vorhanden (Nr. " .. r.enchant .. ")"), C.dim[1], C.dim[2], C.dim[3], col[1], col[2], col[3])
+        if es.state == "best" then GameTooltip:AddLine("Das ist die empfohlene Verzauberung.", C.ok[1], C.ok[2], C.ok[3])
+        elseif es.state == "alt" then GameTooltip:AddLine("Das ist die günstigere Alternative.", C.dim[1], C.dim[2], C.dim[3]) end
+    else
+        GameTooltip:AddDoubleLine("Drauf", "nichts", C.dim[1], C.dim[2], C.dim[3], C.warn[1], C.warn[2], C.warn[3])
+    end
+    if es.best then
+        GameTooltip:AddLine(" ")
+        TK.EnchTipBlock(es.best, "Empfohlen")
+        if es.alt then
+            GameTooltip:AddLine(" ")
+            TK.EnchTipBlock(es.alt, "Alternative")
+        end
+    elseif r.slot.tip then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Klassische Wahl: " .. r.slot.tip, C.dim[1], C.dim[2], C.dim[3], true)
+    end
+    if not r.slot.ench and not es.best then
+        GameTooltip:AddLine("Für diesen Platz gibt es keine Verzauberung.", C.dim[1], C.dim[2], C.dim[3])
+    end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Quelle: " .. TK.ENCH_SRC, C.dim[1], C.dim[2], C.dim[3], true)
+    GameTooltip:Show()
+end
+
+-- Zellentext Verzauberung: was drauf ist (grün = empfohlen) bzw. was fehlt
+function G:EnchCell(r)
+    local Hx = ns.T.HEX
+    local es = TK.EnchState(r, self.role)
+    local best = es.best
+    if best and best.none then
+        return r.enchant and (Hx.ok .. (es.text or "vorhanden") .. "|r") or (Hx.dim .. "– noch keine verfügbar|r")
+    end
+    if r.enchant then
+        local t = es.text or "vorhanden"
+        if es.state == "best" then return "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t " .. Hx.ok .. t .. "|r" end
+        if es.state == "alt" then return Hx.text .. t .. "|r" .. (best and (Hx.dim .. " · besser " .. best.short .. "|r") or "") end
+        if es.state == "unknown" then return Hx.ok .. t .. "|r" .. (best and (Hx.dim .. " · Ziel " .. best.short .. "|r") or "") end
+        return Hx.warn .. t .. "|r" .. (best and (Hx.dim .. " · besser " .. best.short .. "|r") or "")
+    end
+    if not r.slot.ench and not best then return "" end
+    local need = r.needEnchant or (best and r.slot.ench ~= "opt")
+    local lead = need and (Hx.warn .. "fehlt|r") or (Hx.dim .. "optional|r")
+    return lead .. (best and (Hx.dim .. " → |r" .. best.short) or "")
+end
+
 local function StatText(st, role)
     local t = {}
     local R = TK.ROLES[role]
@@ -669,16 +745,7 @@ function G:Refresh()
             local q = QCOL[r.quality or 1] or "ffffff"
             w.item:SetText("|cff" .. q .. r.name .. "|r")
             w.ilvl:SetText(r.ilvl and tostring(r.ilvl) or "")
-            local st = StatText(r.stats, role)
-            w.stats:SetText(r.tanky and st or (Hx.dim .. (st ~= "" and st or "–") .. "|r"))
-            if r.slot.ench then
-                if r.enchant then w.ench:SetText(Hx.ok .. "ja|r")
-                elseif r.needEnchant then w.ench:SetText(Hx.warn .. "fehlt|r")
-                elseif r.optEnchant then w.ench:SetText(Hx.dim .. "optional|r")
-                else w.ench:SetText("") end
-            else
-                w.ench:SetText("")
-            end
+            w.ench:SetText(self:EnchCell(r))
             if r.dur then
                 local pc = math.floor(r.dur * 100 + 0.5)
                 w.dur:SetText((pc < 10 and Hx.bad or (pc < 30 and Hx.warn or Hx.dim)) .. pc .. " %|r")
@@ -688,7 +755,6 @@ function G:Refresh()
         else
             w.item:SetText(Hx.dim .. "leer|r")
             w.ilvl:SetText("")
-            w.stats:SetText("")
             w.ench:SetText("")
             w.dur:SetText("")
         end

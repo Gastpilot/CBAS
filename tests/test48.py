@@ -128,7 +128,7 @@ print(" Nächstes:", ev(GD+'.next:GetText()'))
 print("Ausrüstung:", run('CBAS.Suite:Toggle("jaegergear")'), ev('CBAS.Suite.titleText:GetText()'))
 GG=HU+'.Gear'
 for i in (1,5,15,16,17):
-    print("  ", ev(GG+'.rows[%d].slot:GetText()'%i), "|", ev(GG+'.rows[%d].item:GetText()'%i), "|", ev(GG+'.rows[%d].stats:GetText()'%i), "|", ev(GG+'.rows[%d].ench:GetText()'%i), "|", ev(GG+'.rows[%d].bis:GetText()'%i))
+    print("  ", ev(GG+'.rows[%d].slot:GetText()'%i), "|", ev(GG+'.rows[%d].item:GetText()'%i), "|", ev(GG+'.rows[%d].ench:GetText()'%i), "|", ev(GG+'.rows[%d].bis:GetText()'%i))
 print(" Summe:", ev(GG+'.sum:GetText()'))
 print(" Kopf Werte:", ev(GG+'.heads[5]:GetText()'))
 # Warri bleibt heil

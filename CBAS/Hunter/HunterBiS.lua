@@ -120,7 +120,7 @@ X["Timmy the Cruel"] = "Stratholme"
 -- Plaetze: Nahkampf/Nebenhand/Fernkampf statt Waffe/Schild
 HU.SLOTS = {
     { id = 1, name = "Kopf", ench = "opt", tip = "Arkanum mit Beweglichkeit (Ruf-Verzauberung)" },
-    { id = 2, name = "Hals" },
+    { id = 2, name = "Hals", ench = "yes", tip = "+5 Beweglichkeit (neu in Forever)" },
     { id = 3, name = "Schultern", ench = "opt", tip = "Ruf-Verzauberung (Angriffskraft)" },
     { id = 15, name = "Rücken", ench = "yes", tip = "+3 Beweglichkeit" },
     { id = 5, name = "Brust", ench = "yes", tip = "+4 alle Werte" },

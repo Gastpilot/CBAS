@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.52.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.53.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -607,6 +607,16 @@ LAGE › RESTEDXP: ERHOLUNGSBONUS ALLER CHARS (seit 2.37.0, /crap restedxp
   "Noch keine XP-Daten" einmal kurz einloggen, dann stimmt die Anzeige.
   Seit 2.50.2 speichert CBAS sofort, wenn "ausgeruht" an- oder ausgeht
   (Gasthaus, Stadt, Schlafsack) - schnelles Ausloggen danach ist kein Problem.
+
+AUSRÜSTUNG: SPALTE „VERZAUBERUNG“ (seit 2.53.0; Tank, Fury, Jäger)
+  Statt „Tank-Werte“ (stehen ja auf dem Teil) zeigt die Tabelle, welche
+  Verzauberung drauf ist: grüner Haken = die empfohlene, sonst „besser: …“;
+  ohne Verzauberung „fehlt → +5 Stärke“. Maus auf die Spalte: Empfehlung und
+  Alternative mit allen Materialien (wie viele du in Taschen + Bank hast,
+  AH-Preis), Formel-Quelle und Verzauberkunst-Stufe. Arkana für Kopf/Beine
+  mit Libram, Zutaten, Gebühr und Abgabe-NPC. Hals zählt jetzt mit
+  (Halsketten-Verzauberungen sind neu in Forever). Quellen: Method.gg,
+  conquestcapped.com (Dez. 2026).
 
 FLIPPER › KISTEN: VORRATSKISTEN AUS UNDERMINE (seit 2.52.0, /crap kisten)
   Pix Xizzix (Beutebucht) verkauft "Beschädigte Vorratskisten aus

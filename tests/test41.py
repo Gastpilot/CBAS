@@ -73,7 +73,7 @@ la.execute(TK+'.db().diff=3')
 print("Ausrüstung-Ansicht:", run('CBAS.Suite:Toggle("tankgear")'), ev('CBAS.Suite.titleText:GetText()'))
 G=TK+'.UI.G'
 for i in (1,3,5,6,15,16):
-    print("  ", ev(G+'.rows[%d].slot:GetText()'%i), "|", ev(G+'.rows[%d].item:GetText()'%i), "|", ev(G+'.rows[%d].stats:GetText()'%i), "|", ev(G+'.rows[%d].ench:GetText()'%i), "|", ev(G+'.rows[%d].dur:GetText()'%i))
+    print("  ", ev(G+'.rows[%d].slot:GetText()'%i), "|", ev(G+'.rows[%d].item:GetText()'%i), "|", ev(G+'.rows[%d].ench:GetText()'%i), "|", ev(G+'.rows[%d].dur:GetText()'%i))
 print(" Summe:", ev(G+'.sum:GetText()'))
 print("Slash:", run('SlashCmdList["CBAS"]("warri")') if ev('SlashCmdList and SlashCmdList["CBAS"]') else "kein Slash", ev('CBAS.Suite.titleText:GetText()'))
 print("Einstellungen:", run('CBAS.Suite:Select("settings")'))
@@ -234,7 +234,29 @@ print("  Grenze1:", ev('CBAS.Tank.FuryUI.bp[1].name:GetText()'), ev('CBAS.Tank.F
 print("Fury-Ausrüstung:", run('CBAS.Suite:Toggle("furygear")'), ev('CBAS.Suite.titleText:GetText()'))
 FG='CBAS.Tank.UI.FG'
 for i in (1,15,16):
-    print("  ", ev(FG+'.rows[%d].slot:GetText()'%i), "|", ev(FG+'.rows[%d].item:GetText()'%i), "|", ev(FG+'.rows[%d].rank:GetText()'%i), "|", ev(FG+'.rows[%d].bis:GetText()'%i), "|", ev(FG+'.rows[%d].stats:GetText()'%i))
+    print("  ", ev(FG+'.rows[%d].slot:GetText()'%i), "|", ev(FG+'.rows[%d].item:GetText()'%i), "|", ev(FG+'.rows[%d].rank:GetText()'%i), "|", ev(FG+'.rows[%d].bis:GetText()'%i), "|", ev(FG+'.rows[%d].ench:GetText()'%i))
 print("  Summe:", ev(FG+'.sum:GetText()'))
 print("Slash fury gear:", run('SlashCmdList["CBAS"]("fury gear")'), ev('CBAS.Suite.titleText:GetText()'))
 print("Tank-Ausrüstung noch ok:", run('CBAS.Suite:Toggle("tankgear")'), ev(G+'.rows[16].slot:GetText()'))
+# 2.53.0: Spalte Verzauberung (Text aus dem Tooltip, Empfehlung, Materialien)
+la.execute('''
+INV[2]="|cff0070dd|Hitem:15010:9001:0:0|h[Kette]|h|r"
+INV[10]="|cff0070dd|Hitem:15011:0:0:0|h[Handschuhe]|h|r"
+ENCHT={[2]="Verzaubert: +5 Stärke",[5]="Verzaubert: +4 alle Werte",[16]="Verzaubert: +15 Stärke"}
+C_TooltipInfo=C_TooltipInfo or {}
+C_TooltipInfo.GetInventoryItem=function(u,s) return {lines={{leftText="Teil"},{leftText=ENCHT[s]}}} end
+C_Item=C_Item or {} C_Item.GetItemCount=function(id) if id==16204 then return 5 end return 0 end
+''')
+la.execute(TK+'.Dirty() GT_=(GT_ or 0) GetTime=function() return 99999 end')
+print("Verz. Fury:", run('CBAS.Suite:Toggle("furygear")'))
+for i in range(1,18):
+    t=ev(FG+'.rows[%d].ench:GetText()'%i)
+    if t: print("  ", ev(FG+'.rows[%d].slot:GetText()'%i), "|", t)
+la.execute('_TT={} GameTooltip.AddLine=function(self,t) _TT[#_TT+1]=tostring(t) end GameTooltip.AddDoubleLine=function(self,a,b) _TT[#_TT+1]=tostring(a).." = "..tostring(b) end GameTooltip.SetText=function(self,t) _TT={tostring(t)} end')
+for i in (2,9,10,16):
+    la.execute('local r=%s.rows[%d] r.hitEnch:GetScript("OnEnter")(r.hitEnch)'%(FG,i))
+    print(" tip", i, la.eval('table.concat(_TT," | ")'))
+print("Verz. Tank:", run('CBAS.Suite:Toggle("tankgear")'))
+for i in range(1,18):
+    t=ev(G+'.rows[%d].ench:GetText()'%i)
+    if t: print("  ", ev(G+'.rows[%d].slot:GetText()'%i), "|", t)

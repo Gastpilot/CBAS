@@ -218,7 +218,7 @@ end
 ---------------------------------------------------------------------------
 TK.SLOTS = {
     { id = 1, name = "Kopf", ench = "opt", tip = "Arkanum (z. B. +100 Leben) oder Ruf-Verzauberung mit Verteidigung" },
-    { id = 2, name = "Hals" },
+    { id = 2, name = "Hals", ench = "yes", tip = "+5 Stärke oder +5 Beweglichkeit (neu in Forever)" },
     { id = 3, name = "Schultern", ench = "opt", tip = "Ruf-Verzauberung (Ausdauer/Verteidigung)" },
     { id = 15, name = "Rücken", ench = "yes", tip = "+70 Rüstung oder +3 Beweglichkeit" },
     { id = 5, name = "Brust", ench = "yes", tip = "+100 Leben oder +4 alle Werte" },
