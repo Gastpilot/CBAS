@@ -242,7 +242,8 @@ print("Tank-Ausrüstung noch ok:", run('CBAS.Suite:Toggle("tankgear")'), ev(G+'.
 la.execute('''
 INV[2]="|cff0070dd|Hitem:15010:9001:0:0|h[Kette]|h|r"
 INV[10]="|cff0070dd|Hitem:15011:0:0:0|h[Handschuhe]|h|r"
-ENCHT={[2]="Verzaubert: +5 Stärke",[5]="Verzaubert: +4 alle Werte",[16]="Verzaubert: +15 Stärke"}
+ENCHT={[2]="Verzaubert: +5 Stärke",[5]="Verzaubert: Alle Werte +4",[16]="Verzaubert: Stärke +15",[9]="Verzaubert: Stärke +9"}
+INV[9]="|cff0070dd|Hitem:15001:1885:0:0|h[Armschienen]|h|r"
 C_TooltipInfo=C_TooltipInfo or {}
 C_TooltipInfo.GetInventoryItem=function(u,s) return {lines={{leftText="Teil"},{leftText=ENCHT[s]}}} end
 C_Item=C_Item or {} C_Item.GetItemCount=function(id) if id==16204 then return 5 end return 0 end

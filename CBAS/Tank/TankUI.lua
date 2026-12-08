@@ -661,7 +661,7 @@ function G:EnchTip(owner, w)
         GameTooltip:AddLine("Klassische Wahl: " .. r.slot.tip, C.dim[1], C.dim[2], C.dim[3], true)
     end
     if not r.slot.ench and not es.best then
-        GameTooltip:AddLine("Für diesen Platz gibt es keine Verzauberung.", C.dim[1], C.dim[2], C.dim[3])
+        GameTooltip:AddLine("Für diesen Platz ist keine Verzauberung verfügbar.", C.dim[1], C.dim[2], C.dim[3])
     end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Quelle: " .. TK.ENCH_SRC, C.dim[1], C.dim[2], C.dim[3], true)
@@ -674,7 +674,7 @@ function G:EnchCell(r)
     local es = TK.EnchState(r, self.role)
     local best = es.best
     if best and best.none then
-        return r.enchant and (Hx.ok .. (es.text or "vorhanden") .. "|r") or (Hx.dim .. "– noch keine verfügbar|r")
+        return r.enchant and (Hx.ok .. (es.text or "vorhanden") .. "|r") or (Hx.dim .. "keine VZ verfügbar|r")
     end
     if r.enchant then
         local t = es.text or "vorhanden"
@@ -683,7 +683,7 @@ function G:EnchCell(r)
         if es.state == "unknown" then return Hx.ok .. t .. "|r" .. (best and (Hx.dim .. " · Ziel " .. best.short .. "|r") or "") end
         return Hx.warn .. t .. "|r" .. (best and (Hx.dim .. " · besser " .. best.short .. "|r") or "")
     end
-    if not r.slot.ench and not best then return "" end
+    if not r.slot.ench and not best then return Hx.dim .. "keine VZ verfügbar|r" end
     local need = r.needEnchant or (best and r.slot.ench ~= "opt")
     local lead = need and (Hx.warn .. "fehlt|r") or (Hx.dim .. "optional|r")
     return lead .. (best and (Hx.dim .. " → |r" .. best.short) or "")

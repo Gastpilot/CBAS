@@ -85,7 +85,7 @@ TK.ENCH = {
     prot       = { name = "Arcanum of Protection", short = "+1 % Ausweichen", arcanum = true, match = { "ausweichen", "dodge" },
         src = "Lorekeeper Lydros, Düsterbruch West (Athenaeum)",
         mats = { X("Libram of Protection", 1), M("pblack", 1), M("lbs", 2), X("Frayed Abomination Stitching (gebunden)", 1) } },
-    none       = { name = "–", short = "noch keine", none = true, note = "Schulter-Verzauberungen (Zandalar) kommen erst mit Zul'Gurub." },
+    none       = { name = "–", short = "keine VZ verfügbar", none = true, note = "Schulter-Verzauberungen (Zandalar) kommen erst mit Zul'Gurub." },
 }
 
 -- Empfehlung je Rolle und Platz: { beste, Alternative }
@@ -144,12 +144,21 @@ function TK.EnchantText(link, slotId)
     return out or nil
 end
 
+-- Vergleich unabhaengig von der Reihenfolge: "9 stärke" passt auf "+9 Stärke" und "Stärke +9"
 local function Matches(e, text)
     if not (e and e.match and text) then return false end
     local l = text:lower()
-    for _, m in ipairs(e.match) do if l:find(m, 1, true) then return true end end
+    for _, m in ipairs(e.match) do
+        local num, word = m:match("^(%d+)%s+(.+)$")
+        if num then
+            if l:find(word, 1, true) and l:find("%f[%d]" .. num .. "%f[%D]") then return true end
+        elseif l:find(m, 1, true) then
+            return true
+        end
+    end
     return false
 end
+TK.EnchMatches = Matches
 
 -- Zustand je Platz: none (keine Empfehlung) / best / alt / other / missing / unknown (drauf, Text nicht lesbar)
 function TK.EnchState(r, role)
