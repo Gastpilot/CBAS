@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.54.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.55.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -188,6 +188,21 @@ SNIPER
   zulässt. Treffer = Alarmton + die Taste steht auf "Kaufen". Erlaubt das
   Spiel die Suche nur per Tastendruck, läuft er im Handbetrieb (jeder Druck
   prüft das nächste Ziel). Höchstmenge und Budget gelten.
+
+FLIPPER › PREISWACHE (seit 2.55.0, /crap wache)
+  Eigene Liste: Gegenstand + Höchstpreis je Stück (+ wahlweise Menge).
+  Gegenstand per Shift-Klick ins Feld (oder hineinziehen), Preis wie
+  "12g 50s", "12,5" (= Gold) oder "80s"; leer = halber Marktwert.
+  "Wache starten" (oder die Sniper-Taste) im Auktionshaus: CBAS sucht die
+  Gegenstände immer wieder ab. Liegt ein Angebot bei oder unter deinem
+  Preis: Alarmton, Meldung mitten im Bild, blinkende Taskleiste - und ein
+  Druck auf die Flip-Taste kauft es (Waren: zweiter Druck bestätigt).
+  Ganz ohne Tastendruck kaufen lässt das Spiel kein Addon.
+  Ist die gewünschte Menge gekauft, pausiert der Eintrag. Klick auf eine
+  Zeile = bearbeiten, Rechtsklick = Pause, × zweimal = entfernen.
+  Schalter "Sniper prüft nur die Preiswache" (Standard an): sonst kommen
+  danach noch die normalen Flip-Ziele dran. Budget (Einstellungen) gilt.
+  Gelb mit "!" = dein Höchstpreis liegt über dem Marktwert.
 
 CLAUDE-TIPPS
   Berechnet aus deinen Scans: Kauf bis, Verkauf für, Höchstmenge, Sicherheit,
@@ -1023,6 +1038,7 @@ BEFEHLE
 /crap tracker         Tracker öffnen (heute / diese Woche)
 /crap inis            Ini-Tracker: Bosse für Lorenhall-Reals heute
 /crap kisten          Vorratskisten: Beute und Gold je Kiste
+/crap wache           Flipper › Preiswache (eigene Höchstpreise)
 /crap warri           Warri-Dashboard öffnen
 /crap tank            Warri › Tank (/crap tank gear = Tank-Ausrüstung)
 /crap fury            Warri › Fury (/crap fury gear = Fury-Ausrüstung)

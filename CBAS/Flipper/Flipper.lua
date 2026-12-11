@@ -649,6 +649,9 @@ F.FindVendorFlips = F.Analyze
 ---------------------------------------------------------------------------
 -- Kaufziel je Stueck: hoechster Preis, zu dem sich AH- oder Haendler-Flip noch lohnt
 function F.Targets(link, id)
+    -- Preiswache: dein eigener Hoechstpreis gilt, sonst nichts
+    local gt = F.Guard and F.Guard.Targets(id, link)
+    if gt then return gt end
     local p = F.Prices(link)
     local w = F.db().watch[id]
     local af, vf = F.AHFlip(p, w), F.VendorFlip(p)

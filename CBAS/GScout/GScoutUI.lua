@@ -2476,6 +2476,8 @@ SlashCmdList["CBAS"] = function(msg)
         UI:ListScanStep()
     elseif cmd == "tracker" or cmd == "todo" then
         ns.Suite:Toggle("tracker")
+    elseif cmd == "wache" or cmd == "preiswache" or cmd == "snipe" then
+        ns.Suite:Toggle("preiswache")
     elseif cmd == "kisten" or cmd == "kiste" or cmd == "crates" then
         ns.Suite:Toggle("kisten")
     elseif cmd == "inis" or cmd == "ini" or cmd == "reals" then

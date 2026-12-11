@@ -38,7 +38,13 @@ function A.BuildQueue()
             q[#q + 1] = id
         end
     end
-    -- Claude-Tipps zuerst (nach Rang)
+    -- Preiswache zuerst (eigene Hoechstpreise)
+    if F.Guard then
+        for _, id in ipairs(F.Guard.Active()) do
+            if not seen[id] and not A.done[id] then seen[id] = true; q[#q + 1] = id end
+        end
+    end
+    -- dann Claude-Tipps (nach Rang)
     local c, fresh = F.Claude()
     if c and fresh and type(c.items) == "table" then
         local ct = {}
@@ -254,6 +260,7 @@ function F.Log(kind, id, qty, total, extra)
     d.ledger = d.ledger or {}
     table.insert(d.ledger, 1, { t = time(), kind = kind, id = id, qty = qty, total = total, name = extra })
     while #d.ledger > 2000 do table.remove(d.ledger) end
+    if kind == "buy" and id and F.Guard then pcall(F.Guard.OnBought, id, qty or 1) end
     if F.Stock then
         if kind == "buy" and id then pcall(F.Stock.Add, id, qty or 1, total or 0)
         elseif kind == "sell" then pcall(F.Stock.OnSold, extra, qty or 1, total or 0) end

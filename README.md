@@ -8,7 +8,7 @@ WoW-Forever-Addon (Midnight-Client, Interface 16001). Befehl im Spiel: `/crap`
 | **GScout** | Gildendatenbank: Rekrutierung, Loot-System, Leistungswert, Layer, Leistungskurve · Ansicht „Gildenlose“ |
 | **Geierwacht** | Passt der Bedarf-Wurf zu Klasse und Spec? Main-/Offspec, Runs |
 | **Can I have it** | Offspec-Teile fair bekommen: Rat bei jedem Drop (wer braucht es als Mainspec?) und höfliche, fertige Texte |
-| **Flipper** | AH- und Händler-Flips mit Auctionator/TSM: Autopilot-Taste, 2h-Modus, Lager & Einstellen, Sniper, Verlauf/Prognose, Claude-Tipps |
+| **Flipper** | AH- und Händler-Flips mit Auctionator/TSM: Autopilot-Taste, 2h-Modus, Lager & Einstellen, Sniper, Preiswache (eigene Höchstpreise), Verlauf/Prognose, Claude-Tipps |
 | **Mage-Dienste** | Portale, Wasser & Essen verkaufen: Kunden aus dem Chat, Autopilot-Taste (anschreiben, einladen, handeln, Portal), Vorrat, Preise |
 | Chat | Länderflaggen vor Spielernamen: `[Gruppe] 🇩🇪 Name`, Englisch als EN |
 | Gruppensuche | CBAS-Infos zu jedem Suchergebnis (Blizzard & LFGForever): Sprache, Gilde, Leistung, Geier-Warnungen · Warn-Symbole direkt in der Ergebnisliste |
@@ -32,7 +32,7 @@ Ausführliche Anleitung: [CBAS/LIESMICH.txt](CBAS/LIESMICH.txt) · Alle Versione
 | `CBAS/UI/` | Theme (Farben, Knöpfe, Schalter), Hauptfenster mit Seitenleiste, Einstellungen, Startseite Lage, Minimap-Knopf |
 | `CBAS/GScout/` | Gildenliste, Gildenlose, Leistungskurve |
 | `CBAS/Geierwacht/` | Loot-Prüfung und Can I have it |
-| `CBAS/Flipper/` | AH-Analyse, Autopilot, Sniper, Lager, Verlauf |
+| `CBAS/Flipper/` | AH-Analyse, Autopilot, Sniper, Preiswache, Lager, Verlauf |
 | `CBAS/Chat/` | Länderflaggen, Gruppensuche-Infos |
 | `CBAS/Mage/` | Mage-Dienste: Kunden, Autopilot (sichere Taste für Zauber), Oberfläche |
 | `CBAS/Flags/`, `CBAS/Media/` | Bilder (erzeugt mit `tools/make_flags.py`, `tools/make_unicorn.py`) |

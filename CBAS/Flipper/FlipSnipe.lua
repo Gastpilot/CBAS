@@ -28,6 +28,15 @@ end
 -- Ziele nach moeglichem Gewinn: Claude-Tipps (Gewinn x Menge), dann der Rest der Warteschlange
 local function BuildList()
     if S.round > 0 then wipe(A.done) end      -- neue Runde: auch schon gekaufte Ziele wieder pruefen
+    -- Preiswache: eigene Liste zuerst; mit "nur Preiswache" ausschliesslich diese, immer wieder
+    local guard = F.Guard and F.Guard.Active() or {}
+    if #guard > 0 and F.db().settings.guardOnly then
+        for _, id in ipairs(guard) do A.done[id] = nil end
+        S.list, S.i, S.guardOnly = guard, 0, true
+        S.round = S.round + 1
+        return
+    end
+    S.guardOnly = nil
     local q = A.BuildQueue()
     local c, fresh = F.Claude()
     local val = {}
@@ -35,6 +44,7 @@ local function BuildList()
         local t = fresh and c.items and c.items[id]
         val[id] = t and (t.profit or 0) * (t.maxQty or 1) * (t.conf or 0.5) or (1e-3 * (#q - i))
     end
+    for _, id in ipairs(guard) do val[id] = 1e15 end
     local l = {}
     for _, id in ipairs(q) do l[#l + 1] = id end
     table.sort(l, function(a, b) return val[a] > val[b] end)
@@ -74,7 +84,7 @@ function S.Status()
     end
     local n = S.list and #S.list or 0
     if S.hitId then return "|cff40ff40SNIPER-TREFFER - jetzt Taste drücken!|r" end
-    return string.format("|cff66ccffSniper läuft:|r %d/%d · Runde %d · %d geprüft · %d Treffer", S.i, n, S.round, S.checked, S.hits)
+    return string.format("|cff66ccff%s läuft:|r %d/%d · Runde %d · %d geprüft · %d Treffer", S.guardOnly and "Preiswache" or "Sniper", S.i, n, S.round, S.checked, S.hits)
 end
 
 local function Refresh()
@@ -95,7 +105,7 @@ local function Tick()
     if not S.list or S.i >= #S.list then BuildList() end
     if #S.list == 0 then
         S.on = false
-        ns.Print("Sniper: keine Ziele. Erst scannen/analysieren oder Claude-Tipps holen.")
+        ns.Print("Sniper: keine Ziele. Trag Gegenstände in Flipper › Preiswache ein, oder erst scannen/analysieren bzw. Claude-Tipps holen.")
         Refresh()
         return
     end
@@ -122,8 +132,20 @@ function S.OnResults(id, r)
             if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master") end
             if FlashClientIcon then pcall(FlashClientIcon) end
             local info = F.ItemInfo(id)
-            ns.Print(string.format("|cff40ff40Sniper-Treffer:|r %s - %d Stück bis je %s (Gewinn ca. %s). Taste drücken!",
-                info and info.link or ("Gegenstand " .. id), r.qty, F.Money(r.maxUnit, true), F.Money(r.gain, true)))
+            local name = info and info.link or ("Gegenstand " .. id)
+            local g = F.Guard and F.Guard.Get(id)
+            if g then
+                F.Guard.OnHit(id)
+                ns.Print(string.format("|cff40ff40Preiswache-Treffer:|r %s - %d Stück zu je höchstens %s (dein Limit %s). Taste drücken!",
+                    name, r.qty, F.Money(r.maxUnit, true), F.Money(g.max, true)))
+                if RaidNotice_AddMessage and RaidWarningFrame then
+                    pcall(RaidNotice_AddMessage, RaidWarningFrame, "CBAS Preiswache: " .. name .. " für " .. F.Money(r.maxUnit, true) .. " - Taste drücken!",
+                        { r = 0.3, g = 1, b = 0.3 })
+                end
+            else
+                ns.Print(string.format("|cff40ff40Sniper-Treffer:|r %s - %d Stück bis je %s (Gewinn ca. %s). Taste drücken!",
+                    name, r.qty, F.Money(r.maxUnit, true), F.Money(r.gain, true)))
+            end
         end
         return false      -- Kaufhilfe normal anzeigen
     end
