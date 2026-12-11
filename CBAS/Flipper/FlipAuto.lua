@@ -78,8 +78,17 @@ end
 -- Anzeige
 ---------------------------------------------------------------------------
 local function KeyName()
-    local k = GetBindingKey and GetBindingKey("CBAS_FLIPSTEP")
+    local k = F.BuyKey and F.BuyKey()
     return k and ("|cffffd100[" .. k .. "]|r") or "|cff888888(Taste: Optionen > Tastenbelegung > AddOns)|r"
+end
+
+-- belegte Kauf-Taste (Flip-Schritt oder Autopilot), sonst nil
+function F.BuyKey()
+    if not GetBindingKey then return nil end
+    local k = GetBindingKey("CBAS_FLIPSTEP")
+    if k then return k end
+    k = GetBindingKey("CBAS_PILOT")
+    return k
 end
 
 function F.StepHint()
@@ -260,7 +269,7 @@ function F.Log(kind, id, qty, total, extra)
     d.ledger = d.ledger or {}
     table.insert(d.ledger, 1, { t = time(), kind = kind, id = id, qty = qty, total = total, name = extra })
     while #d.ledger > 2000 do table.remove(d.ledger) end
-    if kind == "buy" and id and F.Guard then pcall(F.Guard.OnBought, id, qty or 1) end
+    if kind == "buy" and id and F.Guard then pcall(F.Guard.OnBought, id, qty or 1, total) end
     if F.Stock then
         if kind == "buy" and id then pcall(F.Stock.Add, id, qty or 1, total or 0)
         elseif kind == "sell" then pcall(F.Stock.OnSold, extra, qty or 1, total or 0) end

@@ -144,16 +144,41 @@ function G.OnHit(id)
     e.last = time()
 end
 
-function G.OnBought(id, qty)
+function G.OnBought(id, qty, total)
     local e = id and G.db()[id]
     if not e then return end
     e.bought = (e.bought or 0) + (qty or 1)
+    e.spent = (e.spent or 0) + (total or 0)
+    G.lastBuy = { id = id, qty = (G.lastBuy and G.lastBuy.id == id and G.alertAt and G.lastBuy.t >= G.alertAt) and (G.lastBuy.qty + (qty or 1)) or (qty or 1),
+        total = (G.lastBuy and G.lastBuy.id == id and G.alertAt and G.lastBuy.t >= G.alertAt) and (G.lastBuy.total + (total or 0)) or (total or 0), t = GetTime() }
     if e.qty and e.bought >= e.qty then
         e.on = false
         ns.Print(string.format("Preiswache: %s - gewünschte Menge (%d) gekauft, Eintrag pausiert.", LinkOf(id, e.link), e.qty))
         if F.Snipe then F.Snipe.list = nil end
     end
     if G.UI and G.UI.panel and G.UI.panel:IsVisible() then G.UI:Refresh() end
+end
+
+-- Wie kauft man? (Taste, falls belegt, sonst der Knopf im Treffer-Fenster)
+function G.HowToBuy()
+    local k = F.BuyKey and F.BuyKey()
+    if k then return "Taste [" .. k .. "] drücken oder „Jetzt kaufen“ klicken." end
+    return "Im Treffer-Fenster auf „Jetzt kaufen“ klicken."
+end
+
+-- Summen ueber alle Eintraege
+function G.Totals()
+    local t = { spent = 0, bought = 0, active = 0, maxSpend = 0, open = false }
+    for id, e in pairs(G.db()) do
+        t.spent = t.spent + (e.spent or 0)
+        t.bought = t.bought + (e.bought or 0)
+        if G.Get(id) then
+            t.active = t.active + 1
+            local left = G.Left(e)
+            if left then t.maxSpend = t.maxSpend + left * e.max else t.open = true end
+        end
+    end
+    return t
 end
 
 -- Kaufziel fuer die Kaufhilfe (F.Targets): nur der eigene Hoechstpreis zaehlt
@@ -169,6 +194,208 @@ function G.Targets(id, link)
 end
 
 ---------------------------------------------------------------------------
+-- Treffer-Fenster: alles zum Kauf auf einen Blick + grosser Knopf (Klick = echter Tastendruck)
+---------------------------------------------------------------------------
+local AL = {}
+G.Alert = AL
+
+local function AH() return AuctionHouseFrame and AuctionHouseFrame:IsShown() end
+
+local function AlertFrame()
+    if AL.f then return AL.f end
+    local T = ns.T
+    local f = T and T.Window and T.Window("CBASGuardAlert") or CreateFrame("Frame", "CBASGuardAlert", UIParent)
+    f:SetSize(380, 236)
+    f:SetFrameStrata("DIALOG")
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local p, _, rp, x, y = self:GetPoint()
+        F.db().settings.guardAlertPos = { p, rp, x, y }
+    end)
+    local pos = F.db().settings.guardAlertPos
+    f:ClearAllPoints()
+    if pos then f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else f:SetPoint("TOP", UIParent, "TOP", 0, -140) end
+    if f.title and f.title.SetText then f.title:SetText("Preiswache") end
+    local head = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    head:SetPoint("TOPLEFT", 14, -30)
+    f.head = head
+    local ic = f:CreateTexture(nil, "ARTWORK")
+    ic:SetSize(32, 32)
+    ic:SetPoint("TOPLEFT", 14, -54)
+    f.ic = ic
+    local name = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    name:SetPoint("LEFT", ic, "RIGHT", 8, 0)
+    name:SetWidth(310)
+    name:SetJustifyH("LEFT")
+    f.name = name
+    local body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    body:SetPoint("TOPLEFT", 14, -94)
+    body:SetWidth(352)
+    body:SetJustifyH("LEFT")
+    body:SetJustifyV("TOP")
+    body:SetSpacing(3)
+    f.body = body
+    local b = T and T.Button(f, "Jetzt kaufen", 352, 32, "primary") or CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    if not T then b:SetSize(352, 32); b:SetText("Jetzt kaufen") end
+    b:SetPoint("BOTTOM", 0, 34)
+    b:SetScript("OnClick", function() AL.Click() end)
+    f.buy = b
+    local hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("BOTTOMLEFT", 14, 14)
+    hint:SetWidth(270)
+    hint:SetJustifyH("LEFT")
+    f.hint = hint
+    local close = T and T.Button(f, "Schließen", 70, 18, "quiet") or CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    if not T then close:SetSize(70, 18); close:SetText("Schließen") end
+    close:SetPoint("BOTTOMRIGHT", -10, 10)
+    close:SetScript("OnClick", function() AL.Hide() end)
+    f.close = close
+    local acc = 0
+    f:SetScript("OnUpdate", function(_, el)
+        acc = acc + el
+        if acc < 0.2 then return end
+        acc = 0
+        pcall(AL.Refresh)
+    end)
+    f:Hide()
+    AL.f = f
+    return f
+end
+
+function G.ShowAlert(id, r)
+    if F.db().settings.guardAlert == false then return end
+    local f = AlertFrame()
+    AL.id, AL.r = id, r
+    G.alertAt = GetTime()
+    G.lastBuy = nil
+    AL.doneAt = nil
+    f:Show()
+    AL.Refresh()
+end
+
+function AL.Hide()
+    if AL.f then AL.f:Hide() end
+    AL.id, AL.r = nil, nil
+end
+
+-- Zustand: "buy" (kaufen moeglich), "starting", "confirm", "buying", "done", "gone"
+function AL.State()
+    local A = F.Auto
+    local id = AL.id
+    if not id or not A then return "gone" end
+    if A.stepId == id then
+        if A.state == "starting" then return "starting" end
+        if A.state == "confirm" and A.pending then return "confirm" end
+        if A.state == "buying" then return "buying" end
+    end
+    local cur = F.cur
+    if cur and cur.id == id and cur.r and cur.r.qty > 0 and not A.done[id] and A.stepId == id then
+        if cur.commodity then return "buy" end
+        for _, l in ipairs(cur.list or {}) do
+            if not l.bought and l.auctionID and l.unit <= cur.r.maxUnit and (A.boughtQty or 0) + l.qty <= cur.r.qty then return "buy" end
+        end
+    end
+    if G.lastBuy and G.lastBuy.id == id and G.alertAt and G.lastBuy.t >= G.alertAt then return "done" end
+    return "gone"
+end
+
+function AL.Click()
+    local st = AL.State()
+    if st == "buy" or st == "confirm" then
+        if not AH() then ns.Print("Preiswache: das Auktionshaus ist zu.") return end
+        F.Step()
+        AL.Refresh()
+    elseif st == "done" or st == "gone" then
+        AL.Hide()
+    end
+end
+
+function AL.Refresh()
+    local f = AL.f
+    if not (f and f:IsShown() and AL.id) then return end
+    local T = ns.T
+    local Hx = (T and T.HEX) or { ok = "|cff55dc78", dim = "|cff8f949f", warn = "|cffffc738", bad = "|cffff5555" }
+    local M = F.Money
+    local id = AL.id
+    local cur = F.cur
+    local r = (cur and cur.id == id and cur.r) or AL.r
+    local info = F.ItemInfo and F.ItemInfo(id)
+    local e = G.db()[id]
+    f.ic:SetTexture(info and info.icon or 134400)
+    f.name:SetText((info and info.link) or (e and e.link) or ("Gegenstand " .. id))
+    local st = AL.State()
+    local L = {}
+    if r and r.qty and r.qty > 0 then
+        local per = r.cost / r.qty
+        L[#L + 1] = string.format("Angebot: |cffffffff%d Stück|r zu je %s%s", r.qty, M(per, true),
+            (r.maxUnit and r.maxUnit > per + 0.5) and (" (teuerstes " .. M(r.maxUnit, true) .. ")") or "")
+        L[#L + 1] = string.format("Du zahlst: |cffffd700%s|r", M(r.cost))
+        if e then L[#L + 1] = Hx.dim .. "Dein Limit: " .. M(e.max, true) .. " je Stück|r" end
+        local p = r.T and r.T.p
+        if p and p.market and p.market > 0 then
+            local under = p.market * r.qty - r.cost
+            L[#L + 1] = string.format("Marktwert %s je Stück (%s) %s %s%s|r unter Markt", M(p.market, true), p.marketSrc or "?", "·",
+                under > 0 and Hx.ok or Hx.warn, M(math.max(0, under), true))
+        else
+            L[#L + 1] = Hx.dim .. "Marktwert unbekannt (kein TSM-/Auctionator-Verlauf).|r"
+        end
+    end
+    if e then
+        L[#L + 1] = string.format("%sBisher: %d%s Stück gekauft · %s ausgegeben|r", Hx.dim, e.bought or 0,
+            e.qty and (" / " .. e.qty) or "", M(e.spent or 0, true))
+    end
+    if r and r.budgetHit then L[#L + 1] = Hx.warn .. "Budget-Grenze erreicht (Einstellungen › Flipper).|r" end
+    f.body:SetText(table.concat(L, "\n"))
+    local k = F.BuyKey and F.BuyKey()
+    local b = f.buy
+    if st == "buy" then
+        f.head:SetText(Hx.ok .. "TREFFER|r")
+        b:SetText(cur and cur.commodity and string.format("Jetzt kaufen: %d Stück für %s", r.qty, M(r.cost, true))
+            or "Jetzt kaufen (" .. M(r and r.maxUnit or 0, true) .. ")")
+        b:Enable()
+        f.hint:SetText(cur and cur.commodity and "Ware: 1. Klick fragt den Preis an, 2. Klick bestätigt."
+            or ("Ein Klick kauft eine Auktion." .. (k and (" Taste: [" .. k .. "]") or "")))
+    elseif st == "starting" then
+        f.head:SetText(Hx.warn .. "PREIS WIRD GEPRÜFT ...|r")
+        b:SetText("Preis wird geprüft ...")
+        b:Disable()
+        f.hint:SetText("Steigt der Preis um mehr als 2 %, bricht CBAS ab.")
+    elseif st == "confirm" then
+        local p = F.Auto.pending
+        f.head:SetText(Hx.ok .. "BESTÄTIGEN|r")
+        b:SetText(string.format("Kauf bestätigen: %d Stück für %s", p.qty, M(p.total or p.expected or 0, true)))
+        b:Enable()
+        f.hint:SetText(k and ("oder Taste [" .. k .. "]") or "Endpreis vom Auktionshaus.")
+    elseif st == "buying" then
+        f.head:SetText(Hx.warn .. "KAUFE ...|r")
+        b:SetText("Kaufe ...")
+        b:Disable()
+        f.hint:SetText("")
+    elseif st == "done" then
+        local lb = G.lastBuy
+        f.head:SetText(Hx.ok .. "GEKAUFT|r")
+        b:SetText(string.format("Gekauft: %d Stück für %s - schließen", lb.qty, M(lb.total, true)))
+        b:Enable()
+        f.hint:SetText("Die Wache läuft weiter.")
+        AL.doneAt = AL.doneAt or GetTime()
+        if GetTime() - AL.doneAt > 10 then AL.Hide() end
+    else
+        f.head:SetText(Hx.dim .. "VORBEI|r")
+        b:SetText("Angebot weg - schließen")
+        b:Enable()
+        f.hint:SetText("Jemand war schneller oder die Zeit ist abgelaufen.")
+        AL.doneAt = AL.doneAt or GetTime()
+        if GetTime() - AL.doneAt > 6 then AL.Hide() end
+    end
+    if not AH() then AL.Hide() end
+end
+
+---------------------------------------------------------------------------
 -- Ansicht Flipper > Preiswache
 ---------------------------------------------------------------------------
 local UI = {}
@@ -176,12 +403,14 @@ G.UI = UI
 local ROW_H = 22
 local COLS = {
     { label = "Gegenstand", w = 250, flex = true },
-    { label = "Höchstpreis", w = 96, right = true, tip = "So viel zahlst du höchstens je Stück." },
-    { label = "Markt", w = 90, right = true, tip = "Marktwert aus TSM oder dem Auctionator-Verlauf." },
-    { label = "Menge", w = 70, right = true, tip = "Gekauft / gewünscht. Ist die Menge erreicht, pausiert der Eintrag." },
-    { label = "Treffer", w = 60, right = true },
-    { label = "Zuletzt", w = 92, right = true },
-    { label = "", w = 96 },
+    { label = "Höchstpreis", w = 86, right = true, tip = "So viel zahlst du höchstens je Stück." },
+    { label = "Markt", w = 80, right = true, tip = "Marktwert aus TSM oder dem Auctionator-Verlauf." },
+    { label = "Menge", w = 60, right = true, tip = "Gekauft / gewünscht. Ist die Menge erreicht, pausiert der Eintrag." },
+    { label = "Ausgegeben", w = 80, right = true, tip = "So viel Gold hast du für diesen Eintrag schon bezahlt." },
+    { label = "Max. Einsatz", w = 84, right = true, tip = "Restmenge × Höchstpreis: so viel kann dieser Eintrag noch höchstens kosten. „offen“ = ohne Mengengrenze." },
+    { label = "Treffer", w = 50, right = true },
+    { label = "Zuletzt", w = 64, right = true },
+    { label = "", w = 86 },
 }
 
 local function FS(p, font)
@@ -239,7 +468,7 @@ function UI:Create(p)
     intro:SetWidth(810)
     intro:SetJustifyH("LEFT")
     intro:SetText("CBAS prüft diese Gegenstände im Auktionshaus immer wieder. Taucht ein Angebot bei oder unter deinem Höchstpreis auf, "
-        .. "gibt es Alarm, und ein Druck auf die Flip-Taste kauft es. " .. T.HEX.dim .. "Ganz ohne Tastendruck kaufen lässt das Spiel kein Addon.|r")
+        .. "gibt es Alarm und ein Treffer-Fenster mit Menge, Preis und Gesamtkosten – ein Klick auf „Jetzt kaufen“ kauft. " .. T.HEX.dim .. "Ganz ohne Tastendruck kaufen lässt das Spiel kein Addon.|r")
     self.intro = intro
 
     -- Eingabe
@@ -314,6 +543,8 @@ function UI:Create(p)
         if F.Snipe then F.Snipe.list = nil end
     end, 420)
     self.status = FS(p, "GameFontHighlightSmall")
+    self.sum = FS(p, "GameFontDisableSmall")
+    self.sum:SetJustifyH("LEFT")
     self.status:SetJustifyH("RIGHT")
     self.start = T.Button(p, "Wache starten", 140, 24, "primary")
     self.start:SetScript("OnClick", function()
@@ -379,7 +610,11 @@ function UI:Row(i)
         local ok = e.link and e.link:find("|H", 1, true) and pcall(GameTooltip.SetHyperlink, GameTooltip, e.link)
         if not ok then GameTooltip:SetText(e.link or ("Gegenstand " .. s.id), 1, 1, 1) end
         GameTooltip:AddLine(" ")
-        GameTooltip:AddDoubleLine("Kaufen bis", F.Money(e.max), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        GameTooltip:AddDoubleLine("Kaufen bis", F.Money(e.max) .. " je Stück", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        GameTooltip:AddDoubleLine("Gekauft", (e.bought or 0) .. (e.qty and (" / " .. e.qty) or "") .. " Stück für " .. F.Money(e.spent or 0), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        if (e.bought or 0) > 0 and (e.spent or 0) > 0 then
+            GameTooltip:AddDoubleLine("Ø bezahlt", F.Money(e.spent / e.bought) .. " je Stück", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        end
         if s.p and s.p.market then
             GameTooltip:AddDoubleLine("Marktwert", F.Money(s.p.market) .. " (" .. (s.p.marketSrc or "") .. ")", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
         end
@@ -408,7 +643,7 @@ function UI:Layout(w, h)
         hd:SetWidth(self.cw[i] - 8 - (i == 1 and 22 or 0))
         x = x + self.cw[i]
     end
-    self.nrows = math.max(4, math.floor((self.H - 160 - 64) / ROW_H))
+    self.nrows = math.max(4, math.floor((self.H - 160 - 72) / ROW_H))
     for i = 1, self.nrows do
         local r = self:Row(i)
         r:ClearAllPoints()
@@ -431,8 +666,11 @@ function UI:Layout(w, h)
     for i = self.nrows + 1, #self.rows do self.rows[i]:Hide() end
     self.only:ClearAllPoints()
     self.only:SetPoint("BOTTOMLEFT", 20, 30)
+    self.sum:ClearAllPoints()
+    self.sum:SetPoint("BOTTOMLEFT", 20, 8)
+    self.sum:SetWidth(self.W - 20)
     self.start:ClearAllPoints()
-    self.start:SetPoint("BOTTOMRIGHT", -16, 18)
+    self.start:SetPoint("BOTTOMRIGHT", -16, 26)
     self.status:ClearAllPoints()
     self.status:SetPoint("RIGHT", self.start, "LEFT", -12, 0)
     self.status:SetWidth(380)
@@ -489,8 +727,11 @@ function UI:Refresh()
             r.cells[2]:SetText((over and Hx.warn or "") .. F.Money(e.max, true) .. (over and " !|r" or ""))
             r.cells[3]:SetText(p and p.market and F.Money(p.market, true) or (Hx.dim .. "?|r"))
             r.cells[4]:SetText((e.bought or 0) .. " / " .. (e.qty and tostring(e.qty) or "alle"))
-            r.cells[5]:SetText(tostring(e.hits or 0))
-            r.cells[6]:SetText(Ago(e.last))
+            r.cells[5]:SetText((e.spent or 0) > 0 and F.Money(e.spent, true) or (Hx.dim .. "-|r"))
+            local left = G.Left(e)
+            r.cells[6]:SetText(not on and (Hx.dim .. "-|r") or (left and F.Money(left * e.max, true) or (Hx.dim .. "offen|r")))
+            r.cells[7]:SetText(tostring(e.hits or 0))
+            r.cells[8]:SetText(Ago(e.last))
             r.onoff:SetText(on and "Pause" or "Weiter")
             if r.del.armed ~= id then r.del.armed = nil; r.del:SetText("×") end
             r:Show()
@@ -508,6 +749,13 @@ function UI:Refresh()
         st = Hx.dim .. active .. " aktiv" .. (ah and "" or " · startet im Auktionshaus") .. "|r"
     end
     self.status:SetText(st)
+    local tt = G.Totals()
+    local k = F.BuyKey and F.BuyKey()
+    local cap = tt.open and ((tt.maxSpend > 0 and (F.Money(tt.maxSpend, true) .. " + ") or "") .. "unbegrenzt (Einträge ohne Menge)")
+        or F.Money(tt.maxSpend, true)
+    self.sum:SetText(string.format("Gekauft %d Stück für %s  ·  noch höchstens: %s  ·  Kaufen: %s",
+        tt.bought, F.Money(tt.spent, true), cap,
+        k and ("Taste [" .. k .. "] oder Knopf im Treffer-Fenster") or "Knopf im Treffer-Fenster (Taste belegbar: Tastenbelegung › AddOns › „Flipper: nächster Schritt“)"))
 end
 
 -- Anzeige aktuell halten, solange die Ansicht offen ist (Sniper-Zaehler)

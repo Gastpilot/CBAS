@@ -83,7 +83,10 @@ function S.Status()
         return "|cffffd100Sniper (Handbetrieb):|r jeder Tastendruck prüft das nächste Ziel."
     end
     local n = S.list and #S.list or 0
-    if S.hitId then return "|cff40ff40SNIPER-TREFFER - jetzt Taste drücken!|r" end
+    if S.hitId then
+        local k = F.BuyKey and F.BuyKey()
+        return "|cff40ff40TREFFER - " .. (k and ("Taste [" .. k .. "] drücken") or "„Jetzt kaufen“ klicken") .. "!|r"
+    end
     return string.format("|cff66ccff%s läuft:|r %d/%d · Runde %d · %d geprüft · %d Treffer", S.guardOnly and "Preiswache" or "Sniper", S.i, n, S.round, S.checked, S.hits)
 end
 
@@ -136,15 +139,18 @@ function S.OnResults(id, r)
             local g = F.Guard and F.Guard.Get(id)
             if g then
                 F.Guard.OnHit(id)
-                ns.Print(string.format("|cff40ff40Preiswache-Treffer:|r %s - %d Stück zu je höchstens %s (dein Limit %s). Taste drücken!",
-                    name, r.qty, F.Money(r.maxUnit, true), F.Money(g.max, true)))
+                local how = F.Guard.HowToBuy()
+                ns.Print(string.format("|cff40ff40Preiswache-Treffer:|r %s - %d Stück für zusammen %s (je bis %s, dein Limit %s). %s",
+                    name, r.qty, F.Money(r.cost, true), F.Money(r.maxUnit, true), F.Money(g.max, true), how))
                 if RaidNotice_AddMessage and RaidWarningFrame then
-                    pcall(RaidNotice_AddMessage, RaidWarningFrame, "CBAS Preiswache: " .. name .. " für " .. F.Money(r.maxUnit, true) .. " - Taste drücken!",
+                    pcall(RaidNotice_AddMessage, RaidWarningFrame, "CBAS Preiswache: " .. name .. " - " .. r.qty .. " Stück für " .. F.Money(r.cost, true) .. " - " .. how,
                         { r = 0.3, g = 1, b = 0.3 })
                 end
+                pcall(F.Guard.ShowAlert, id, r)
             else
-                ns.Print(string.format("|cff40ff40Sniper-Treffer:|r %s - %d Stück bis je %s (Gewinn ca. %s). Taste drücken!",
-                    name, r.qty, F.Money(r.maxUnit, true), F.Money(r.gain, true)))
+                ns.Print(string.format("|cff40ff40Sniper-Treffer:|r %s - %d Stück bis je %s (Gewinn ca. %s). %s",
+                    name, r.qty, F.Money(r.maxUnit, true), F.Money(r.gain, true), F.Guard and F.Guard.HowToBuy() or "Flip-Taste drücken."))
+                if F.Guard then pcall(F.Guard.ShowAlert, id, r) end
             end
         end
         return false      -- Kaufhilfe normal anzeigen
@@ -163,7 +169,7 @@ function S.Toggle(on)
         if not AHOpen() then ns.Print("Sniper: startet, sobald du das Auktionshaus öffnest.") end
         S.list, S.round, S.checked, S.hits, S.hitId, S.waitId = nil, 0, 0, 0, nil, nil
         if not S.ticker then S.ticker = ns.NewTicker("FlipSnipe", 0.25, function() if ns.off then return end pcall(Tick) end) end
-        ns.Print("Sniper |cff40ff40an|r - prüft deine Ziele reihum. Bei einem Treffer: Alarm + Flip-Taste drücken.")
+        ns.Print("Sniper |cff40ff40an|r - prüft deine Ziele reihum. Bei einem Treffer: Alarm + Fenster mit „Jetzt kaufen“.")
     else
         if S.ticker then S.ticker:Cancel(); S.ticker = nil end
         S.waitId, S.hitId = nil, nil
