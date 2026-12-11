@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.58.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.58.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -203,6 +203,14 @@ FLIPPER › PREISWACHE (seit 2.55.0, /crap wache)
   auch die Taste "Flipper: nächster Schritt" oder "Flipper: AUTOPILOT"
   (Optionen > Tastenbelegung > AddOns). Fenster ziehen = verschieben.
   Ganz ohne Klick oder Tastendruck kaufen lässt das Spiel kein Addon.
+  TREFFER-FENSTER (seit 2.58.1): Abschnitt "Warum?" - wie viel unter
+  Marktwert, ob es ein Ausreißer ist (nächstes Angebot deutlich teurer)
+  oder der Markt gerade allgemein so billig ist, und wofür das Material
+  gebraucht wird. Unten Countdown: so lange wartet die Wache auf dich
+  (25 s), danach sucht sie weiter. Knöpfe: "Überspringen (10 Min.)",
+  "Nicht mehr bieten" (pausiert den Eintrag), "Wache stoppen".
+  Status zeigt, was die Wache gerade sucht; Maus über "Wache stoppen"
+  zeigt die letzten Treffer (gekauft / übersprungen / verpasst / weg).
   PRESET RAID-MATS (seit 2.58.0): Knopf "Preset: Raid-Mats ..." legt alle
   handelbaren Materialien für raidrelevante Consumables in die Wache (59
   Stück in 5 Gruppen: Kräuter inkl. Todeslotus/Dämonensalbei/Marefoil,

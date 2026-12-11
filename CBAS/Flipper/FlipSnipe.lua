@@ -13,6 +13,7 @@ BINDING_NAME_CBAS_SNIPE = "Flipper: Sniper an/aus"
 
 local RESULT_TIMEOUT = 4      -- Sekunden ohne Antwort -> naechstes Ziel
 local HOLD_TIME = 25          -- so lange wartet der Sniper bei einem Treffer auf deinen Tastendruck
+S.HOLD = HOLD_TIME
 local MIN_GAP = 0.6           -- kleinster Abstand zwischen zwei Suchen
 
 local function AHOpen() return AuctionHouseFrame and AuctionHouseFrame:IsShown() end
@@ -31,7 +32,7 @@ local function BuildList()
     -- Preiswache: eigene Liste zuerst; mit "nur Preiswache" ausschliesslich diese, immer wieder
     local guard = F.Guard and F.Guard.Active() or {}
     if #guard > 0 and F.db().settings.guardOnly then
-        for _, id in ipairs(guard) do A.done[id] = nil end
+        for _, id in ipairs(guard) do if not F.Guard.Skipped(id) then A.done[id] = nil end end
         S.list, S.i, S.guardOnly = guard, 0, true
         S.round = S.round + 1
         return
@@ -77,17 +78,28 @@ local function SearchId(id)
     return pcall(C_AuctionHouse.SendSearchQuery, key, sorts, true)
 end
 
-function S.Status()
+local function ShortName(id)
+    if not id then return nil end
+    local n = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+    if type(n) ~= "string" then local info = F.ItemInfo and F.ItemInfo(id); n = info and info.link and info.link:match("%[(.-)%]") end
+    return n or ("Gegenstand " .. id)
+end
+S.ShortName = ShortName
+
+function S.Status(noHit)
     if not S.on then return nil end
     if S.manual then
         return "|cffffd100Sniper (Handbetrieb):|r jeder Tastendruck prüft das nächste Ziel."
     end
     local n = S.list and #S.list or 0
-    if S.hitId then
+    if S.hitId and not noHit then
         local k = F.BuyKey and F.BuyKey()
         return "|cff40ff40TREFFER - " .. (k and ("Taste [" .. k .. "] drücken") or "„Jetzt kaufen“ klicken") .. "!|r"
     end
-    return string.format("|cff66ccff%s läuft:|r %d/%d · Runde %d · %d geprüft · %d Treffer", S.guardOnly and "Preiswache" or "Sniper", S.i, n, S.round, S.checked, S.hits)
+    local cur = S.curId and ShortName(S.curId)
+    return string.format("|cff66ccff%s läuft:|r %ssucht %s · %d/%d · Runde %d · %d geprüft · %d Treffer",
+        S.guardOnly and "Preiswache" or "Sniper", AuctionHouseFrame and AuctionHouseFrame:IsShown() and "" or "|cffffc738(AH zu)|r ",
+        cur and ("|cffffffff" .. cur .. "|r") or "...", S.i, n, S.round, S.checked, S.hits)
 end
 
 local function Refresh()
@@ -117,8 +129,9 @@ local function Tick()
     repeat
         S.i = S.i + 1
         id = S.list[S.i]
-    until not id or not A.done[id]
+    until not id or not (A.done[id] or (F.Guard and F.Guard.Skipped(id)))
     if not id then return end
+    S.curId = id
     if not SearchId(id) then S.waitId = nil end
 end
 

@@ -72,3 +72,6 @@ print("  gemischte Liste:", la.eval('#CBAS.Flip.Snipe.list'), la.eval('CBAS.Flip
 print("Groesse:", run('%s:Layout(1600,900)'%U), la.eval('%s.nrows'%U))
 print("Slash:", run('SlashCmdList["CBAS"]("wache")'))
 print("aus:", run('CBAS.Flip.Snipe.Toggle(false)'))
+# 2.58.1: Ueberspringen, Warum?, Status
+la.execute('CBAS.Flip.Snipe.Toggle(true)')
+print("Status:", la.eval('CBAS.Flip.Snipe.Status()'))

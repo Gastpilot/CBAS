@@ -220,7 +220,7 @@ local function AlertFrame()
     if AL.f then return AL.f end
     local T = ns.T
     local f = T and T.Window and T.Window("CBASGuardAlert") or CreateFrame("Frame", "CBASGuardAlert", UIParent)
-    f:SetSize(380, 236)
+    f:SetSize(400, 330)
     f:SetFrameStrata("DIALOG")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
@@ -250,24 +250,47 @@ local function AlertFrame()
     f.name = name
     local body = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     body:SetPoint("TOPLEFT", 14, -94)
-    body:SetWidth(352)
+    body:SetWidth(372)
     body:SetJustifyH("LEFT")
     body:SetJustifyV("TOP")
     body:SetSpacing(3)
     f.body = body
-    local b = T and T.Button(f, "Jetzt kaufen", 352, 32, "primary") or CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    if not T then b:SetSize(352, 32); b:SetText("Jetzt kaufen") end
-    b:SetPoint("BOTTOM", 0, 34)
+    local b = T and T.Button(f, "Jetzt kaufen", 372, 32, "primary") or CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    if not T then b:SetSize(372, 32); b:SetText("Jetzt kaufen") end
+    b:SetPoint("BOTTOM", 0, 56)
     b:SetScript("OnClick", function() AL.Click() end)
     f.buy = b
     local hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("BOTTOMLEFT", 14, 14)
-    hint:SetWidth(270)
+    hint:SetPoint("BOTTOMLEFT", 14, 94)
+    hint:SetWidth(372)
     hint:SetJustifyH("LEFT")
     f.hint = hint
-    local close = T and T.Button(f, "Schließen", 70, 18, "quiet") or CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    if not T then close:SetSize(70, 18); close:SetText("Schließen") end
-    close:SetPoint("BOTTOMRIGHT", -10, 10)
+    local function Btn(text, w, kind)
+        local x = T and T.Button(f, text, w, 22, kind) or CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        if not T then x:SetSize(w, 22); x:SetText(text) end
+        return x
+    end
+    local skip = Btn("Überspringen (10 Min.)", 150, "normal")
+    skip:SetPoint("BOTTOMLEFT", 14, 26)
+    skip:SetScript("OnClick", function() AL.Skip(600) end)
+    if T then T.Tip(skip, "Überspringen", "Dieses Angebot nicht kaufen. Die Wache sucht sofort weiter und fragt 10 Minuten lang nicht mehr nach diesem Gegenstand.") end
+    f.skip = skip
+    local pause = Btn("Nicht mehr bieten", 120, "quiet")
+    pause:SetPoint("LEFT", skip, "RIGHT", 6, 0)
+    pause:SetScript("OnClick", function() AL.Skip(nil, true) end)
+    if T then T.Tip(pause, "Nicht mehr bieten", "Pausiert diesen Eintrag der Preiswache, bis du ihn in der Liste wieder einschaltest.") end
+    f.pause = pause
+    local stop = Btn("Wache stoppen", 92, "quiet")
+    stop:SetPoint("LEFT", pause, "RIGHT", 6, 0)
+    stop:SetScript("OnClick", function() AL.Skip(600); if F.Snipe and F.Snipe.on then F.Snipe.Toggle(false) end end)
+    f.stop = stop
+    local status = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    status:SetPoint("BOTTOMLEFT", 14, 8)
+    status:SetWidth(372)
+    status:SetJustifyH("LEFT")
+    f.status = status
+    local close = Btn("×", 22, "quiet")
+    close:SetPoint("TOPRIGHT", -6, -26)
     close:SetScript("OnClick", function() AL.Hide() end)
     f.close = close
     local acc = 0
@@ -288,6 +311,7 @@ function G.ShowAlert(id, r)
     AL.id, AL.r = id, r
     G.alertAt = GetTime()
     G.lastBuy = nil
+    G.LogHit(id, r)
     AL.doneAt = nil
     f:Show()
     AL.Refresh()
@@ -296,6 +320,95 @@ end
 function AL.Hide()
     if AL.f then AL.f:Hide() end
     AL.id, AL.r = nil, nil
+end
+
+-- Treffer-Protokoll (fuer die Ansicht): { t, id, qty, unit, cost, outcome }
+function G.LogHit(id, r)
+    local d = F.db()
+    d.guardLog = d.guardLog or {}
+    table.insert(d.guardLog, 1, { t = time(), id = id, qty = r and r.qty or 0, cost = r and r.cost or 0,
+        unit = r and r.qty and r.qty > 0 and math.floor(r.cost / r.qty) or 0, outcome = "offen" })
+    while #d.guardLog > 30 do table.remove(d.guardLog) end
+end
+function G.SetOutcome(id, outcome)
+    local l = F.db().guardLog and F.db().guardLog[1]
+    if l and l.id == id and l.outcome == "offen" then l.outcome = outcome end
+end
+
+function G.LogText(l)
+    local S = F.Snipe
+    local name = S and S.ShortName and S.ShortName(l.id) or ("Gegenstand " .. l.id)
+    local col = l.outcome == "gekauft" and "|cff55dc78" or (l.outcome == "offen" and "|cffffffff" or "|cff8f949f")
+    return string.format("%s %s %d× je %s%s – %s|r", date("%H:%M", l.t), name, l.qty or 0, F.Money(l.unit or 0, true), col, l.outcome or "?")
+end
+
+-- uebersprungene Gegenstaende: [id] = bis wann (GetTime)
+G.skip = {}
+function G.Skipped(id)
+    local u = G.skip[id]
+    if u and GetTime() < u then return true end
+    G.skip[id] = nil
+    return false
+end
+
+-- Angebot nicht kaufen: Treffer freigeben, Wache sucht sofort weiter
+function AL.Skip(secs, pause)
+    local id = AL.id
+    if not id then AL.Hide() return end
+    local S, A = F.Snipe, F.Auto
+    if A.state == "starting" then pcall(C_AuctionHouse.CancelCommoditiesPurchase) end
+    if A.stepId == id then A.state, A.pending = nil, nil end
+    A.done[id] = true
+    if S then S.hitId = nil end
+    if secs then G.skip[id] = GetTime() + secs end
+    G.SetOutcome(id, pause and "pausiert" or "übersprungen")
+    local e = G.db()[id]
+    if pause and e then e.on = false end
+    if S then S.list = nil end
+    ns.Print(string.format("Preiswache: %s %s. Die Wache sucht weiter.", LinkOf(id, e and e.link),
+        pause and "pausiert (in der Liste wieder einschalten)" or "übersprungen (10 Min.)"))
+    AL.Hide()
+    if G.UI and G.UI.panel and G.UI.panel:IsVisible() then G.UI:Refresh() end
+end
+
+-- Warum lohnt sich das? Marktwert, naechstes Angebot darueber, Verwendung
+function AL.Why(id, r, e)
+    local M = F.Money
+    local Hx = ns.T and ns.T.HEX or { ok = "", dim = "", warn = "" }
+    local L = {}
+    local cur = F.cur
+    local per = r.cost / r.qty
+    local p = r.T and r.T.p
+    if p and p.market and p.market > 0 then
+        local pct = math.floor((1 - per / p.market) * 100 + 0.5)
+        if pct > 0 then
+            L[#L + 1] = string.format("%s%d %% unter Marktwert|r (%s je Stück, %s)", pct >= 30 and Hx.ok or Hx.warn, pct, M(p.market, true), p.marketSrc or "?")
+        else
+            L[#L + 1] = string.format("%sTeurer als der Marktwert|r (%s je Stück, %s) – dein Limit liegt darüber. Kein Schnäppchen.", Hx.warn, M(p.market, true), p.marketSrc or "?")
+        end
+    end
+    -- naechstes Angebot ueber deinem Limit: echtes Schnaeppchen oder ist der Markt gerade allgemein billig?
+    local nextUp
+    if cur and cur.id == id then
+        for _, l in ipairs(cur.list or {}) do
+            if not l.own and l.unit > (r.maxUnit or 0) then nextUp = l.unit break end
+        end
+    end
+    if nextUp then
+        local gap = math.floor((nextUp / per - 1) * 100 + 0.5)
+        if gap >= 20 then
+            L[#L + 1] = string.format("%sAusreißer:|r das nächste Angebot kostet %s je Stück (%d %% mehr).", Hx.ok, M(nextUp, true), gap)
+        else
+            L[#L + 1] = string.format("%sKein Ausreißer:|r das nächste Angebot kostet %s (nur %d %% mehr) – der Markt ist gerade allgemein so billig.", Hx.warn, M(nextUp, true), gap)
+        end
+    elseif cur and cur.id == id then
+        L[#L + 1] = Hx.warn .. "Alles im AH liegt unter deinem Limit – der Preis ist gerade normal, kein Einzel-Schnäppchen. Lohnt nur, wenn du es brauchst oder auf steigende Preise setzt.|r"
+    end
+    if e and e.uses then L[#L + 1] = "Gebraucht für: " .. e.uses end
+    if p and p.atrDays and p.marketSrc and p.marketSrc:find("Auctionator") then
+        L[#L + 1] = Hx.dim .. "Marktwert = Median deiner Auctionator-Scans der letzten " .. p.atrDays .. " Tage.|r"
+    end
+    return L
 end
 
 -- Zustand: "buy" (kaufen moeglich), "starting", "confirm", "buying", "done", "gone"
@@ -378,6 +491,12 @@ function AL.Refresh()
         else
             L[#L + 1] = Hx.dim .. "Marktwert unbekannt (kein TSM-/Auctionator-Verlauf).|r"
         end
+        local why = AL.Why(id, r, e)
+        if #why > 0 then
+            L[#L + 1] = " "
+            L[#L + 1] = "|cffffd100Warum?|r"
+            for _, w in ipairs(why) do L[#L + 1] = w end
+        end
     end
     if e then
         L[#L + 1] = string.format("%sBisher: %d%s Stück gekauft · %s ausgegeben|r", Hx.dim, e.bought or 0,
@@ -413,6 +532,7 @@ function AL.Refresh()
     elseif st == "done" then
         local lb = G.lastBuy
         f.head:SetText(Hx.ok .. "GEKAUFT|r")
+        G.SetOutcome(id, "gekauft")
         b:SetText(string.format("Gekauft: %d Stück für %s - schließen", lb.qty, M(lb.total, true)))
         b:Enable()
         f.hint:SetText("Die Wache läuft weiter.")
@@ -422,10 +542,26 @@ function AL.Refresh()
         f.head:SetText(Hx.dim .. "VORBEI|r")
         b:SetText("Angebot weg - schließen")
         b:Enable()
-        f.hint:SetText("Jemand war schneller oder die Zeit ist abgelaufen.")
+        local S = F.Snipe
+        local timedOut = S and S.hitAt and S.HOLD and GetTime() - S.hitAt >= S.HOLD
+        f.hint:SetText(timedOut and ("Zeit abgelaufen (" .. S.HOLD .. " s) – die Wache sucht weiter. Das Angebot steht vielleicht noch im AH.")
+            or "Angebot weg – jemand war schneller. Die Wache sucht weiter.")
+        G.SetOutcome(id, timedOut and "verpasst (Zeit)" or "weg")
         AL.doneAt = AL.doneAt or GetTime()
         if GetTime() - AL.doneAt > 6 then AL.Hide() end
     end
+    -- Countdown + Wache-Status
+    local S = F.Snipe
+    local waitTxt = ""
+    if st == "buy" and S and S.hitAt and S.HOLD then
+        local left = math.max(0, math.ceil(S.HOLD - (GetTime() - S.hitAt)))
+        waitTxt = "Die Wache wartet noch |cffffffff" .. left .. " s|r auf dich, dann sucht sie weiter. "
+    end
+    f.status:SetText(waitTxt .. ((S and S.Status and S.Status(true)) or ""))
+    local busy = st == "buy" or st == "confirm" or st == "starting"
+    f.skip:SetShown(busy)
+    f.pause:SetShown(busy and G.db()[id] ~= nil)
+    f.stop:SetShown(S and S.on and true or false)
     if not AH() then AL.Hide() end
 end
 
@@ -594,7 +730,22 @@ function UI:Create(p)
         if F.Snipe then F.Snipe.Toggle() end
         self:Refresh()
     end)
-    T.Tip(self.start, "Wache starten", "Startet den Sniper (auch per Taste „Flipper: Sniper an/aus“). Er läuft, solange das Auktionshaus offen ist.")
+    self.start:HookScript("OnEnter", function(b)
+        GameTooltip:SetOwner(b, "ANCHOR_TOP")
+        local S = F.Snipe
+        GameTooltip:SetText(S and S.on and "Wache läuft" or "Wache starten", 1, 1, 1)
+        GameTooltip:AddLine(S and S.on and (S.Status(true) or "") or "Startet die Suche (auch per Taste „Flipper: Sniper an/aus“). Läuft, solange das Auktionshaus offen ist.", 0.8, 0.8, 0.8, true)
+        local log = F.db().guardLog or {}
+        if #log > 0 then
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine("Letzte Treffer", 1, 0.82, 0)
+            for i = 1, math.min(8, #log) do GameTooltip:AddLine(G.LogText(log[i]), 1, 1, 1, true) end
+        end
+        GameTooltip:Show()
+    end)
+    self.start:HookScript("OnLeave", GameTooltip_Hide)
+    self.lastHit = FS(p, "GameFontDisableSmall")
+    self.lastHit:SetJustifyH("RIGHT")
     self.W, self.H = 828, 545
     self:Layout(860, 545)
     -- Shift-Klick auf Gegenstaende fuellt das Feld, solange es den Fokus hat
@@ -718,7 +869,10 @@ function UI:Layout(w, h)
     self.start:SetPoint("BOTTOMRIGHT", -16, 26)
     self.status:ClearAllPoints()
     self.status:SetPoint("RIGHT", self.start, "LEFT", -12, 0)
-    self.status:SetWidth(380)
+    self.status:SetWidth(420)
+    self.lastHit:ClearAllPoints()
+    self.lastHit:SetPoint("BOTTOMRIGHT", self.start, "TOPRIGHT", 0, 6)
+    self.lastHit:SetWidth(600)
     self:Refresh()
 end
 
@@ -800,6 +954,8 @@ function UI:Refresh()
         st = Hx.dim .. active .. " aktiv" .. (ah and "" or " · startet im Auktionshaus") .. "|r"
     end
     self.status:SetText(st)
+    local log = F.db().guardLog
+    self.lastHit:SetText(log and log[1] and ("Letzter Treffer: " .. G.LogText(log[1])) or "")
     local tt = G.Totals()
     local k = F.BuyKey and F.BuyKey()
     local cap = tt.open and ((tt.maxSpend > 0 and (F.Money(tt.maxSpend, true) .. " + ") or "") .. "unbegrenzt (Einträge ohne Menge)")
