@@ -5,7 +5,7 @@
 ## X-Website: https://github.com/Gastpilot/CBAS
 ## Category: Craphunt
 ## Author: Craphunt
-## Version: 2.59.0
+## Version: 2.60.0
 ## OptionalDeps: Auctionator, TradeSkillMaster
 ## SavedVariables: CBASDB, GildenScoutDB
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
@@ -41,6 +41,7 @@ Flipper\FlipAuto.lua
 Flipper\FlipSnipe.lua
 Flipper\FlipGuard.lua
 Flipper\FlipPresets.lua
+Flipper\FlipProfit.lua
 Flipper\FlipStock.lua
 Flipper\Kisten.lua
 Core\Sync.lua

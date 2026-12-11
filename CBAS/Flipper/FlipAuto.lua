@@ -214,7 +214,7 @@ function F.Step()
                     local total = l.total or l.buyout
                     F.Log("buy", cur.id, l.qty, total)
                     if l.qty > 1 then
-                        ns.Print(string.format("Flipper: kaufe %d× %s für %s (%s je Stück)", l.qty, ItemName(cur.id), F.Money(total), F.Money(l.unit)))
+                        ns.Print(string.format("Flipper: kaufe %dx %s für %s (%s je Stück)", l.qty, ItemName(cur.id), F.Money(total), F.Money(l.unit)))
                         A.stackCheck = { money = money0, buyout = l.buyout, qty = l.qty, t = GetTime(), id = cur.id }
                     else
                         ns.Print(string.format("Flipper: kaufe %s für %s", ItemName(cur.id), F.Money(total)))

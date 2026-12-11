@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.59.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.60.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -240,6 +240,22 @@ FLIPPER › PREISWACHE (seit 2.55.0, /crap wache)
   Schalter "Sniper prüft nur die Preiswache" (Standard an): sonst kommen
   danach noch die normalen Flip-Ziele dran. Budget (Einstellungen) gilt.
   Gelb mit "!" = dein Höchstpreis liegt über dem Marktwert.
+
+FLIPPER › GEWINN (seit 2.60.0, /crap gewinn)
+  Womit verdienst du am meisten? Für jedes Raid-Consumable aus dem Preset
+  und jeden Preiswache-Eintrag:
+  - Herstellen: Materialkosten je Stück gegen Verkauf (Marktwert minus
+    5 % AH-Gebühr) -> Gewinn je Stück und Marge. Händlerware (Phiolen,
+    Gewürze) ist geschätzt (~). Granaten/Dynamit durch die Ausbeute geteilt.
+  - Snipe-Gewinn: kaufst du zum Limit der Preiswache und verkaufst zum
+    Marktwert, bleibt so viel je Stück.
+  - Erzielt: laut Buchhaltung wirklich verdient (Verkäufe aus der AH-Post
+    minus Einkauf der verkauften Menge).
+  Oben stehen die Spitzenreiter. Spaltenkopf anklicken = sortieren,
+  Filter: Alle / Nur Herstellbares / Nur Preiswache / Schon verkauft.
+  Maus über eine Zeile zeigt die Materialien mit Preisen.
+  Rezepte, die Forever geändert hat und deren neue Zutaten unbekannt
+  sind, haben (noch) keine Herstellkosten.
 
 CLAUDE-TIPPS
   Berechnet aus deinen Scans: Kauf bis, Verkauf für, Höchstmenge, Sicherheit,
@@ -1081,6 +1097,7 @@ BEFEHLE
 /crap inis            Ini-Tracker: Bosse für Lorenhall-Reals heute
 /crap kisten          Vorratskisten und Weekly-Beutel: Beute und Gold
 /crap wache           Flipper › Preiswache (eigene Höchstpreise)
+/crap gewinn          Flipper › Gewinn (womit verdienst du am meisten)
 /crap warri           Warri-Dashboard öffnen
 /crap tank            Warri › Tank (/crap tank gear = Tank-Ausrüstung)
 /crap fury            Warri › Fury (/crap fury gear = Fury-Ausrüstung)

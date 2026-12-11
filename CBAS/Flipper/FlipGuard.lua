@@ -289,7 +289,7 @@ local function AlertFrame()
     status:SetWidth(372)
     status:SetJustifyH("LEFT")
     f.status = status
-    local close = Btn("×", 22, "quiet")
+    local close = Btn("X", 22, "quiet")
     close:SetPoint("TOPRIGHT", -6, -26)
     close:SetScript("OnClick", function() AL.Hide() end)
     f.close = close
@@ -339,7 +339,7 @@ function G.LogText(l)
     local S = F.Snipe
     local name = S and S.ShortName and S.ShortName(l.id) or ("Gegenstand " .. l.id)
     local col = l.outcome == "gekauft" and "|cff55dc78" or (l.outcome == "offen" and "|cffffffff" or "|cff8f949f")
-    return string.format("%s %s %d× je %s%s – %s|r", date("%H:%M", l.t), name, l.qty or 0, F.Money(l.unit or 0, true), col, l.outcome or "?")
+    return string.format("%s %s %dx je %s%s – %s|r", date("%H:%M", l.t), name, l.qty or 0, F.Money(l.unit or 0, true), col, l.outcome or "?")
 end
 
 -- uebersprungene Gegenstaende: [id] = bis wann (GetTime)
@@ -577,7 +577,7 @@ local COLS = {
     { label = "Markt", w = 80, right = true, tip = "Marktwert aus TSM oder dem Auctionator-Verlauf." },
     { label = "Menge", w = 60, right = true, tip = "Gekauft / gewünscht. Ist die Menge erreicht, pausiert der Eintrag." },
     { label = "Ausgegeben", w = 80, right = true, tip = "So viel Gold hast du für diesen Eintrag schon bezahlt." },
-    { label = "Max. Einsatz", w = 84, right = true, tip = "Restmenge × Höchstpreis: so viel kann dieser Eintrag noch höchstens kosten. „offen“ = ohne Mengengrenze." },
+    { label = "Max. Einsatz", w = 84, right = true, tip = "Restmenge x Höchstpreis: so viel kann dieser Eintrag noch höchstens kosten. „offen“ = ohne Mengengrenze." },
     { label = "Treffer", w = 50, right = true },
     { label = "Zuletzt", w = 64, right = true },
     { label = "", w = 86 },
@@ -779,11 +779,11 @@ function UI:Row(i)
     end
     r.onoff = T.Button(r, "Pause", 50, 18, "quiet")
     r.onoff:SetScript("OnClick", function() if r.id then G.Toggle(r.id); UI:Refresh() end end)
-    r.del = T.Button(r, "×", 22, 18, "quiet")
+    r.del = T.Button(r, "X", 22, 18, "quiet")
     r.del:SetScript("OnClick", function(b)
         if not r.id then return end
         if b.armed == r.id and GetTime() - (b.at or 0) < 4 then
-            b.armed = nil; b:SetText("×"); G.Remove(r.id); UI:Refresh()
+            b.armed = nil; b:SetText("X"); G.Remove(r.id); UI:Refresh()
         else
             b.armed, b.at = r.id, GetTime(); b:SetText("?")
         end
@@ -938,7 +938,7 @@ function UI:Refresh()
             r.cells[7]:SetText(tostring(e.hits or 0))
             r.cells[8]:SetText(Ago(e.last))
             r.onoff:SetText(on and "Pause" or "Weiter")
-            if r.del.armed ~= id then r.del.armed = nil; r.del:SetText("×") end
+            if r.del.armed ~= id then r.del.armed = nil; r.del:SetText("X") end
             r:Show()
         else
             r:Hide()
