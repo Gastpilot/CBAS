@@ -5,6 +5,9 @@
 --   a) Benutzen der Kiste aus der Tasche (hooksecurefunc auf C_Container.UseContainerItem)
 --   b) Beute-Quelle ist ein Gegenstand (GUID "Item-...") und die Zahl der Kisten in den Taschen sinkt
 -- Gold = Geldzuwachs seit dem letzten Taschen-Stand bis kurz nach dem Schliessen des Beutefensters.
+-- Seit 2.56.0 extra: der Weekly-Beutel "Undermine Satchel" (10-100 Gold, Belohnung der Pix-Weekly).
+--   Erkannt am Namen (Satchel/Ranzen/Beutel/Tasche/Rucksack/Sack) oder gelernt, wenn Pix Xizzix ihn
+--   als Belohnung zeigt. Eigene Zaehlung in db.kisten.sat.
 -- Nur lesen: CBAS oeffnet, kauft oder verkauft nichts.
 local ADDON, ns = ...
 local S = ns.S
@@ -15,6 +18,7 @@ K.COST = 5            -- Reals je Kiste bei Pix Xizzix
 K.LOG = 40            -- so viele letzte Kisten bleiben einzeln gespeichert
 
 local function Low(s) return type(s) == "string" and s:lower() or nil end
+local NameOf
 
 -- Kistenname (de/en): "Beschaedigte Vorratskiste aus Undermine" / "Damaged Undermine Supply Crate"
 function K.IsCrateName(name)
@@ -23,11 +27,23 @@ function K.IsCrateName(name)
     return l:find("undermine", 1, true) and (l:find("kiste", 1, true) or l:find("crate", 1, true)) and true or false
 end
 
-function K.db()
-    local db = ns.db
-    db.kisten = db.kisten or {}
-    local t = db.kisten
-    t.ids = t.ids or {}          -- gelernte Item-IDs der Kiste
+-- Weekly-Beutel: "Undermine Satchel" (de-Name unbekannt, daher mehrere Woerter)
+local SAT_WORDS = { "satchel", "ranzen", "beutel", "tasche", "rucksack", "sack" }
+function K.IsSatchelName(name)
+    local l = Low(name)
+    if not l or not l:find("undermine", 1, true) then return false end
+    for _, w in ipairs(SAT_WORDS) do if l:find(w, 1, true) then return true end end
+    return false
+end
+
+-- Art eines Namens: "crate", "sat" oder nil
+function K.KindOfName(name)
+    if K.IsSatchelName(name) then return "sat" end
+    if K.IsCrateName(name) then return "crate" end
+    return nil
+end
+
+local function Block(t)
     t.items = t.items or {}      -- [itemID] = { n = Stueck gesamt, d = in wie vielen Kisten, link }
     t.opens = t.opens or 0
     t.money = t.money or 0       -- Kupfer gesamt
@@ -35,25 +51,50 @@ function K.db()
     return t
 end
 
+-- kind = "sat" -> Weekly-Beutel, sonst Vorratskisten
+function K.db(kind)
+    local db = ns.db
+    db.kisten = db.kisten or {}
+    local t = db.kisten
+    t.ids = t.ids or {}          -- gelernte Item-IDs: true = Kiste, "sat" = Weekly-Beutel
+    Block(t)
+    t.sat = Block(t.sat or {})
+    if kind == "sat" then return t.sat end
+    return t
+end
+
+-- Art einer Item-ID (lernt am Namen)
+function K.KindOf(id, link)
+    if not id then return nil end
+    local ids = K.db().ids
+    local v = ids[id]
+    if v == nil then
+        local k = K.KindOfName(NameOf(id, link))
+        if k then ids[id] = (k == "sat") and "sat" or true; v = ids[id] end
+    end
+    if v == "sat" then return "sat" end
+    if v then return "crate" end
+    return nil
+end
+
 local function ItemIDOf(link)
     if type(link) ~= "string" then return nil end
     return tonumber(link:match("item:(%d+)"))
 end
 
-local function NameOf(id, link)
+function NameOf(id, link)
     local n = C_Item and C_Item.GetItemNameByID and id and C_Item.GetItemNameByID(id)
     if not n and type(link) == "string" then n = link:match("%[(.-)%]") end
     return n
 end
 
--- Kisten in den Taschen zaehlen (lernt die ID am Namen)
+-- Kisten in den Taschen zaehlen (lernt die ID am Namen). Rueckgabe: Kisten, Weekly-Beutel
 function K.CountBags()
-    local t = K.db()
     local CC = C_Container
     local numSlots = (CC and CC.GetContainerNumSlots) or GetContainerNumSlots
     local info = CC and CC.GetContainerItemInfo
-    if not numSlots then return 0 end
-    local total = 0
+    if not numSlots then return 0, 0 end
+    local total, sat = 0, 0
     for bag = 0, 4 do
         local ok, n = pcall(numSlots, bag)
         for slot = 1, (ok and n or 0) do
@@ -63,12 +104,13 @@ function K.CountBags()
                 if ok2 and type(i) == "table" then id, cnt, link = i.itemID, i.stackCount, i.hyperlink end
             end
             if id then
-                if t.ids[id] == nil and K.IsCrateName(NameOf(id, link)) then t.ids[id] = true end
-                if t.ids[id] then total = total + (cnt or 1) end
+                local k = K.KindOf(id, link)
+                if k == "crate" then total = total + (cnt or 1)
+                elseif k == "sat" then sat = sat + (cnt or 1) end
             end
         end
     end
-    return total
+    return total, sat
 end
 
 ---------------------------------------------------------------------------
@@ -80,7 +122,7 @@ K.state = st
 local function Money() return (GetMoney and S(GetMoney())) or 0 end
 
 function K.Snapshot()
-    st.snap = K.CountBags()
+    st.snap, st.snapSat = K.CountBags()
     st.money0 = Money()
 end
 
@@ -89,9 +131,8 @@ function K.OnUse(bag, slot)
     if not (C_Container and C_Container.GetContainerItemInfo) then return end
     local ok, i = pcall(C_Container.GetContainerItemInfo, bag, slot)
     if not ok or type(i) ~= "table" or not i.itemID then return end
-    local t = K.db()
-    if t.ids[i.itemID] == nil and K.IsCrateName(NameOf(i.itemID, i.hyperlink)) then t.ids[i.itemID] = true end
-    if t.ids[i.itemID] then st.used = GetTime() end
+    local k = K.KindOf(i.itemID, i.hyperlink)
+    if k then st.used, st.usedKind = GetTime(), k end
 end
 
 -- Quelle der Beute: Gegenstand? (Kreaturen, Truhen, Spieler -> nein)
@@ -127,14 +168,15 @@ function K.OnLootOpen()
     local kind, srcId = SourceKind()
     if kind == "other" then st.cand = nil; return end
     local now = GetTime()
-    local sure = (st.used and now - st.used < 3) or (st.drop and now - st.drop < 3)
-        or (srcId and K.db().ids[srcId]) or false
-    if srcId and not K.db().ids[srcId] and not sure then
-        if K.IsCrateName(NameOf(srcId)) then K.db().ids[srcId] = true; sure = true else st.cand = nil; return end
-    end
-    st.cand = { t = now, items = K.ReadLoot(), sure = sure and true or false,
-        money0 = st.money0 or Money(), snap = st.snap }
-    st.used, st.drop = nil, nil
+    local srcKind = srcId and K.KindOf(srcId)
+    local kind = srcKind
+    local sure = srcKind and true or false
+    if st.used and now - st.used < 3 then sure, kind = true, kind or st.usedKind end
+    if st.drop and now - st.drop < 3 then sure, kind = true, kind or st.dropKind end
+    if srcId and not srcKind and not sure then st.cand = nil; return end
+    st.cand = { t = now, items = K.ReadLoot(), sure = sure, kind = kind,
+        money0 = st.money0 or Money(), snap = st.snap, snapSat = st.snapSat }
+    st.used, st.drop, st.usedKind, st.dropKind = nil, nil, nil, nil
 end
 
 function K.OnLootClosed()
@@ -145,37 +187,43 @@ function K.OnLootClosed()
 end
 
 -- Taschen geaendert: Kiste weg? -> sicher eine Kiste
+local function Dropped(c, n, ns_)
+    if c.snap and n < c.snap then c.sure = true; c.kind = c.kind or "crate" end
+    if c.snapSat and ns_ < c.snapSat then c.sure = true; c.kind = c.kind or "sat" end
+end
+
 function K.OnBags()
     local c = st.cand
-    local n = K.CountBags()
+    local n, nsat = K.CountBags()
     if c and not c.done then
-        if c.snap and n < c.snap then c.sure = true end
+        Dropped(c, n, nsat)
         if c.closed then K.Finish() end
         return
     end
-    -- Kiste verschwunden, bevor das Beutefenster kam? merken (3 s)
-    if st.snap and n < st.snap then st.drop = GetTime() end
-    st.snap = n
+    -- Kiste/Beutel verschwunden, bevor das Beutefenster kam? merken (3 s)
+    if st.snap and n < st.snap then st.drop, st.dropKind = GetTime(), "crate"
+    elseif st.snapSat and nsat < st.snapSat then st.drop, st.dropKind = GetTime(), "sat" end
+    st.snap, st.snapSat = n, nsat
     if not (st.drop and GetTime() - st.drop < 3) then st.money0 = Money() end
 end
 
 function K.Finish()
     local c = st.cand
     if not c or c.done then return end
-    if not c.sure then
-        -- letzte Chance: Zahl der Kisten nachzaehlen
-        local n = K.CountBags()
-        if c.snap and n < c.snap then c.sure = true end
+    if not c.sure or not c.kind then
+        -- letzte Chance: Zahl der Kisten/Beutel nachzaehlen
+        local n, nsat = K.CountBags()
+        Dropped(c, n, nsat)
     end
     c.done = true
     st.cand = nil
-    if c.sure then K.Record(c.items, math.max(0, Money() - (c.money0 or Money()))) end
-    st.snap = K.CountBags()
+    if c.sure then K.Record(c.items, math.max(0, Money() - (c.money0 or Money())), c.kind) end
+    st.snap, st.snapSat = K.CountBags()
     st.money0 = Money()
 end
 
-function K.Record(items, money)
-    local t = K.db()
+function K.Record(items, money, kind)
+    local t = K.db(kind)
     t.opens = t.opens + 1
     t.money = t.money + (money or 0)
     local seen, logItems = {}, {}
@@ -190,15 +238,40 @@ function K.Record(items, money)
         end
     end
     table.insert(t.log, 1, { t = time(), money = money or 0, items = logItems })
+    if money and money > 0 then
+        t.minMoney = math.min(t.minMoney or money, money)
+        t.maxMoney = math.max(t.maxMoney or 0, money)
+    end
     while #t.log > K.LOG do table.remove(t.log) end
     if K.UI and K.UI.panel and K.UI.panel:IsVisible() then K.UI:Refresh() end
 end
 
-function K.Reset()
+-- kind = "sat": nur den Weekly-Beutel zuruecksetzen, sonst nur die Kisten
+function K.Reset(kind)
     local db = ns.db
-    local ids = db.kisten and db.kisten.ids
-    db.kisten = { ids = ids }
+    local t = db.kisten or {}
+    if kind == "sat" then
+        t.sat = {}
+    else
+        db.kisten = { ids = t.ids, sat = t.sat }
+    end
     if K.UI and K.UI.panel then K.UI:Refresh() end
+end
+
+-- Pix Xizzix zeigt die Belohnung: Item-ID als Weekly-Beutel lernen
+function K.LearnReward()
+    local tr = ns.Tracker
+    local qid = GetQuestID and GetQuestID()
+    local npc = UnitName and UnitName("npc")
+    if not ((tr and tr.PIX and qid and tr.PIX[qid]) or (npc and tr and npc == tr.PIX_NPC)) then return end
+    if not GetQuestItemLink then return end
+    for _, kind in ipairs({ "reward", "choice" }) do
+        for i = 1, 3 do
+            local ok, link = pcall(GetQuestItemLink, kind, i)
+            local id = ok and ItemIDOf(link)
+            if id and K.db().ids[id] == nil then K.db().ids[id] = "sat" end
+        end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -218,9 +291,9 @@ function K.ItemValue(id, link)
         src = (ahNet and ahNet > (vendor or 0)) and "AH" or "Händler", bound = bound, info = info }
 end
 
-function K.Summary()
-    local t = K.db()
-    local s = { opens = t.opens, money = t.money, vendor = 0, best = 0, rows = {} }
+function K.Summary(kind)
+    local t = K.db(kind)
+    local s = { opens = t.opens, money = t.money, vendor = 0, best = 0, rows = {}, minMoney = t.minMoney, maxMoney = t.maxMoney }
     for id, it in pairs(t.items) do
         local v = K.ItemValue(id, it.link)
         local r = { id = id, n = it.n, d = it.d, link = it.link, v = v,
@@ -233,7 +306,8 @@ function K.Summary()
         if a.totBest ~= b.totBest then return a.totBest > b.totBest end
         return a.n > b.n
     end)
-    s.inBags = K.CountBags()
+    local c, sat = K.CountBags()
+    s.inBags = (kind == "sat") and sat or c
     return s
 end
 
@@ -247,7 +321,7 @@ local ROW_H = 20
 local COLS = {
     { key = "name", label = "Gegenstand", w = 250, flex = true },
     { key = "n", label = "Stück", w = 60, right = true },
-    { key = "pct", label = "Chance", w = 70, right = true, tip = "In wie vielen Kisten das Teil drin war." },
+    { key = "pct", label = "Chance", w = 70, right = true, tip = "In wie vielen Kisten bzw. Beuteln das Teil drin war." },
     { key = "per", label = "Ø je Kiste", w = 80, right = true },
     { key = "vend", label = "Händler", w = 90, right = true, tip = "Was der Händler pro Stück zahlt." },
     { key = "ah", label = "AH", w = 90, right = true, tip = "Marktwert (TSM/Auctionator-Verlauf), sonst AH-Mindestpreis. Gebunden = kein AH." },
@@ -265,6 +339,7 @@ local function Stat(p, label)
     local l = FS(c, "GameFontDisableSmall")
     l:SetPoint("TOPLEFT", 12, -9)
     l:SetText(T.Upper(label))
+    c.l = l
     c.v = FS(c, "GameFontHighlightLarge")
     c.v:SetPoint("TOPLEFT", 12, -25)
     c.s = FS(c, "GameFontDisableSmall")
@@ -278,10 +353,21 @@ function UI:Create(p)
     self.panel = p
     local T = ns.T
     local C = T.C
+    self.kind = self.kind or "crate"
+    -- Umschalter: Vorratskisten | Weekly-Beutel
+    self.tabs = {}
+    for i, d in ipairs({ { "crate", "Vorratskisten (5 Reals)" }, { "sat", "Weekly-Beutel (Pix)" } }) do
+        local b = T.Button(p, d[2], 170, 20, "quiet")
+        b:SetPoint("TOPLEFT", 16 + (i - 1) * 176, -34)
+        b:SetScript("OnClick", function() self.kind = d[1]; self.scroll = 0; self:Refresh() end)
+        b.kind = d[1]
+        self.tabs[i] = b
+    end
+    T.Tip(self.tabs[2], "Weekly-Beutel", "Undermine Satchel aus der Pix-Xizzix-Weekly (10–100 Gold). CBAS zählt Gold und Gegenstände beim Öffnen mit.")
     self.stats = {}
     for i, lab in ipairs({ "Kisten geöffnet", "Gold direkt", "Händlerwert", "Wert mit AH", "Pro Real" }) do
         local c = Stat(p, lab)
-        c:SetPoint("TOPLEFT", 16 + (i - 1) * 168, -38)
+        c:SetPoint("TOPLEFT", 16 + (i - 1) * 168, -60)
         self.stats[i] = c
     end
     -- Kopfzeile Tabelle
@@ -305,20 +391,21 @@ function UI:Create(p)
         self:Refresh()
     end)
     self.empty = FS(p, "GameFontDisable")
-    self.empty:SetPoint("TOPLEFT", 24, -132)
+    self.empty:SetPoint("TOPLEFT", 24, -154)
     self.empty:SetWidth(780)
     self.empty:SetJustifyH("LEFT")
-    self.empty:SetText("Noch keine Kiste gezählt.\n\nKauf bei Pix Xizzix in der Beutebucht „Beschädigte Vorratskisten aus Undermine“ (5 Reals) und öffne sie – CBAS zählt Gold und Gegenstände automatisch mit.")
+    self.emptyCrate = ("Noch keine Kiste gezählt.\n\nKauf bei Pix Xizzix in der Beutebucht „Beschädigte Vorratskisten aus Undermine“ (5 Reals) und öffne sie – CBAS zählt Gold und Gegenstände automatisch mit.")
+    self.empty:SetText(self.emptyCrate)
     -- Fuss
     self.foot = FS(p, "GameFontDisableSmall")
     self.foot:SetPoint("BOTTOMLEFT", 18, 14)
     self.reset = T.Button(p, "Zurücksetzen", 120, 22, "quiet")
     self.reset:SetPoint("BOTTOMRIGHT", -16, 10)
     self.reset:SetScript("OnClick", function(b)
-        if b.armed and GetTime() - b.armed < 4 then b.armed = nil; b:SetText("Zurücksetzen"); K.Reset()
+        if b.armed and GetTime() - b.armed < 4 then b.armed = nil; b:SetText("Zurücksetzen"); K.Reset(self.kind)
         else b.armed = GetTime(); b:SetText("Sicher? Nochmal") end
     end)
-    T.Tip(self.reset, "Zurücksetzen", "Löscht alle gezählten Kisten. Zweimal klicken.")
+    T.Tip(self.reset, "Zurücksetzen", "Löscht die Zählung der gerade gezeigten Ansicht (Kisten oder Weekly-Beutel). Zweimal klicken.")
     self.W, self.H = 828, 545
     self:Layout(860, 545)
 end
@@ -372,7 +459,7 @@ function UI:Layout(w, h)
     local sw = math.floor((self.W - 4 * 8) / 5)
     for i, c in ipairs(self.stats) do
         c:ClearAllPoints()
-        c:SetPoint("TOPLEFT", 16 + (i - 1) * (sw + 8), -38)
+        c:SetPoint("TOPLEFT", 16 + (i - 1) * (sw + 8), -60)
         c:SetWidth(sw)
     end
     -- Spalten: Gegenstand bekommt den Rest
@@ -383,15 +470,15 @@ function UI:Layout(w, h)
     local x = 24
     for i, hd in ipairs(self.heads) do
         hd:ClearAllPoints()
-        hd:SetPoint("TOPLEFT", x + (i == 1 and 22 or 0), -102)
+        hd:SetPoint("TOPLEFT", x + (i == 1 and 22 or 0), -124)
         hd:SetWidth(self.cw[i] - 8 - (i == 1 and 22 or 0))
         x = x + self.cw[i]
     end
-    self.nrows = math.max(5, math.floor((self.H - 122 - 40) / ROW_H))
+    self.nrows = math.max(5, math.floor((self.H - 144 - 40) / ROW_H))
     for i = 1, self.nrows do
         local r = self:Row(i)
         r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", 16, -122 - (i - 1) * ROW_H)
+        r:SetPoint("TOPLEFT", 16, -144 - (i - 1) * ROW_H)
         r:SetWidth(self.W)
         r.ic:ClearAllPoints()
         r.ic:SetPoint("LEFT", 8, 0)
@@ -412,19 +499,33 @@ function UI:Refresh()
     local T = ns.T
     local Hx = T.HEX
     local F = ns.Flip
-    local s = K.Summary()
+    local sat = self.kind == "sat"
+    local s = K.Summary(self.kind)
     local n = s.opens
+    local word = sat and "Beutel" or "Kiste"
+    for _, b in ipairs(self.tabs or {}) do T.SetKind(b, b.kind == self.kind and "normal" or "quiet") end
+    self.stats[1].l:SetText(T.Upper(sat and "Beutel geöffnet" or "Kisten geöffnet"))
+    self.stats[5].l:SetText(T.Upper(sat and "Gold-Spanne" or "Pro Real"))
     local function Per(v) return n > 0 and F.Money(v / n, true) or "-" end
     self.stats[1].v:SetText(tostring(n))
     self.stats[1].s:SetText(s.inBags > 0 and (s.inBags .. " in Taschen") or "")
     self.stats[2].v:SetText(Per(s.money))
-    self.stats[2].s:SetText("Ø je Kiste")
+    self.stats[2].s:SetText("Ø je " .. word)
     self.stats[3].v:SetText(Per(s.money + s.vendor))
     self.stats[3].s:SetText("Gold + Händler")
     self.stats[4].v:SetText(Per(s.money + s.best))
     self.stats[4].s:SetText("Gold + bester Preis")
-    self.stats[5].v:SetText(n > 0 and F.Money((s.money + s.best) / n / K.COST, true) or "-")
-    self.stats[5].s:SetText(K.COST .. " Reals/Kiste")
+    if sat then
+        self.stats[5].v:SetText(s.maxMoney and string.format("|cffffd700%dg – %dg|r", math.floor(s.minMoney / 10000), math.floor(s.maxMoney / 10000)) or "-")
+        self.stats[5].s:SetText("min – max")
+        self.empty:SetText("Noch kein Weekly-Beutel gezählt.\n\nDie Weekly bei Pix Xizzix (Beutebucht) gibt einen „Undermine Satchel“ mit 10–100 Gold. "
+            .. "Öffne ihn einfach – CBAS zählt Gold und Gegenstände mit, getrennt von den Vorratskisten.")
+    else
+        self.stats[5].v:SetText(n > 0 and F.Money((s.money + s.best) / n / K.COST, true) or "-")
+        self.stats[5].s:SetText(K.COST .. " Reals/Kiste")
+        self.empty:SetText(self.emptyCrate)
+    end
+    self.heads[4].t:SetText("Ø je " .. word)
     self.empty:SetShown(n == 0)
     for _, hd in ipairs(self.heads) do hd:SetShown(n > 0) end
     local rows = s.rows
@@ -449,9 +550,9 @@ function UI:Refresh()
             r:Hide()
         end
     end
-    local last = K.db().log[1]
+    local last = K.db(self.kind).log[1]
     self.foot:SetText(n > 0 and ("Gold gesamt " .. F.Money(s.money, true) .. "  ·  Gegenstände " .. F.Money(s.best, true)
-        .. (last and ("  ·  letzte Kiste " .. date("%d.%m. %H:%M", last.t)) or "")
+        .. (last and ("  ·  letzte" .. (sat and "r Beutel " or " Kiste ") .. date("%d.%m. %H:%M", last.t) .. (sat and (" (" .. F.Money(last.money, true) .. ")") or "")) or "")
         .. (self.maxScroll > 0 and "  ·  Mausrad: mehr" or "")) or "")
 end
 
@@ -459,7 +560,7 @@ ns.Suite:RegisterModule({
     id = "kisten",
     name = "Kisten",
     parent = "flipper",
-    desc = "Was kommt aus den Vorratskisten aus Undermine (5 Reals) raus – in Gold gerechnet.",
+    desc = "Was kommt aus den Vorratskisten (5 Reals) und dem Weekly-Beutel von Pix raus – in Gold gerechnet.",
     create = function(p) UI:Create(p) end,
     onShow = function() UI.scroll = 0; UI:Refresh() end,
     onResize = function(p, w, h) UI:Layout(w, h) end,
@@ -469,7 +570,7 @@ ns.Suite:RegisterModule({
 -- Ereignisse
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_LOGIN", "LOOT_READY", "LOOT_OPENED", "LOOT_CLOSED", "BAG_UPDATE_DELAYED" }) do
+for _, e in ipairs({ "PLAYER_LOGIN", "LOOT_READY", "LOOT_OPENED", "LOOT_CLOSED", "BAG_UPDATE_DELAYED", "QUEST_DETAIL", "QUEST_COMPLETE" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 ns.TimeFrame(ev, "Kisten")
@@ -477,6 +578,7 @@ ev:SetScript("OnEvent", function(_, event) if ns.Off(event) then return end
     if event == "LOOT_READY" or event == "LOOT_OPENED" then K.OnLootOpen()
     elseif event == "LOOT_CLOSED" then K.OnLootClosed()
     elseif event == "BAG_UPDATE_DELAYED" then K.OnBags()
+    elseif event == "QUEST_DETAIL" or event == "QUEST_COMPLETE" then pcall(K.LearnReward)
     elseif event == "PLAYER_LOGIN" then
         K.Snapshot()
         if C_Container and C_Container.UseContainerItem and hooksecurefunc then

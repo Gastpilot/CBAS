@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.55.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.56.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -653,6 +653,11 @@ FLIPPER › KISTEN: VORRATSKISTEN AUS UNDERMINE (seit 2.52.0, /crap kisten)
   wert und Wert mit AH (Gold + bester Preis je Teil, AH nach 5 % Gebühr,
   gebundene Teile nur Händler) – jeweils Ø je Kiste – und Gold pro Real.
   Darunter jede Beute mit Stück, Chance, Ø je Kiste, Preisen und Gesamtwert.
+  Oben umschalten auf "Weekly-Beutel (Pix)" (seit 2.56.0): der Undermine
+  Satchel aus der Pix-Xizzix-Weekly (10-100 Gold) wird getrennt gezählt -
+  Beutel geöffnet, Gold Ø, Werte und die Gold-Spanne (min - max). Erkannt am
+  Namen oder gelernt, sobald Pix ihn als Belohnung zeigt. "Zurücksetzen"
+  löscht nur die gerade gezeigte Ansicht.
   Preise wie im Flipper (Händler, TSM/Auctionator). "Zurücksetzen" (2×).
 
 LAGE › INIS: BOSSE FÜR LORENHALL-REALS (seit 2.51.0, /crap inis)
@@ -1037,7 +1042,7 @@ BEFEHLE
 /crap mage            Mage-Dienste öffnen
 /crap tracker         Tracker öffnen (heute / diese Woche)
 /crap inis            Ini-Tracker: Bosse für Lorenhall-Reals heute
-/crap kisten          Vorratskisten: Beute und Gold je Kiste
+/crap kisten          Vorratskisten und Weekly-Beutel: Beute und Gold
 /crap wache           Flipper › Preiswache (eigene Höchstpreise)
 /crap warri           Warri-Dashboard öffnen
 /crap tank            Warri › Tank (/crap tank gear = Tank-Ausrüstung)
