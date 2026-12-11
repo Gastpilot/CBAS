@@ -851,6 +851,12 @@ function F.ShowBuyHelp(r)
     if r.vQty > 0 then F.MarkVendor(F.ItemID(r.link), true, true) end
 end
 
+-- Preis bei Einzelgegenstand-Stapeln: "unit" = Preis je Stueck (Standard, so zeigt es das Forever-AH),
+-- "total" = Preis fuer den ganzen Stapel. Wird nach dem ersten Stapel-Kauf am Gold nachgeprueft.
+function F.StackIsUnit()
+    return (F.db().settings.ahStackMode or "unit") ~= "total"
+end
+
 -- Overlay nur mit dem Schritt-Hinweis (z.B. "nichts zu kaufen, weiter")
 function F.ShowStepOnly(extra)
     if ns.db.settings.flipAHHelp == false then return end
@@ -889,7 +895,10 @@ local function OnItemResults(itemKey)
         local info = C_AuctionHouse.GetItemSearchResultInfo(itemKey, i)
         if info and info.buyoutAmount and info.buyoutAmount > 0 then
             local q = info.quantity or 1
-            list[#list + 1] = { unit = info.buyoutAmount / q, qty = q, auctionID = info.auctionID, buyout = info.buyoutAmount,
+            -- Stapel (Menge > 1): Forever zeigt und liefert den Preis JE STUECK (16g bei 3 Stueck = 48g gesamt).
+            -- CBAS prueft das beim ersten Kauf am abgebuchten Gold nach (F.StackMode).
+            local unit = F.StackIsUnit() and info.buyoutAmount or info.buyoutAmount / q
+            list[#list + 1] = { unit = unit, qty = q, auctionID = info.auctionID, buyout = info.buyoutAmount, total = unit * q,
                 own = info.containsOwnerItem and true or false }
         end
     end

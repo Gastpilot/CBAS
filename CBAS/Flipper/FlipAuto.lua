@@ -207,11 +207,18 @@ function F.Step()
             if not l.bought and l.auctionID and l.unit <= r.maxUnit and (A.boughtQty or 0) + l.qty <= r.qty then
                 l.bought = true
                 A.boughtQty = (A.boughtQty or 0) + l.qty
+                local money0 = GetMoney and S(GetMoney())
                 local ok = pcall(C_AuctionHouse.PlaceBid, l.auctionID, l.buyout)
                 if ok then
                     A.bought = (A.bought or 0) + 1
-                    F.Log("buy", cur.id, l.qty, l.buyout)
-                    ns.Print(string.format("Flipper: kaufe %s für %s", ItemName(cur.id), F.Money(l.buyout)))
+                    local total = l.total or l.buyout
+                    F.Log("buy", cur.id, l.qty, total)
+                    if l.qty > 1 then
+                        ns.Print(string.format("Flipper: kaufe %d× %s für %s (%s je Stück)", l.qty, ItemName(cur.id), F.Money(total), F.Money(l.unit)))
+                        A.stackCheck = { money = money0, buyout = l.buyout, qty = l.qty, t = GetTime(), id = cur.id }
+                    else
+                        ns.Print(string.format("Flipper: kaufe %s für %s", ItemName(cur.id), F.Money(total)))
+                    end
                 end
                 Show()
                 return
@@ -241,6 +248,40 @@ local function OnPriceUpdated(unitPrice, totalPrice)
         A.state = "confirm"
     end
     Show()
+end
+
+-- Nach einem Stapel-Kauf: was wurde wirklich abgebucht? Daraus lernt CBAS, wie das AH Stapelpreise meint.
+local function OnMoney()
+    local c = A.stackCheck
+    if not c or not c.money or GetTime() - c.t > 10 then A.stackCheck = nil return end
+    local now = GetMoney and S(GetMoney())
+    if not now then return end
+    local paid = c.money - now
+    if paid <= 0 then return end
+    A.stackCheck = nil
+    local set = F.db().settings
+    local asUnit, asTotal = c.buyout * c.qty, c.buyout
+    local function near(a, b) return math.abs(a - b) <= math.max(100, b * 0.02) end
+    if near(paid, asUnit) then
+        if set.ahStackMode ~= "unit" then set.ahStackMode = "unit" end
+        set.ahStackChecked = true
+    elseif near(paid, asTotal) then
+        if set.ahStackMode ~= "total" then
+            set.ahStackMode = "total"
+            ns.Print(string.format("Flipper: Das AH hat %s für den ganzen Stapel (%d Stück) abgebucht - CBAS rechnet Stapelpreise ab jetzt als Gesamtpreis.",
+                F.Money(paid), c.qty))
+        end
+        set.ahStackChecked = true
+        -- Buchung korrigieren
+        local d = F.db().ledger and F.db().ledger[1]
+        if d and d.kind == "buy" and d.id == c.id then
+            if F.Guard and F.Guard.db()[c.id] then
+                local e = F.Guard.db()[c.id]
+                e.spent = math.max(0, (e.spent or 0) - d.total + paid)
+            end
+            d.total = paid
+        end
+    end
 end
 
 local function OnCommodityBought()
@@ -382,13 +423,15 @@ ns.TimeFrame(ev, "FlipAuto")
 ev:SetScript("OnEvent", function(_, event, ...) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
         for _, e in ipairs({ "COMMODITY_PRICE_UPDATED", "COMMODITY_PURCHASE_SUCCEEDED", "COMMODITY_PURCHASE_FAILED",
-            "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MAIL_SHOW", "MAIL_CLOSED" }) do
+            "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "PLAYER_MONEY" }) do
             pcall(ev.RegisterEvent, ev, e)
         end
     elseif event == "COMMODITY_PRICE_UPDATED" then
         pcall(OnPriceUpdated, ...)
     elseif event == "COMMODITY_PURCHASE_SUCCEEDED" then
         pcall(OnCommodityBought)
+    elseif event == "PLAYER_MONEY" then
+        if A.stackCheck then pcall(OnMoney) end
     elseif event == "COMMODITY_PURCHASE_FAILED" then
         pcall(OnCommodityFailed)
     elseif event == "AUCTION_HOUSE_SHOW" then

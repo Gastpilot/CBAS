@@ -315,6 +315,25 @@ function AL.Click()
     end
 end
 
+-- naechste Auktion, die ein Klick kaufen wuerde
+function AL.NextAuction()
+    local cur, A = F.cur, F.Auto
+    if not (cur and cur.r and not cur.commodity) then return nil end
+    for _, l in ipairs(cur.list or {}) do
+        if not l.bought and l.auctionID and l.unit <= cur.r.maxUnit and (A.boughtQty or 0) + l.qty <= cur.r.qty then return l end
+    end
+end
+
+function AL.ItemButtonText()
+    local l = AL.NextAuction()
+    if not l then return "Jetzt kaufen" end
+    local M = F.Money
+    if l.qty > 1 then
+        return string.format("Jetzt kaufen: %d Stück für %s (%s je Stück)", l.qty, M(l.total or l.buyout, true), M(l.unit, true))
+    end
+    return "Jetzt kaufen für " .. M(l.total or l.buyout, true)
+end
+
 function AL.Refresh()
     local f = AL.f
     if not (f and f:IsShown() and AL.id) then return end
@@ -356,10 +375,10 @@ function AL.Refresh()
     if st == "buy" then
         f.head:SetText(Hx.ok .. "TREFFER|r")
         b:SetText(cur and cur.commodity and string.format("Jetzt kaufen: %d Stück für %s", r.qty, M(r.cost, true))
-            or "Jetzt kaufen (" .. M(r and r.maxUnit or 0, true) .. ")")
+            or AL.ItemButtonText())
         b:Enable()
         f.hint:SetText(cur and cur.commodity and "Ware: 1. Klick fragt den Preis an, 2. Klick bestätigt."
-            or ("Ein Klick kauft eine Auktion." .. (k and (" Taste: [" .. k .. "]") or "")))
+            or ("Ein Klick kauft eine Auktion (ganzer Stapel)." .. (k and (" Taste: [" .. k .. "]") or "")))
     elseif st == "starting" then
         f.head:SetText(Hx.warn .. "PREIS WIRD GEPRÜFT ...|r")
         b:SetText("Preis wird geprüft ...")
