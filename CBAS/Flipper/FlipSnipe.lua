@@ -141,7 +141,7 @@ function S.OnResults(id, r)
                 F.Guard.OnHit(id)
                 local how = F.Guard.HowToBuy()
                 ns.Print(string.format("|cff40ff40Preiswache-Treffer:|r %s - %d Stück für zusammen %s (je bis %s, dein Limit %s). %s",
-                    name, r.qty, F.Money(r.cost, true), F.Money(r.maxUnit, true), F.Money(g.max, true), how))
+                    name, r.qty, F.Money(r.cost, true), F.Money(r.maxUnit, true), F.Money(F.Guard.MaxOf(g, id) or 0, true), how))
                 if RaidNotice_AddMessage and RaidWarningFrame then
                     pcall(RaidNotice_AddMessage, RaidWarningFrame, "CBAS Preiswache: " .. name .. " - " .. r.qty .. " Stück für " .. F.Money(r.cost, true) .. " - " .. how,
                         { r = 0.3, g = 1, b = 0.3 })

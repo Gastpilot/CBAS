@@ -20,11 +20,22 @@ function G.db()
     return d.guard
 end
 
--- aktiver Eintrag oder nil
+-- Hoechstpreis eines Eintrags: fest (e.max) oder Prozent vom Marktwert (e.pct, z. B. aus dem Preset)
+function G.MaxOf(e, id)
+    if not e then return nil end
+    if e.max and e.max > 0 then return e.max end
+    if e.pct and e.pct > 0 then
+        local p = F.Prices and F.Prices(e.link or id)
+        if p and p.market and p.market > 0 then return math.floor(p.market * e.pct / 100) end
+    end
+    return nil
+end
+
+-- aktiver Eintrag oder nil (ohne Marktwert ist ein Prozent-Eintrag nicht aktiv)
 function G.Get(id)
     id = tonumber(id)
     local e = id and G.db()[id]
-    if e and e.on ~= false and e.max and e.max > 0 then return e end
+    if e and e.on ~= false and (G.MaxOf(e, id) or 0) > 0 then return e end
     return nil
 end
 
@@ -94,9 +105,12 @@ function G.Set(item, price, qty)
     end
     if (not link) and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
     link = LinkOf(id, link)
-    local max = type(price) == "number" and price or G.ParseMoney(price)
+    local pct = type(price) == "string" and tonumber((price:gsub("%s", ""):gsub(",", ".")):match("^([%d%.]+)%%$"))
+    local max = (not pct) and (type(price) == "number" and price or G.ParseMoney(price)) or nil
     local note
-    if not max then
+    if pct then
+        if pct <= 0 or pct > 200 then return false, "Prozent bitte zwischen 1 und 200." end
+    elseif not max then
         if price and price ~= "" then return false, "Preis nicht verstanden. Beispiele: 12g 50s · 12,5 · 80s" end
         -- kein Preis: halber Marktwert als Vorschlag
         local p = F.Prices and F.Prices(link)
@@ -107,20 +121,20 @@ function G.Set(item, price, qty)
             return false, "Bitte einen Höchstpreis je Stück eingeben (z. B. 12g 50s)."
         end
     end
-    if max <= 0 then return false, "Der Höchstpreis muss über 0 liegen." end
+    if not pct and max <= 0 then return false, "Der Höchstpreis muss über 0 liegen." end
     qty = tonumber(qty)
     if qty and qty <= 0 then qty = nil end
     local d = G.db()
     local e = d[id]
     if e then
-        e.max, e.qty, e.on, e.link = max, qty and math.floor(qty) or nil, true, link
+        e.max, e.pct, e.qty, e.on, e.link = max, pct, qty and math.floor(qty) or nil, true, link
         if e.qty and (e.bought or 0) >= e.qty then e.bought = 0 end   -- neue Menge = neu zaehlen
     else
-        d[id] = { link = link, max = max, qty = qty and math.floor(qty) or nil, on = true, added = time(), hits = 0, bought = 0 }
+        d[id] = { link = link, max = max, pct = pct, qty = qty and math.floor(qty) or nil, on = true, added = time(), hits = 0, bought = 0 }
     end
     if F.Auto and F.Auto.done then F.Auto.done[id] = nil end
     if F.Snipe then F.Snipe.list = nil end            -- Sniper nimmt die Aenderung in der naechsten Runde mit
-    return true, string.format("%s: kaufen bis %s je Stück%s%s.", link, F.Money(max, true),
+    return true, string.format("%s: kaufen bis %s je Stück%s%s.", link, pct and (pct .. " % vom Marktwert") or F.Money(max, true),
         qty and (", höchstens " .. math.floor(qty) .. " Stück") or "", note and (" (" .. note .. ")") or "")
 end
 
@@ -175,7 +189,7 @@ function G.Totals()
         if G.Get(id) then
             t.active = t.active + 1
             local left = G.Left(e)
-            if left then t.maxSpend = t.maxSpend + left * e.max else t.open = true end
+            if left then t.maxSpend = t.maxSpend + left * (G.MaxOf(e, id) or 0) else t.open = true end
         end
     end
     return t
@@ -190,7 +204,8 @@ function G.Targets(id, link)
     local p = F.Prices and F.Prices(link or e.link or id)
     local net = (p and p.market and p.market * (1 - F.AH_CUT)) or 0
     -- ahNet nur fuer die Gewinn-Anzeige; immer ueber dem Hoechstpreis, damit jedes Angebot bis max zaehlt
-    return { guard = e, maxQty = left, ahMax = e.max, ahNet = math.max(net, e.max + 1), p = p }
+    local max = G.MaxOf(e, id)
+    return { guard = e, maxQty = left, ahMax = max, ahNet = math.max(net, max + 1), p = p }
 end
 
 ---------------------------------------------------------------------------
@@ -354,7 +369,7 @@ function AL.Refresh()
         L[#L + 1] = string.format("Angebot: |cffffffff%d Stück|r zu je %s%s", r.qty, M(per, true),
             (r.maxUnit and r.maxUnit > per + 0.5) and (" (teuerstes " .. M(r.maxUnit, true) .. ")") or "")
         L[#L + 1] = string.format("Du zahlst: |cffffd700%s|r", M(r.cost))
-        if e then L[#L + 1] = Hx.dim .. "Dein Limit: " .. M(e.max, true) .. " je Stück|r" end
+        if e then L[#L + 1] = Hx.dim .. "Dein Limit: " .. M(G.MaxOf(e, id) or 0, true) .. " je Stück" .. (e.pct and (" (" .. e.pct .. " % vom Markt)") or "") .. "|r" end
         local p = r.T and r.T.p
         if p and p.market and p.market > 0 then
             local under = p.market * r.qty - r.cost
@@ -462,9 +477,13 @@ function UI:Fill(id)
     if not e then return end
     self.item.linkText = e.link
     self.item:SetText(e.link or tostring(id))
-    local m = e.max or 0
-    local g, s, k = math.floor(m / 10000), math.floor(m / 100) % 100, m % 100
-    self.price:SetText((g > 0 and (g .. "g ") or "") .. ((s > 0 or k > 0) and (s .. "s") or "") .. (k > 0 and (" " .. k .. "k") or ""))
+    if e.pct and not e.max then
+        self.price:SetText(e.pct .. "%")
+    else
+        local m = e.max or 0
+        local g, s, k = math.floor(m / 10000), math.floor(m / 100) % 100, m % 100
+        self.price:SetText((g > 0 and (g .. "g ") or "") .. ((s > 0 or k > 0) and (s .. "s") or "") .. (k > 0 and (" " .. k .. "k") or ""))
+    end
     self.qty:SetText(e.qty and tostring(e.qty) or "")
     self.msg:SetText(ns.T.HEX.dim .. "Ändern und „Speichern“ drücken.|r")
 end
@@ -510,7 +529,7 @@ function UI:Create(p)
     local price = Edit(p, 110)
     price:SetPoint("TOPLEFT", 322, -90)
     price:SetScript("OnEnterPressed", function() self:Save() end)
-    T.Tip(price, "Höchstpreis je Stück", "z. B. 12g 50s · 12,5 (= Gold) · 80s. Leer = halber Marktwert.")
+    T.Tip(price, "Höchstpreis je Stück", "z. B. 12g 50s · 12,5 (= Gold) · 80s · 60% (= 60 % vom Marktwert, wandert mit). Leer = halber Marktwert.")
     self.price = price
     local l3 = FS(p, "GameFontNormalSmall"); l3:SetPoint("TOPLEFT", 458, -76); l3:SetText("Menge")
     local qty = Edit(p, 56)
@@ -523,6 +542,11 @@ function UI:Create(p)
     save:SetPoint("TOPLEFT", 540, -89)
     save:SetScript("OnClick", function() self:Save() end)
     self.save = save
+    local pre = T.Button(p, "Preset: Raid-Mats ...", 150, 22, "quiet")
+    pre:SetPoint("LEFT", save, "RIGHT", 10, 0)
+    pre:SetScript("OnClick", function() if G.Preset then G.Preset.Open() end end)
+    T.Tip(pre, "Preset: Raid-Mats", "Alle Materialien für raidrelevante Consumables auf einmal in die Wache legen – Höchstpreis als Prozent vom Marktwert.")
+    self.preBtn = pre
     self.msg = FS(p, "GameFontDisableSmall")
     self.msg:SetPoint("TOPLEFT", 22, -116)
     self.msg:SetWidth(800)
@@ -629,7 +653,9 @@ function UI:Row(i)
         local ok = e.link and e.link:find("|H", 1, true) and pcall(GameTooltip.SetHyperlink, GameTooltip, e.link)
         if not ok then GameTooltip:SetText(e.link or ("Gegenstand " .. s.id), 1, 1, 1) end
         GameTooltip:AddLine(" ")
-        GameTooltip:AddDoubleLine("Kaufen bis", F.Money(e.max) .. " je Stück", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        local mx = G.MaxOf(e, s.id)
+        GameTooltip:AddDoubleLine("Kaufen bis", (mx and (F.Money(mx) .. " je Stück") or "kein Marktwert") .. (e.pct and not e.max and (" (" .. e.pct .. " %)") or ""), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        if e.uses then GameTooltip:AddLine("Für: " .. e.uses, C.dim[1], C.dim[2], C.dim[3], true) end
         GameTooltip:AddDoubleLine("Gekauft", (e.bought or 0) .. (e.qty and (" / " .. e.qty) or "") .. " Stück für " .. F.Money(e.spent or 0), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
         if (e.bought or 0) > 0 and (e.spent or 0) > 0 then
             GameTooltip:AddDoubleLine("Ø bezahlt", F.Money(e.spent / e.bought) .. " je Stück", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
@@ -714,8 +740,9 @@ function UI:Refresh()
     -- aktive zuerst, dann nach Name
     table.sort(ids, function(a, b)
         local ea, eb = d[a], d[b]
-        local oa, ob = ea.on ~= false, eb.on ~= false
-        if oa ~= ob then return oa end
+        local ra = G.Get(a) and 0 or (ea.on ~= false and 1 or 2)
+        local rb = G.Get(b) and 0 or (eb.on ~= false and 1 or 2)
+        if ra ~= rb then return ra < rb end
         local na = (ea.link or ""):match("%[(.-)%]") or tostring(a)
         local nb = (eb.link or ""):match("%[(.-)%]") or tostring(b)
         if na ~= nb then return na < nb end
@@ -742,13 +769,18 @@ function UI:Refresh()
             r.ic:SetTexture(info and info.icon or 134400)
             r.ic:SetDesaturated(not on)
             r.cells[1]:SetText((on and "" or Hx.dim) .. (e.link or ("Gegenstand " .. id)) .. (on and "" or " (Pause)|r"))
-            local over = p and p.market and e.max > p.market
-            r.cells[2]:SetText((over and Hx.warn or "") .. F.Money(e.max, true) .. (over and " !|r" or ""))
+            local mx = G.MaxOf(e, id)
+            local over = p and p.market and mx and mx > p.market
+            if e.pct and not e.max then
+                r.cells[2]:SetText(mx and (F.Money(mx, true) .. Hx.dim .. " (" .. e.pct .. "%)|r") or (Hx.dim .. e.pct .. "% · kein Markt|r"))
+            else
+                r.cells[2]:SetText((over and Hx.warn or "") .. F.Money(mx, true) .. (over and " !|r" or ""))
+            end
             r.cells[3]:SetText(p and p.market and F.Money(p.market, true) or (Hx.dim .. "?|r"))
             r.cells[4]:SetText((e.bought or 0) .. " / " .. (e.qty and tostring(e.qty) or "alle"))
             r.cells[5]:SetText((e.spent or 0) > 0 and F.Money(e.spent, true) or (Hx.dim .. "-|r"))
             local left = G.Left(e)
-            r.cells[6]:SetText(not on and (Hx.dim .. "-|r") or (left and F.Money(left * e.max, true) or (Hx.dim .. "offen|r")))
+            r.cells[6]:SetText(not on and (Hx.dim .. "-|r") or (left and F.Money(left * (mx or 0), true) or (Hx.dim .. "offen|r")))
             r.cells[7]:SetText(tostring(e.hits or 0))
             r.cells[8]:SetText(Ago(e.last))
             r.onoff:SetText(on and "Pause" or "Weiter")

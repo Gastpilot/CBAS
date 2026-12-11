@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.57.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.58.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -203,6 +203,16 @@ FLIPPER › PREISWACHE (seit 2.55.0, /crap wache)
   auch die Taste "Flipper: nächster Schritt" oder "Flipper: AUTOPILOT"
   (Optionen > Tastenbelegung > AddOns). Fenster ziehen = verschieben.
   Ganz ohne Klick oder Tastendruck kaufen lässt das Spiel kein Addon.
+  PRESET RAID-MATS (seit 2.58.0): Knopf "Preset: Raid-Mats ..." legt alle
+  handelbaren Materialien für raidrelevante Consumables in die Wache (59
+  Stück in 5 Gruppen: Kräuter inkl. Todeslotus/Dämonensalbei/Marefoil,
+  Öle & Fische, Elementar & Verzauberung, Schmied & Ingenieur, Essen).
+  Gruppen an/aus, Höchstpreis als Prozent vom Marktwert (Standard 60 %).
+  Eigene Einträge bleiben unverändert; "Preset entfernen" löscht nur die
+  Preset-Einträge. Im Tooltip steht, wofür das Material gebraucht wird.
+  Prozent geht auch bei eigenen Einträgen: als Preis "60%" eingeben.
+  Ohne Marktwert (TSM/Auctionator-Verlauf) bleibt ein Prozent-Eintrag
+  inaktiv - einmal das AH scannen.
   STAPEL (seit 2.57.1): Steht im AH z. B. "16g" bei 3 Stück, ist das der
   Preis JE STÜCK (zusammen 48g). Ein Klick kauft immer den ganzen Stapel;
   der Knopf zeigt Stückzahl, Gesamtpreis und Preis je Stück. Nach dem
