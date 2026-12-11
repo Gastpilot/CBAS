@@ -1,5 +1,5 @@
 -- CBAS - Flipper > Preiswache: Presets
--- "Raid-Mats": alle Materialien fuer raidrelevante Consumables in WoW Forever (Stand 11.12.2026).
+-- "Raid": alle raidrelevanten Consumables in WoW Forever (Stand 11.12.2026) - Materialien UND Endprodukte.
 -- Rezepte: Forever-Client 1.60.1 (Alchemie, Erste Hilfe, Kochen, Verzauberkunst, Schmiedekunst,
 -- Ingenieurskunst). Nur handelbare Materialien - Haendlerware (Phiolen, Gewuerze, Tau) fehlt bewusst.
 -- Hoechstpreis = Prozent vom Marktwert (wandert mit dem Markt), fuer jedes Teil einzeln aenderbar.
@@ -79,6 +79,118 @@ P.GROUPS = {
         { 3404, "Soaring Pamplona (+20 Intelligenz), Hummer-Bankett" },
         { 12223, "Bat Hachee (+20 Intelligenz)" },
         { 13888, "Großes Hummer-Bankett" },
+        { 12184, "Raptor-Rouladen, Prähistorischer Raptor (Intelligenz), Zweifach gewürzte Raptorscheibe" },
+    } },
+
+    -- Endprodukte: die fertigen Raid-Consumables selbst
+    { key = "p_flask", product = true, name = "Fläschchen", desc = "2 h, bleiben beim Tod", items = {
+        { 274273, "Natürliche Genauigkeit: Ausdauer, in Hyjal/Barrow Deeps + Treffer" },
+        { 274274, "Natürliche Aggression: Ausdauer, in Hyjal/Barrow Deeps + Krit" },
+        { 274275, "Natürliche Präzision: Ausdauer, in Hyjal/Barrow Deeps weniger Ausweichen/Parieren des Gegners" },
+        { 274276, "Natürliche Schnelligkeit (Hyjal/Barrow Deeps)" },
+        { 13510, "Titanen: +1200 Leben" },
+        { 13511, "Destillierte Weisheit: +2000 Mana" },
+        { 13512, "Oberste Macht: +150 Zaubermacht" },
+        { 13513, "Chromatischer Widerstand: +25 alle Widerstände" },
+        { 13506, "Versteinerung: Immun gegen Schaden (Notfall)" },
+    } },
+    { key = "p_elixir", product = true, name = "Elixiere", desc = "Kampf- und Wächterelixiere", items = {
+        { 250351, "Grizzly: +25 Stärke, +2 % Krit" },
+        { 250350, "Wildheit: +18 Stärke, +18 Beweglichkeit" },
+        { 13452, "Mungo: +25 Beweglichkeit, +2 % Krit" },
+        { 13453, "Rohe Gewalt: +18 Stärke, +18 Ausdauer" },
+        { 9206, "Riesen / große Stärke: +25 Stärke" },
+        { 9187, "Große Beweglichkeit: +25 Beweglichkeit" },
+        { 250329, "Phalanx (neu)" },
+        { 250328, "List (neu)" },
+        { 13445, "Große Verteidigung: +450 Rüstung" },
+        { 20004, "Erhebliches Trollblut: +20 Leben/5 s" },
+        { 3825, "Seelenstärke: +120 Leben" },
+        { 9088, "Gabe des Arthas: Schattenwiderstand, Gegner +8 Schaden" },
+        { 13454, "Großes Arkanelixier: +35 Zaubermacht" },
+        { 9264, "Schattenmacht: +40 Schattenschaden" },
+        { 21546, "Heilige Macht / Gr. Feuermacht" },
+        { 17708, "Frostmacht: +15 Frostschaden" },
+        { 250343, "Naturmacht (neu)" },
+        { 20007, "Magieblut: +12 Mana/5 s" },
+        { 250338, "Weise (neu)" },
+        { 250348, "Wal (neu)" },
+        { 250337, "Eule (neu)" },
+        { 250336, "Bösartige Regeneration (neu)" },
+        { 9179, "Große Intelligenz: +25 Intelligenz" },
+        { 246948, "Destilliertes Feuerwasser (neu): Angriffskraft" },
+        { 19931, "Gurubashi-Mojo-Wahnsinn" },
+    } },
+    { key = "p_potion", product = true, name = "Tränke", desc = "Heilen, Mana, Schutz, Notfall", items = {
+        { 13446, "Erheblicher Heiltrank (jetzt Erste Hilfe)" },
+        { 241650, "Erheblicher verfärbter Heiltrank (neu)" },
+        { 250949, "Erheblicher Trank des Heilers (Mender's, neu)" },
+        { 13444, "Erheblicher Manatrank" },
+        { 13443, "Überragender Manatrank" },
+        { 18253, "Erheblicher Verjüngungstrank" },
+        { 250937, "Erheblicher Spellblasting-Trank (neu)" },
+        { 250943, "Erheblicher Raserei-Trank (neu)" },
+        { 13442, "Mächtiger Wuttrank" },
+        { 13455, "Großer Steinschildtrank: +2000 Rüstung" },
+        { 3387, "Begrenzte Unverwundbarkeit" },
+        { 5634, "Freie Aktion" },
+        { 20008, "Lebendige Aktion" },
+        { 9030, "Wiederherstellungstrank" },
+        { 13457, "Gr. Feuerschutz (Onyxia)" },
+        { 13456, "Gr. Frostschutz" },
+        { 13458, "Gr. Naturschutz" },
+        { 13459, "Gr. Schattenschutz" },
+        { 13461, "Gr. Arkanschutz" },
+        { 13460, "Gr. Heiligschutz" },
+        { 9224, "Dämonentöten (Hyjal!)" },
+        { 250955, "Bestientöten (neu)" },
+        { 250954, "Elementare Reinigung (neu)" },
+        { 250950, "Giftiges Blut (neu)" },
+        { 250951, "Ätzender Smog (neu)" },
+    } },
+    { key = "p_weapon", product = true, name = "Öle, Steine & Sprengstoff", desc = "Waffen-Buffs, Granaten, Verbände", items = {
+        { 20749, "Brillantes Zauberöl: +36 Zaubermacht, +1 % Krit" },
+        { 20748, "Brillantes Manaöl: +12 Mana/5 s, +25 Heilung" },
+        { 18262, "Elementarwetzstein: +2 % Krit" },
+        { 12404, "Verdichteter Wetzstein: +8 Schaden" },
+        { 12643, "Verdichteter Gewichtsstein: +8 Schaden" },
+        { 15993, "Thoriumgranate" },
+        { 18641, "Dichtes Dynamit" },
+        { 10646, "Goblin-Pioniersprengladung" },
+        { 16005, "Dunkeleisenbombe" },
+        { 14530, "Schwerer Runenstoffverband" },
+    } },
+    { key = "p_food", product = true, name = "Buff-Essen", desc = "ein Essen-Buff gleichzeitig", items = {
+        { 21023, "Dirges Chimaerokkoteletts: +25 Ausdauer" },
+        { 250068, "Herzhafter Schildkröteneintopf (neu): Ausdauer" },
+        { 250065, "Pikante Hirschfrikadelle (neu): Stärke" },
+        { 250071, "Dampfendes Hirschsteak (neu): Stärke" },
+        { 250070, "Bärenbruscitti (neu): Stärke" },
+        { 250072, "Swiftstrike-Steak (neu): Beweglichkeit" },
+        { 250069, "Flank au Poivre (neu): Beweglichkeit" },
+        { 250066, "Soaring Pamplona (neu): Intelligenz" },
+        { 250067, "Bat Hachee (neu): Intelligenz" },
+        { 250076, "Raptor-Rouladen (neu): Intelligenz" },
+        { 250075, "Prähistorischer Raptor (neu): Intelligenz" },
+        { 250077, "Zweifach gewürzte Raptorscheibe (neu)" },
+        { 286152, "Gepanzerter Panzerfisch (neu): +Rüstung" },
+        { 13934, "Machtfischsteak: +40 Angriffskraft" },
+        { 13932, "Gedünsteter Sonnenschuppenlachs" },
+        { 13935, "Gebackener Lachs" },
+        { 13928, "Gegrillter Tintenfisch: +1 % Krit" },
+        { 13929, "Scharfer geräucherter Barsch" },
+        { 13931, "Nachtflossensuppe: Mana/5 s" },
+        { 21217, "Weisenfisch Supreme: Mana/5 s" },
+        { 18254, "Runn-Tum-Knollenüberraschung: +10 Intelligenz" },
+        { 12218, "Monsteromelett" },
+        { 18045, "Zartes Wolfsteak" },
+        { 13933, "Hummereintopf" },
+    } },
+    { key = "p_drop", product = true, name = "Drops (Juju & Co.)", desc = "nicht herstellbar, aber handelbar", items = {
+        { 12451, "Kraft des Juju: +30 Stärke" },
+        { 12460, "Macht des Juju: +40 Angriffskraft" },
+        { 12820, "Feuerwasser der Winterfelle: +35 Angriffskraft" },
+        { 8410, "R.O.I.D.S.: +25 Stärke" },
     } },
 }
 
@@ -142,7 +254,7 @@ function P.Open()
     local f = P.f
     if not f then
         f = T.Window("CBASGuardPreset")
-        f:SetSize(460, 420)
+        f:SetSize(760, 560)
         f:SetPoint("CENTER")
         f:SetFrameStrata("DIALOG")
         f:SetMovable(true)
@@ -150,24 +262,31 @@ function P.Open()
         f:RegisterForDrag("LeftButton")
         f:SetScript("OnDragStart", f.StartMoving)
         f:SetScript("OnDragStop", f.StopMovingOrSizing)
-        if f.title and f.title.SetText then f.title:SetText("Preset: Raid-Mats") end
+        if f.title and f.title.SetText then f.title:SetText("Preset: Raid-Consumables") end
         local intro = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         intro:SetPoint("TOPLEFT", 16, -32)
-        intro:SetWidth(428)
+        intro:SetWidth(728)
         intro:SetJustifyH("LEFT")
-        intro:SetText("Alle handelbaren Materialien für raidrelevante Consumables in WoW Forever: Natur-Fläschchen und klassische Fläschchen, "
-            .. "Elixiere, Tränke (auch Schutztränke für Onyxia), Öle, Wetzsteine, Sprengstoff, Verbände und Buff-Essen. "
+        intro:SetText("Links alle handelbaren Materialien, rechts die fertigen Raid-Consumables selbst – Fläschchen (auch die neuen Natur-Fläschchen), "
+            .. "Elixiere, Tränke inkl. Schutztränke, Öle, Steine, Sprengstoff, Buff-Essen und Drops wie Juju. Gruppen einzeln an/aus. "
             .. T.HEX.dim .. "Händlerware wie Phiolen und Gewürze fehlt.|r")
         f.toggles = {}
-        local y = -96
+        local ys = { [false] = -112, [true] = -112 }
+        for _, d in ipairs({ { false, "MATERIALIEN" }, { true, "ENDPRODUKTE (fertige Consumables)" } }) do
+            local h = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            h:SetPoint("TOPLEFT", d[1] and 384 or 18, -92)
+            h:SetText(d[2])
+        end
         for i, g in ipairs(P.GROUPS) do
-            local cb = T.Toggle(f, string.format("%s (%d)", g.name, #g.items), g.desc, function() P.Refresh() end, 420)
-            cb:SetPoint("TOPLEFT", 18, y)
+            local prod = g.product and true or false
+            local cb = T.Toggle(f, string.format("%s (%d)", g.name, #g.items), g.desc, function() P.Refresh() end, 350)
+            cb:SetPoint("TOPLEFT", prod and 384 or 18, ys[prod])
             cb:SetChecked(true)
             cb.key = g.key
             f.toggles[i] = cb
-            y = y - cb.rowHeight
+            ys[prod] = ys[prod] - cb.rowHeight
         end
+        local y = math.min(ys[false], ys[true])
         local l = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         l:SetPoint("TOPLEFT", 18, y - 8)
         l:SetText("Höchstpreis: Prozent vom Marktwert")
@@ -186,7 +305,7 @@ function P.Open()
         pl:SetText("%")
         f.info = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         f.info:SetPoint("TOPLEFT", 18, y - 36)
-        f.info:SetWidth(424)
+        f.info:SetWidth(724)
         f.info:SetJustifyH("LEFT")
         local add = T.Button(f, "In die Wache legen", 180, 26, "primary")
         add:SetPoint("BOTTOMLEFT", 16, 14)
@@ -195,7 +314,7 @@ function P.Open()
             if not pct or pct < 1 or pct > 200 then ns.Print("Preset: Prozent bitte zwischen 1 und 200.") return end
             F.db().settings.guardPresetPct = pct
             local a, k = P.Apply(keys, pct)
-            ns.Print(string.format("Preiswache: %d Raid-Mats eingetragen (Höchstpreis %d %% vom Marktwert)%s.", a, pct,
+            ns.Print(string.format("Preiswache: %d Raid-Einträge eingetragen (Höchstpreis %d %% vom Marktwert)%s.", a, pct,
                 k > 0 and (", " .. k .. " eigene Einträge unverändert") or ""))
             P.Refresh()
             if G.UI and G.UI.panel and G.UI.panel:IsVisible() then G.UI:Refresh() end
@@ -231,7 +350,7 @@ function P.Refresh()
     if not f then return end
     local n = P.Count(P.Keys())
     local pct = tonumber(f.pct:GetText()) or 60
-    f.info:SetText(string.format("%d Materialien ausgewählt · gekauft wird, was höchstens %d %% vom Marktwert kostet.\n"
+    f.info:SetText(string.format("%d Einträge ausgewählt · gekauft wird, was höchstens %d %% vom Marktwert kostet.\n"
         .. "Viele Einträge = eine Sniper-Runde dauert länger (grob 1 s je Gegenstand).%s", n, pct,
         P.Installed() > 0 and ("\nSchon in der Wache: " .. P.Installed() .. " Preset-Einträge (werden auf den neuen Prozentwert gesetzt).") or ""))
 end

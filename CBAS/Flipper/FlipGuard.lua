@@ -678,10 +678,10 @@ function UI:Create(p)
     save:SetPoint("TOPLEFT", 540, -89)
     save:SetScript("OnClick", function() self:Save() end)
     self.save = save
-    local pre = T.Button(p, "Preset: Raid-Mats ...", 150, 22, "quiet")
+    local pre = T.Button(p, "Preset: Raid ...", 120, 22, "quiet")
     pre:SetPoint("LEFT", save, "RIGHT", 10, 0)
     pre:SetScript("OnClick", function() if G.Preset then G.Preset.Open() end end)
-    T.Tip(pre, "Preset: Raid-Mats", "Alle Materialien für raidrelevante Consumables auf einmal in die Wache legen – Höchstpreis als Prozent vom Marktwert.")
+    T.Tip(pre, "Preset: Raid-Consumables", "Alle raidrelevanten Consumables und ihre Materialien auf einmal in die Wache legen – Gruppen wählbar, Höchstpreis als Prozent vom Marktwert.")
     self.preBtn = pre
     self.msg = FS(p, "GameFontDisableSmall")
     self.msg:SetPoint("TOPLEFT", 22, -116)

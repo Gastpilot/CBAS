@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.58.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.59.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -218,6 +218,13 @@ FLIPPER › PREISWACHE (seit 2.55.0, /crap wache)
   Gruppen an/aus, Höchstpreis als Prozent vom Marktwert (Standard 60 %).
   Eigene Einträge bleiben unverändert; "Preset entfernen" löscht nur die
   Preset-Einträge. Im Tooltip steht, wofür das Material gebraucht wird.
+  Seit 2.59.0 heißt der Knopf "Preset: Raid ..." und hat rechts zusätzlich
+  die ENDPRODUKTE: Fläschchen (inkl. Natur-Fläschchen), Elixiere (inkl.
+  der neuen Forever-Elixiere), Tränke (Heil/Mana, Schutz, Notfall, neue
+  Forever-Tränke), Öle/Steine/Sprengstoff/Verbände, Buff-Essen (inkl. der
+  neuen Forever-Rezepte) und Drops wie Juju - zusammen 157 Einträge.
+  Viele Einträge = lange Sniper-Runde (grob 1 s je Gegenstand): Gruppen,
+  die du nicht brauchst, abschalten.
   Prozent geht auch bei eigenen Einträgen: als Preis "60%" eingeben.
   Ohne Marktwert (TSM/Auctionator-Verlauf) bleibt ein Prozent-Eintrag
   inaktiv - einmal das AH scannen.
