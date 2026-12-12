@@ -1,5 +1,23 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.60.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.61.0 – Addon-Suite für WoW: Forever
 =====================================================
+
+MODULE (seit 2.61.0)
+CBAS besteht aus einem Kern und Modulen. Jedes Modul ist ein eigenes Addon und
+lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
+  CBAS              Kern (immer an): Fenster, Lage, Tracker, Inis, Chars,
+                    Layer, Einstellungen, Minimap-Knopf, /crap, Leistung,
+                    BG-Alarm. Sammelt weiter Gilden/Spieler (für alle Module).
+  CBAS_GScout       Gilden-Datenbank, Spieler/Gildenlose, Leistungskurve
+  CBAS_Geierwacht   Loot-Kontrolle und Can I have it
+  CBAS_Chat         Länderflaggen im Chat, Infos in der Gruppensuche
+  CBAS_Flipper      Auktionshaus: Flipper, Sniper, Preiswache, Gewinn, Kisten
+  CBAS_Mage         Mage-Dienste (nur Magier)
+  CBAS_Warri        Krieger: Tank, Fury, Overlay, Consumables
+  CBAS_Hunter       Jäger (braucht CBAS_Warri als Grundlage)
+  CBAS_PvP          Rang, Ehre, Field of Honor
+Deine Daten und Einstellungen liegen im Kern und bleiben erhalten, auch wenn
+ein Modul aus ist. /crap module zeigt, welche Module an sind. Ein Befehl für
+ein ausgeschaltetes Modul sagt dir, welches Addon du einschalten musst.
 
 AUFBAU DER SUITE (neu seit 2.25.0)
 - /crap öffnet das CBAS-Fenster. Links steht die Seitenleiste mit allen Modulen,
@@ -816,10 +834,11 @@ INSTALLATION
 0. Download (immer die neueste Version):
    https://github.com/Gastpilot/CBAS/releases/latest/download/CBAS.zip
    NICHT "Code > Download ZIP" auf GitHub (dann heißt der Ordner CBAS-main).
-1. Den Ordner "CBAS" nach
-   World of Warcraft\_retail_\Interface\AddOns\
-   kopieren (WoW Forever nutzt denselben AddOns-Ordner wie Retail).
-2. Im Charakterauswahl-Bildschirm unter "AddOns" "Craphunts Blacklisted Addon Suite" aktivieren.
+1. ALLE Ordner aus der Zip (CBAS und CBAS_...) nach
+   World of Warcraft\_forever_\Interface\AddOns\
+   kopieren. Danach liegen dort CBAS, CBAS_Flipper, CBAS_GScout usw.
+2. Im Charakterauswahl-Bildschirm unter "AddOns" "Craphunts Blacklisted Addon Suite" aktivieren
+   und die Module, die du willst (alles, was mit "CBAS -" beginnt).
    Falls es als "veraltet" markiert ist: "Veraltete AddOns laden" anhaken.
 3. Im Spiel: /crap (oder über das AddOn-Menü an der Minikarte).
 

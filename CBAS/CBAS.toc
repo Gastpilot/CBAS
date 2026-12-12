@@ -1,12 +1,11 @@
 ## Interface: 16001
 ## Title: |cff33ccffCraphunts Blacklisted Addon Suite|r
-## Notes: Gilden-Datenbank (GScout), Loot-Kontrolle (Geierwacht), Offspec fair bekommen (Can I have it), AH-Flipper und Chat-Flaggen. /crap
-## Notes-deDE: Gilden-Datenbank (GScout), Loot-Kontrolle (Geierwacht), Offspec fair bekommen (Can I have it), AH-Flipper und Chat-Flaggen. /crap
+## Notes: Kern: Fenster, Lage, Tracker, Inis, Chars, Layer, Einstellungen, Minimap. Module (CBAS_Flipper, CBAS_GScout ...) einzeln an-/abschaltbar. /crap
+## Notes-deDE: Kern: Fenster, Lage, Tracker, Inis, Chars, Layer, Einstellungen, Minimap. Module (CBAS_Flipper, CBAS_GScout ...) einzeln an-/abschaltbar. /crap
 ## X-Website: https://github.com/Gastpilot/CBAS
 ## Category: Craphunt
 ## Author: Craphunt
-## Version: 2.60.1
-## OptionalDeps: Auctionator, TradeSkillMaster
+## Version: 2.61.0
 ## SavedVariables: CBASDB, GildenScoutDB
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
 ## AddonCompartmentFunc: CBAS_OnCompartmentClick
@@ -26,49 +25,13 @@ UI\Home.lua
 UI\Tracker.lua
 UI\Chars.lua
 UI\Inis.lua
-GScout\GScoutUI.lua
-GScout\GuildChart.lua
-GScout\Unguilded.lua
-Geierwacht\Geierwacht.lua
-Geierwacht\GeierwachtUI.lua
-Geierwacht\CanIHave.lua
-Geierwacht\CanIHaveUI.lua
-Flipper\Flipper.lua
 ClaudeTips.lua
-Flipper\FlipChart.lua
-Flipper\FlipperUI.lua
-Flipper\FlipAuto.lua
-Flipper\FlipSnipe.lua
-Flipper\FlipGuard.lua
-Flipper\FlipPresets.lua
-Flipper\FlipProfit.lua
-Flipper\FlipStock.lua
-Flipper\Kisten.lua
 Core\Sync.lua
 Core\Inspect.lua
 Core\Layer.lua
 Core\Version.lua
-Chat\ChatFlags.lua
-Chat\LFGInfo.lua
+Core\Slash.lua
 Core\MobRep.lua
-Mage\Mage.lua
-Mage\MageUI.lua
-Tank\Tank.lua
-Tank\TankBiS.lua
-Tank\FuryLists.lua
-Tank\Enchants.lua
-Tank\Fury.lua
-Tank\Consumables.lua
-Tank\WarriUI.lua
-Tank\TankUI.lua
-Tank\FuryUI.lua
-Tank\TankHUD.lua
-Hunter\Hunter.lua
-Hunter\HunterLevel.lua
-Hunter\HunterBiS.lua
-Hunter\HunterUI.lua
-PvP\PvP.lua
-PvP\PvPUI.lua
 UI\Perf.lua
 UI\BGAlarm.lua
 UI\Standards.lua

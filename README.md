@@ -14,10 +14,27 @@ WoW-Forever-Addon (Midnight-Client, Interface 16001). Befehl im Spiel: `/crap`
 | Gruppensuche | CBAS-Infos zu jedem Suchergebnis (Blizzard & LFGForever): Sprache, Gilde, Leistung, Geier-Warnungen · Warn-Symbole direkt in der Ergebnisliste |
 | Einstellungen | nach Bereichen sortiert, Version & Download-Link · Minimap-Knopf |
 
+## Module (seit 2.61.0)
+CBAS ist in einen Kern und einzelne Addons aufgeteilt. Alle stecken in einer Zip; unter AddOns kann man abschalten, was man nicht braucht. Daten und Einstellungen liegen im Kern.
+
+| Addon | Inhalt |
+|---|---|
+| `CBAS` | Kern (immer an): Fenster, Lage, Tracker, Inis, Chars, Layer, Einstellungen, Minimap, `/crap`, Datensammlung |
+| `CBAS_GScout` | Gilden-Datenbank, Spieler/Gildenlose, Leistungskurve |
+| `CBAS_Geierwacht` | Loot-Kontrolle, Can I have it |
+| `CBAS_Chat` | Länderflaggen, Gruppensuche-Infos |
+| `CBAS_Flipper` | Flipper, Sniper, Preiswache, Gewinn, Kisten |
+| `CBAS_Mage` | Mage-Dienste |
+| `CBAS_Warri` | Krieger: Tank, Fury, Overlay, Consumables |
+| `CBAS_Hunter` | Jäger (braucht `CBAS_Warri`) |
+| `CBAS_PvP` | Rang, Ehre, Field of Honor |
+
+Module holen sich den Kern über die globale Tabelle `CBAS` (`local ns = _G.CBAS`) und stehen mit `## Dependencies: CBAS` in ihrer toc. Befehle für ausgeschaltete Module sagen, welches Addon fehlt (`/crap module`).
+
 ## Download & Installation
 1. **[⬇ CBAS.zip herunterladen](https://github.com/Gastpilot/CBAS/releases/latest/download/CBAS.zip)** (immer die neueste Version).
 2. Entpacken nach `World of Warcraft\_forever_\Interface\AddOns\`.
-   Danach muss es den Ordner `Interface\AddOns\CBAS` geben.
+   Danach gibt es dort `CBAS` und die Modul-Ordner `CBAS_Flipper`, `CBAS_GScout` usw.
 3. WoW neu starten, im Spiel `/crap`.
 
 > ⚠️ Nicht „Code → Download ZIP“ benutzen. Dabei hängt GitHub „-main“ an den Ordnernamen, und WoW lädt das Addon dann nicht.
@@ -30,14 +47,11 @@ Ausführliche Anleitung: [CBAS/LIESMICH.txt](CBAS/LIESMICH.txt) · Alle Versione
 |---|---|
 | `CBAS/Core/` | Datenbank, Parser, Leistungswert, Austausch, Inspizieren, Layer, Version |
 | `CBAS/UI/` | Theme (Farben, Knöpfe, Schalter), Hauptfenster mit Seitenleiste, Einstellungen, Startseite Lage, Minimap-Knopf |
-| `CBAS/GScout/` | Gildenliste, Gildenlose, Leistungskurve |
-| `CBAS/Geierwacht/` | Loot-Prüfung und Can I have it |
-| `CBAS/Flipper/` | AH-Analyse, Autopilot, Sniper, Preiswache, Lager, Verlauf |
-| `CBAS/Chat/` | Länderflaggen, Gruppensuche-Infos |
-| `CBAS/Mage/` | Mage-Dienste: Kunden, Autopilot (sichere Taste für Zauber), Oberfläche |
+| `CBAS/Core/Slash.lua` | alle `/crap`-Befehle, prüft, ob das Modul an ist |
+| `CBAS_*/` | die Module, je ein eigenes Addon mit eigener toc |
 | `CBAS/Flags/`, `CBAS/Media/` | Bilder (erzeugt mit `tools/make_flags.py`, `tools/make_unicorn.py`) |
 
-Tests: `pip install lupa --break-system-packages`, dann `bash tests/run.sh`.
+Tests: `pip install lupa --break-system-packages`, dann `bash tests/run.sh`. Die Ladereihenfolge aller tocs steht in `tests/toc.py`; `test67` prüft den Kern allein und jede Kombination „alles außer einem Modul“.
 
 ## Grundregeln
 - **Leichtgewichtig:** Werte zwischenspeichern statt neu rechnen, Listen nur bei offenem Fenster und gedrosselt aufbauen, keine unbegrenzt wachsenden Tabellen, Aufräumen beim Einloggen.

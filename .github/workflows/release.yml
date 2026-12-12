@@ -1,5 +1,5 @@
 # Baut zu jedem veröffentlichten Release eine fertige CBAS.zip und hängt sie an.
-# In der Zip liegt direkt der Ordner "CBAS" - entpacken nach Interface\AddOns, fertig.
+# In der Zip liegen direkt die Ordner "CBAS" und "CBAS_..." (Module) - entpacken nach Interface\AddOns, fertig.
 # Von Hand nachholen: Actions > Release > "Run workflow" mit dem Tag (z.B. v2.19.2).
 name: Release
 
@@ -30,7 +30,7 @@ jobs:
         run: |
           TAG="${{ github.event.release.tag_name || inputs.tag }}"
           VERSION="${TAG#v}"
-          zip -r "CBAS.zip" CBAS -x "*.DS_Store"
+          zip -r "CBAS.zip" CBAS CBAS_* -x "*.DS_Store"
           cp CBAS.zip "CBAS-${VERSION}.zip"
       - name: Zip an das Release hängen (Beschreibung bleibt unverändert)
         uses: softprops/action-gh-release@v2

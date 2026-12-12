@@ -599,6 +599,16 @@ function Suite:Create()
         self.settingsAdded = true
         self:RegisterSettings()
     end
+    -- feste Reihenfolge der Hauptreiter (seit 2.61.0 melden sich Module aus eigenen Addons an)
+    local RANK = { home = 1, gscout = 2, geier = 3, flipper = 4, mage = 5, warri = 6, jaeger = 7, pvp = 8, perf = 9, settings = 99 }
+    local idx, byId0 = {}, {}
+    for i, m in ipairs(self.modules) do idx[m] = i; byId0[m.id] = m end
+    local function root(m) local r = m; local n = 0 while r.parent and byId0[r.parent] and n < 5 do r = byId0[r.parent]; n = n + 1 end return r end
+    table.sort(self.modules, function(a, b)
+        local ra, rb = RANK[root(a).id] or 50, RANK[root(b).id] or 50
+        if ra ~= rb then return ra < rb end
+        return idx[a] < idx[b]
+    end)
     self.byId = {}
     for _, mod in ipairs(self.modules) do self.byId[mod.id] = mod end
 

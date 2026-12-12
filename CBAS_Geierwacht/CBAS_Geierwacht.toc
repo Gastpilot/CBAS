@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: |cff33ccffCBAS|r - Geierwacht
+## Notes: Loot-Kontrolle (passt der Bedarf-Wurf zur Spec?) und Can I have it
+## Notes-deDE: Loot-Kontrolle (passt der Bedarf-Wurf zur Spec?) und Can I have it
+## Author: Craphunt
+## Version: 2.61.0
+## Category: Craphunt
+## Dependencies: CBAS
+## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
+
+Geierwacht.lua
+GeierwachtUI.lua
+CanIHave.lua
+CanIHaveUI.lua

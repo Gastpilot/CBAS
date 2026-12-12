@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cff33ccffCBAS|r - Chat & Gruppensuche
+## Notes: Länderflaggen im Chat und CBAS-Infos in der Gruppensuche
+## Notes-deDE: Länderflaggen im Chat und CBAS-Infos in der Gruppensuche
+## Author: Craphunt
+## Version: 2.61.0
+## Category: Craphunt
+## Dependencies: CBAS
+## OptionalDeps: LFGForever
+## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
+
+ChatFlags.lua
+LFGInfo.lua

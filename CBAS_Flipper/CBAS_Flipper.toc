@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: |cff33ccffCBAS|r - Flipper
+## Notes: Auktionshaus: Flips, Autopilot, Sniper, Preiswache, Gewinn, Kisten
+## Notes-deDE: Auktionshaus: Flips, Autopilot, Sniper, Preiswache, Gewinn, Kisten
+## Author: Craphunt
+## Version: 2.61.0
+## Category: Craphunt
+## Dependencies: CBAS
+## OptionalDeps: Auctionator, TradeSkillMaster
+## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
+
+Flipper.lua
+FlipChart.lua
+FlipperUI.lua
+FlipAuto.lua
+FlipSnipe.lua
+FlipGuard.lua
+FlipPresets.lua
+FlipProfit.lua
+FlipStock.lua
+Kisten.lua

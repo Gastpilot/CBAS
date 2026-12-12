@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cff33ccffCBAS|r - GScout
+## Notes: Gilden-Datenbank: Gilden finden, vergleichen, notieren · Spieler ohne Gilde · Leistungskurve
+## Notes-deDE: Gilden-Datenbank: Gilden finden, vergleichen, notieren · Spieler ohne Gilde · Leistungskurve
+## Author: Craphunt
+## Version: 2.61.0
+## Category: Craphunt
+## Dependencies: CBAS
+## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
+
+GScoutUI.lua
+GuildChart.lua
+Unguilded.lua

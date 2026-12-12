@@ -1,15 +1,15 @@
 <Bindings>
     <Binding name="CBAS_PILOT" header="CBAS" category="ADDONS">
-        CBAS.Flip.Pilot()
+        if CBAS.Flip then CBAS.Flip.Pilot() end
     </Binding>
     <Binding name="CBAS_FLIPSTEP" category="ADDONS">
-        CBAS.Flip.Step()
+        if CBAS.Flip then CBAS.Flip.Step() end
     </Binding>
     <Binding name="CBAS_FLIPSELL" category="ADDONS">
-        CBAS.Flip.Stock.Step()
+        if CBAS.Flip then CBAS.Flip.Stock.Step() end
     </Binding>
     <Binding name="CBAS_SNIPE" category="ADDONS">
-        CBAS.Flip.Snipe.Toggle()
+        if CBAS.Flip then CBAS.Flip.Snipe.Toggle() end
     </Binding>
     <Binding name="CBAS_TOGGLE" category="ADDONS">
         CBAS.Suite:Toggle()

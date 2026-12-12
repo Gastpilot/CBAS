@@ -164,7 +164,7 @@ local CATS = {
         end },
     },
     {
-        id = "chat", name = "Chat & Flaggen",
+        id = "chat", name = "Chat & Flaggen", need = "ChatFlags",
         { section = "Chat" },
         { build = function(page, y) return ns.ChatFlags and ns.ChatFlags.BuildSettings(page, y, CW) or y end },
     },
@@ -432,7 +432,7 @@ function Settings.Create(p)
     local oldW = Settings.widths
     Settings.widths = {}
     for _, cat in ipairs(CATS) do
-        if not Settings.TAB[cat.id] then
+        if not Settings.TAB[cat.id] and not (cat.need and not ns[cat.need]) then
             local b = ns.Suite.NavItem(p, cat.name, nil, true)
             b:SetWidth(CX - 40)
             b:SetPoint("TOPLEFT", 14, y)

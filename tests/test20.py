@@ -27,8 +27,9 @@ def client(with_addons=True):
         AUCTIONATOR_PRICE_DATABASE={__dbversion=6,["Treoninka Horde"]={["2589"]={m=8,h={[101]=9}},["14047"]={m=380,h={[100]=520,[101]=480,[102]=500}},["12359"]={m=900},["99999"]={m=1}}}
         ''')
     ns=lua.table()
-    for f in [l.strip() for l in open('CBAS/CBAS.toc') if l.strip().endswith('.lua')]:
-        lua.eval('function(ns,s,n) local c,e=load(s,n) if not c then error(e) end return c("CBAS",ns) end')(ns,open('CBAS/'+f.replace(chr(92),'/'),encoding='utf-8').read(),f)
+    import sys; sys.path.insert(0,'tests'); from toc import files as _tocfiles
+    for f in _tocfiles():
+        lua.eval('function(ns,s,n) local c,e=load(s,n) if not c then error(e) end return c("CBAS",ns) end')(ns,open(f,encoding='utf-8').read(),f)
     lua.eval('function(ns) for _,fr in ipairs(FRAMES) do if fr.h then fr.h(fr,"ADDON_LOADED","CBAS") end end for _,fr in ipairs(FRAMES) do if fr.h then fr.h(fr,"PLAYER_LOGIN") end end end')(ns)
     return lua, ns
 la,A=client()
