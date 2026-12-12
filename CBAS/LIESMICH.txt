@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.60.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.60.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 AUFBAU DER SUITE (neu seit 2.25.0)
@@ -714,6 +714,11 @@ FLIPPER › KISTEN: VORRATSKISTEN AUS UNDERMINE (seit 2.52.0, /crap kisten)
   Preise wie im Flipper (Händler, TSM/Auctionator). "Zurücksetzen" (2×).
 
 LAGE › INIS: BOSSE FÜR LORENHALL-REALS (seit 2.51.0, /crap inis)
+  SEIT 2.60.1: Nicht jeder Boss gibt wirklich Reals. CBAS schaut beim
+  Looten nach: Leiche eines heute frisch gelegten Bosses öffnen - liegt
+  kein Real drin, steht dort danach "keine", sonst die echte Menge (mit *
+  = selbst gesehen). Rechtsklick auf einen Boss setzt die Reals von Hand
+  (0, 1, 2, 3, zurück zur Liste). Am Cap (165) lernt CBAS keine Nullen.
   Jeder Dungeon-Boss ab Stufe 55 (außer Rare-Bossen) gibt einmal am Tag
   "Angelaufene Lorenhall-Reals" (Cap 165). Die Ansicht zeigt je Dungeon,
   welche Bosse du heute schon gelegt hast (Haken) und wie viele Reals noch

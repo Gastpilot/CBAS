@@ -152,6 +152,7 @@ function IN.db()
     t.chars = t.chars or {}
     t.names = t.names or {}            -- gelernte Bossnamen im Client (Schluessel -> Name)
     t.hide = t.hide                    -- Erledigte ausblenden
+    t.reals = t.reals or {}            -- [Boss] = { n, how = "gelernt"/"hand", t } - selbst gesehene/gesetzte Reals
     return t
 end
 
@@ -187,6 +188,75 @@ function IN.Name(b)
     return b.en
 end
 
+-- Reals eines Bosses: selbst gesehen oder von Hand gesetzt schlaegt die Liste
+function IN.Value(b)
+    local o = IN.db().reals[b.k]
+    if o and o.n then return o.n, o.how end
+    return b.n, b.n and "liste" or nil
+end
+
+-- Lernen beim Looten: Leiche eines heute frisch gelegten Bosses oeffnen -> liegen Reals drin?
+-- Quelle der Beute (GUID -> NPC-ID) sagt, von welchem Boss sie ist. Kein Real im Loot = 0.
+IN.fresh = {}                      -- [Boss] = GetTime() des Kills (nur heute neu abgehakte)
+function IN.StartLearn(b)
+    IN.fresh[b.k] = GetTime()
+end
+
+function IN.Learn(b, n)
+    local t = IN.db()
+    local old = IN.Value(b)
+    t.reals[b.k] = { n = n, how = "gelernt", t = time() }
+    if old ~= n then
+        ns.Print(string.format("Inis: %s gibt %s (selbst gesehen, vorher stand %s). Korrigiert.",
+            IN.Name(b), n == 0 and "keine Reals" or (n .. " Real" .. (n == 1 and "" or "s")), old and tostring(old) or "?"))
+    end
+    IN.Changed()
+end
+
+local function IsRealName(name)
+    local l = type(name) == "string" and name:lower()
+    return l and (l:find("undermine", 1, true) or l:find("lorenhall", 1, true)) and true or false
+end
+
+function IN.OnLoot()
+    if not next(IN.fresh) or not GetNumLootItems then return end
+    local q, max = IN.Reals()
+    local atCap = q and max and max > 0 and q >= max
+    local n = S(GetNumLootItems()) or 0
+    local found = {}                 -- [Boss-Schluessel] = Reals
+    for slot = 1, n do
+        local isReal = false
+        local okT, slotType = pcall(GetLootSlotType, slot)
+        local _, name, qty = GetLootSlotInfo(slot)
+        if (S(slotType) == 3 or (LOOT_SLOT_CURRENCY and S(slotType) == LOOT_SLOT_CURRENCY)) and IsRealName(S(name)) then isReal = true end
+        local src = { GetLootSourceInfo and GetLootSourceInfo(slot) }
+        for i = 1, #src, 2 do
+            local npc = IN.NpcID(src[i])
+            local b = npc and byNpc[npc]
+            if b and IN.fresh[b.k] then
+                found[b.k] = (found[b.k] or 0) + (isReal and (S(src[i + 1]) or S(qty) or 1) or 0)
+            end
+        end
+    end
+    for k, v in pairs(found) do
+        IN.fresh[k] = nil
+        if v > 0 or not atCap then IN.Learn(byKey[k], math.min(5, v)) end
+    end
+end
+
+-- von Hand: Rechtsklick schaltet 0 -> 1 -> 2 -> 3 -> Liste
+function IN.CycleValue(key)
+    local b = byKey[key]
+    if not b then return end
+    local t = IN.db()
+    local o = t.reals[b.k]
+    local cur = o and o.n
+    if cur == nil then t.reals[b.k] = { n = 0, how = "hand", t = time() }
+    elseif cur >= 3 then t.reals[b.k] = nil
+    else t.reals[b.k] = { n = cur + 1, how = "hand", t = time() } end
+    IN.Changed()
+end
+
 function IN.DoneAt(b, c)
     c = c or IN.Char()
     local e = c.k[b.k]
@@ -206,6 +276,7 @@ function IN.Mark(b, how)
     local c = IN.Char()
     if IN.DoneAt(b, c) then return false end
     c.k[b.k] = { t = time(), how = how or "auto" }
+    if how ~= "hand" then IN.StartLearn(b) end
     IN.Changed()
     return true
 end
@@ -297,11 +368,12 @@ function IN.Summary()
     for _, d in ipairs(IN.DUNGEONS) do
         local e = { d = d, total = 0, open = 0, n = 0, done = 0, unk = 0 }
         for _, b in ipairs(d.bosses) do
-            local v = b.n or 0
+            local bn = IN.Value(b)
+            local v = bn or 0
             e.n = e.n + 1
             e.total = e.total + v
             if IN.DoneAt(b, c) then e.done = e.done + 1; s.got = s.got + v
-            else e.open = e.open + v; if not b.n then e.unk = e.unk + 1 end end
+            else e.open = e.open + v; if not bn then e.unk = e.unk + 1 end end
         end
         s.total, s.open = s.total + e.total, s.open + e.open
         s.bosses, s.done = s.bosses + e.n, s.done + e.done
@@ -484,7 +556,12 @@ function UI:Row(c, j)
     r.n = FS(r, "GameFontHighlightSmall")
     r.n:SetPoint("RIGHT", -4, 0)
     r.n:SetJustifyH("RIGHT")
-    r:SetScript("OnClick", function(s) if s.b then IN.Toggle(s.b.k) end end)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r:SetScript("OnClick", function(s, btn)
+        if not s.b then return end
+        if btn == "RightButton" then IN.CycleValue(s.b.k) else IN.Toggle(s.b.k) end
+        if s:IsMouseOver() and s:GetScript("OnEnter") then s:GetScript("OnEnter")(s) end
+    end)
     r:SetScript("OnEnter", function(s)
         s.hl:SetVertexColor(1, 1, 1, 0.05)
         local b = s.b
@@ -493,7 +570,12 @@ function UI:Row(c, j)
         GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
         GameTooltip:SetText(IN.Name(b), 1, 1, 1)
         if IN.Name(b) ~= b.en then GameTooltip:AddLine(b.en, C.dim[1], C.dim[2], C.dim[3]) end
-        GameTooltip:AddDoubleLine("Reals", b.n and tostring(b.n) or "unbestätigt", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        local v, how = IN.Value(b)
+        local o = IN.db().reals[b.k]
+        local src = how == "gelernt" and ("selbst gesehen am " .. date("%d.%m.", o.t)) or (how == "hand" and "von dir gesetzt") or "laut Liste (Method.gg)"
+        GameTooltip:AddDoubleLine("Reals", (v and tostring(v) or "unbestätigt") .. " · " .. src, C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        if how ~= "liste" and b.n ~= v then GameTooltip:AddDoubleLine("Liste sagt", b.n and tostring(b.n) or "?", C.dim[1], C.dim[2], C.dim[3], C.dim[1], C.dim[2], C.dim[3]) end
+        GameTooltip:AddLine("Rechtsklick: Reals von Hand setzen (0, 1, 2, 3, zurück zur Liste)", C.dim[1], C.dim[2], C.dim[3], true)
         local t, how = IN.DoneAt(b)
         if t then
             GameTooltip:AddDoubleLine("Heute", "gelegt um " .. date("%H:%M", t) .. (how == "hand" and " (von Hand)" or ""), C.dim[1], C.dim[2], C.dim[3], C.ok[1], C.ok[2], C.ok[3])
@@ -598,7 +680,8 @@ function UI:Refresh()
                     r.name:SetText(IN.Name(b))
                 end
                 r.ic:SetSize(done and 12 or 6, done and 12 or 6)
-                r.n:SetText(b.n and ((done and Hx.dim or (b.n > 1 and Hx.accent or Hx.text)) .. "×" .. b.n .. "|r") or (Hx.dim .. "?|r"))
+                local bn, how = IN.Value(b)
+                r.n:SetText(bn and ((done and Hx.dim or (bn == 0 and Hx.dim) or (bn > 1 and Hx.accent or Hx.text)) .. (bn == 0 and "keine" or ("x" .. bn)) .. ((how == "gelernt" or how == "hand") and "*" or "") .. "|r") or (Hx.dim .. "?|r"))
                 r:Show()
             end
         end
@@ -625,7 +708,7 @@ ns.Suite:RegisterModule({
 -- Ereignisse (Kill-Erkennung nur in Instanzen)
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_LOGIN", "ENCOUNTER_END", "BOSS_KILL", "CURRENCY_DISPLAY_UPDATE", "PLAYER_ENTERING_WORLD" }) do
+for _, e in ipairs({ "PLAYER_LOGIN", "ENCOUNTER_END", "BOSS_KILL", "CURRENCY_DISPLAY_UPDATE", "PLAYER_ENTERING_WORLD", "LOOT_OPENED", "LOOT_READY" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_HEALTH", "target") end
@@ -641,6 +724,8 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5) if ns.Off(event) 
         IN.OnTargetDead()
     elseif event == "CURRENCY_DISPLAY_UPDATE" then
         if IN.UI.panel and IN.UI.panel:IsVisible() then IN.UI:Refresh() end
+    elseif event == "LOOT_OPENED" or event == "LOOT_READY" then
+        if IN.HereZone() then pcall(IN.OnLoot) end
     elseif event == "PLAYER_LOGIN" then
         IN.Cleanup()
     end
