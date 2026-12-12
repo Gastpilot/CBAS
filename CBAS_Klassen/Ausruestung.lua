@@ -1,17 +1,18 @@
 -- CBAS Klassen-Basis: Ausruestung - BiS-Listen-Mechanik und Upgrade-Suche (fuer alle Klassen)
 -- Die Listen selbst bringen die Klassen-Module mit (CBAS_Warri: WarriBiS.lua, CBAS_Hunter: HunterBiS.lua).
--- Quelle: Wowhead "Protection Warrior Tank Best in Slot Gear - WoW: Forever" (Riyani),
--- Phase 1 = Pre-Raid, Stand 22.11.2026 (Patch 1.60.1), eher defensiv ausgelegt.
+-- Jede Rolle meldet sich in TK.ROLES[rolle] an (Plaetze, Ausrichtungen, Bewertung, Texte) und ihre Listen in
+-- TK.BIS_ROLE[rolle]. Hier steht nichts Klassen-spezifisches.
 -- Raenge: 5 BiS, 4.5 Offensiv-BiS, 4 sehr gut, 3 gut, 2 Option.
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 
-TK.BIS_SOURCE = "Wowhead (Riyani), Phase 1 Pre-Raid, Stand 22.11.2026"
 TK.RANK = { [5] = "BiS", [4.5] = "Off-BiS", [4] = "Sehr gut", [3] = "Gut", [2] = "Option" }
--- weitere Rollen (z. B. Jaeger) melden sich hier an:
--- TK.ROLES[role] = { bis, slots, slotList, focus, focusOrder, focusKey, focusDefault, swap(fx, base, out, inn, sid),
---   skip(sid), ready(s), dollCap, src, listName, consCap, statOrder, capsText }
+-- Rollen melden sich hier an (CBAS_Warri: tank, fury; CBAS_Hunter: hunter):
+-- TK.ROLES[role] = { slots, slotList, focus, focusOrder, focusKey, focusDefault, swap(fx, base, out, inn, sid),
+--   base(base, s, L, o, focus), listGain(base, out, inn, sid), otherLists(), sync(), skip(sid), skipEnchant(sid),
+--   useful, ready(s), onFocus(key), projText(r), listLabel, dollCap, src, listName, consCap, statOrder, statsTitle,
+--   colKey, topText, capsText, source, class }
 TK.ROLES = TK.ROLES or {}
 TK.WHERE_X = TK.WHERE_X or {}
 
@@ -44,7 +45,7 @@ local W = {
     ["Quest: In Dreams"] = "Quest: In Dreams (Pestländer)",
     ["Quest: The Scarlet Oracle, Demetria"] = "Quest (Östliche Pestländer)",
     ["Avalanchion"] = "Azshara (Elite)",
-    -- Fury-Liste
+    -- weitere Fundorte
     ["Warder Stilgiss"] = "Schwarzfelstiefen", ["Hurley Blackbreath"] = "Schwarzfelstiefen",
     ["High Interrogator Gerstahn"] = "Schwarzfelstiefen", ["Blackrock Depths"] = "Schwarzfelstiefen",
     ["Pyroguard Emberseer"] = "Oberer Schwarzfels", ["Lord Valthalak"] = "Oberer Schwarzfels",
@@ -78,14 +79,14 @@ TK.SLOT_LIST = { [1] = "head", [2] = "neck", [3] = "shoulder", [15] = "back", [5
     [6] = "waist", [7] = "legs", [8] = "feet", [11] = "ring", [12] = "ring", [13] = "trinket", [14] = "trinket",
     [16] = "weapon", [17] = "shield", [18] = "ranged" }
 TK.PAIR = { [11] = 12, [12] = 11, [13] = 14, [14] = 13 }
-TK.SLOT_LISTS = TK.SLOT_LISTS or { tank = TK.SLOT_LIST }
--- Fury: Haupt- und Nebenhand duerfen dasselbe Teil vorschlagen (z. B. zwei Persuader)
+TK.SLOT_LISTS = TK.SLOT_LISTS or {}   -- Rollen mit eigener Platz->Liste-Zuordnung (sonst TK.SLOT_LIST)
 
 -- schneller Zugriff id -> Eintrag je Liste (erst bei Bedarf, damit spaeter angemeldete Rollen mitkommen)
 local byIdRole = {}
 function TK.ResetById(role) byIdRole[role] = nil end
 local function ById(role)
-    if role == "fury" and TK.SyncFury then TK.SyncFury() end
+    local R = TK.ROLES[role]
+    if R and R.sync then R.sync() end
     local b = byIdRole[role]
     if b then return b end
     b = {}
@@ -95,21 +96,6 @@ local function ById(role)
     end
     byIdRole[role] = b
     return b
-end
-
----------------------------------------------------------------------------
--- Tank-Punkte: gewichtete Werte eines Teils (Gewichte wie wow4ever "Tank Warrior",
--- Stand 19.11.2026; nur zum Vergleichen, keine Simulation)
----------------------------------------------------------------------------
-TK.WEIGHTS = { def = 1.5, dodge = 1.2, parry = 1.1, sta = 1, agi = 0.6, block = 0.6, str = 0.5, hit = 0.5,
-    bv = 0.3, armor = 0.06, exp = 0.5, crit = 0.3 }
-function TK.Score(st)
-    if not st then return nil end
-    local s, any = 0, false
-    for k, w in pairs(TK.WEIGHTS) do
-        if st[k] then s = s + st[k] * w; any = true end
-    end
-    return any and s or nil
 end
 
 local function IdOf(link)
@@ -134,11 +120,11 @@ local function NameOf(e)
 end
 TK.NameOf = NameOf
 
-local function CandScore(e)
+-- Werte eines Kandidaten; fehlen sie noch, beim Spiel anfragen
+local function CandStats(e)
     local st = TK.ItemStats("item:" .. e[2])
-    local sc = TK.Score(st)
-    if not sc then Ask(e[2]) end
-    return sc
+    if not (st and next(st)) then Ask(e[2]) end
+    return st
 end
 
 local function MyFaction()
@@ -151,116 +137,58 @@ TK.MyFaction = MyFaction
 
 -- Liste fuer einen Platz, ohne Teile der anderen Fraktion
 function TK.ListFor(key, role)
-    if role == "fury" and TK.SyncFury then TK.SyncFury() end
+    local R = TK.ROLES[role]
+    if R and R.sync then R.sync() end
     local fac, out = MyFaction(), {}
-    for _, e in ipairs((TK.BIS_ROLE[role or "tank"] or {})[key] or {}) do
+    for _, e in ipairs((TK.BIS_ROLE[role] or {})[key] or {}) do
         if not e[5] or not fac or e[5] == fac then out[#out + 1] = e end
     end
     return out
 end
 
--- Ausrichtung: "bal" ausgewogen (Standard), "surv" Ueberleben, "threat" Bedrohung, "wowhead" = Original-Reihenfolge
--- Gewichte je Einheit, wie GetItemStats/Tooltip sie liefert (Treffer/Waffenkunde in %, siehe TK.HIT_UNIT).
--- Verteidigung, Treffer und Waffenkunde zaehlen bis zum Cap voll, darueber nur noch wenig.
-TK.FOCUS = {
-    bal  = { name = "Ausgewogen", def = 2.0, defOver = 0.5, hit = 10, hitOver = 0, exp = 6, expOver = 2,
-             sta = 1.2, dodge = 1.0, parry = 0.9, block = 0.6, bv = 0.3, armor = 0.05, str = 0.6, agi = 0.7, crit = 0.5 },
-    surv = { name = "Überleben", def = 2.5, defOver = 1.0, hit = 3, hitOver = 0, exp = 1, expOver = 0.5,
-             sta = 1.5, dodge = 1.3, parry = 1.2, block = 0.8, bv = 0.4, armor = 0.08, str = 0.3, agi = 0.6, crit = 0.1 },
-    threat = { name = "Bedrohung", def = 1.2, defOver = 0.2, hit = 15, hitOver = 0, exp = 6, expOver = 0,
-             sta = 0.5, dodge = 0.4, parry = 0.4, block = 0.3, bv = 0.4, armor = 0.02, str = 1.0, agi = 0.8, crit = 1.0 },
-    wowhead = { name = "Wowhead" },
-}
-TK.FOCUS_ORDER = { "surv", "bal", "threat", "wowhead" }
+-- Ausrichtung je Rolle: TK.ROLES[rolle].focus (Tabelle), focusOrder, focusKey (Speicher), focusDefault.
+-- Eintraege mit list = true sind reine Listen-Reihenfolgen, toggle = true sind Schalter (keine Ausrichtung).
 TK.HIT_UNIT = 1     -- 1 Punkt "hit" auf dem Teil = 1 % (Forever: Treffer auf Ausruestung ist ein Prozentwert)
--- Fury: Listen-Modi "wowhead" / "wowtbc" (+ Schalter "real"), siehe Tank/FuryLists.lua
--- Treffer: bis zum Faehigkeiten-Cap (8 %) voll, darueber bis zum Auto-Angriff-Cap (27 %) noch etwas.
--- Seit 2.54.0 (Spielerwunsch): zwei Quellen statt "Caps zuerst" – Wowhead und wowtbc (Listen in Tank/FuryLists.lua).
--- "real" ist kein eigener Modus, sondern der Schalter "Realistisch" fuer die wowtbc-Liste.
-TK.FFOCUS = {
-    wowhead = { name = "Wowhead", list = true },
-    wowtbc  = { name = "wowtbc", list = true },
-    real    = { name = "Realistisch", toggle = true },
-}
-TK.FFOCUS_ORDER = { "wowhead", "wowtbc", "real" }
--- Fury-Gewichte (frueher "Caps zuerst"): nur noch fuer die Zahl "Gewinn" in den Listen-Modi
-TK.FURY_WEIGHTS = { hit = 25, hitWhite = 6, exp = 15, expOver = 0, wdps = 7, str = 1, ap = 0.5, agi = 0.8, crit = 15, sta = 0.1, armor = 0 }
 function TK.FocusTable(role)
     local R = TK.ROLES[role]
-    if R then return R.focus end
-    return role == "fury" and TK.FFOCUS or TK.FOCUS
+    return (R and R.focus) or {}
 end
 function TK.FocusOrder(role)
     local R = TK.ROLES[role]
-    if R then return R.focusOrder end
-    return role == "fury" and TK.FFOCUS_ORDER or TK.FOCUS_ORDER
+    return (R and R.focusOrder) or {}
 end
 function TK.Focus(role)
     local R = TK.ROLES[role]
-    if R then
-        local f = TK.db()[R.focusKey]
-        return R.focus[f] and f or R.focusDefault
-    end
-    if role == "fury" then
-        local f = TK.db().ffocus
-        return (f == "wowtbc") and "wowtbc" or "wowhead"
-    end
-    local f = TK.db().focus
-    return TK.FOCUS[f] and f or "bal"
+    if not R then return nil end
+    local f = TK.db()[R.focusKey]
+    return (R.focus[f] and not R.focus[f].toggle) and f or R.focusDefault
 end
 
--- Wert eines Stat-Satzes unter einer Ausrichtung, mit Caps (Gesamtwerte des Charakters)
-local function Capped(total, cap, w, wOver)
-    return w * math.min(total, cap) + wOver * math.max(0, total - cap)
+-- Wert bis zu einer Grenze voll, darueber mit eigenem Gewicht (fuer die swap-Funktionen der Rollen)
+function TK.Capped(total, cap, w, wOver)
+    return w * math.min(total, cap) + (wOver or 0) * math.max(0, total - cap)
 end
--- Unterschied, wenn "out" gegen "inn" getauscht wird
-function TK.SwapValue(fx, base, out, inn)
-    local function d(k) return (inn[k] or 0) - (out[k] or 0) end
-    local v = 0
-    for _, k in ipairs({ "sta", "dodge", "parry", "block", "bv", "armor", "str", "agi", "crit" }) do v = v + fx[k] * d(k) end
-    local dDef = d("def")
-    v = v + Capped(base.def + dDef, base.defCap, fx.def, fx.defOver) - Capped(base.def, base.defCap, fx.def, fx.defOver)
-    local dHit = d("hit") * TK.HIT_UNIT
-    v = v + Capped(base.hit + dHit, base.hitCap, fx.hit, fx.hitOver) - Capped(base.hit, base.hitCap, fx.hit, fx.hitOver)
-    local dExp = d("exp")
-    v = v + Capped(base.exp + dExp, base.expCap, fx.exp, fx.expOver) - Capped(base.exp, base.expCap, fx.exp, fx.expOver)
-    return v
-end
-
 local function HasStats(st) return st and next(st) ~= nil end
 
 -- je Platz:
---   rank   Rang des getragenen Teils in der Wowhead-Liste (-1 leer, 0 nicht gelistet)
+--   rank   Rang des getragenen Teils in der Liste der Rolle (-1 leer, 0 nicht gelistet)
 --   cand   Ziel. Wowhead: naechstbesseres Teil der Wowhead-Reihenfolge.
 --          Ueberleben/Ausgewogen/Bedrohung: das Listen-Teil mit dem groessten Gewinn bis zu deinen Caps.
 --   gain   Gewinn (Tank-Punkte der Ausrichtung) – nur aus echten Werten, sonst nil
 --   jump   Rang-Sprung (Sortierung, solange Werte fehlen)
--- Fury-Wert eines Tauschs (Treffer zweistufig: 8 % Faehigkeiten, 27 % weisse Schlaege)
-function TK.FurySwapValue(fx, base, out, inn)
-    local function d(k) return (inn[k] or 0) - (out[k] or 0) end
-    local v = 0
-    for _, k in ipairs({ "wdps", "str", "ap", "agi", "crit", "sta" }) do v = v + (fx[k] or 0) * d(k) end
-    local function H(t) return fx.hit * math.min(t, base.hitCap) + fx.hitWhite * math.max(0, math.min(t, base.whiteCap) - base.hitCap) end
-    local dHit = d("hit") * TK.HIT_UNIT
-    v = v + H(base.hit + dHit) - H(base.hit)
-    local dExp = d("exp")
-    v = v + Capped(base.exp + dExp, base.expCap, fx.exp, fx.expOver) - Capped(base.exp, base.expCap, fx.exp, fx.expOver)
-    return v
-end
-
 function TK.Upgrades(focus, role)
-    role = role or "tank"
+    local R = TK.ROLES[role]
     focus = focus or TK.Focus(role)
     local fx = TK.FocusTable(role)[focus]
     local byId = ById(role)
-    local R = TK.ROLES[role]
-    local slotList = (R and R.slotList) or TK.SLOT_LISTS[role]
+    local slotList = (R and R.slotList) or TK.SLOT_LISTS[role] or TK.SLOT_LIST
     local s = TK.Stats()
     local L = TK.TargetLevel(s)
     local o = TK.Offense(L, s.level)
-    local base = { def = s.def, defCap = 5 * L + 125, hit = s.hit, hitCap = o.miss, exp = s.exp,
-        expCap = (focus == "threat") and o.parry or o.dodge, whiteCap = o.miss + 19 }
-    local swap = (R and R.swap) or (role == "fury" and TK.FurySwapValue or TK.SwapValue)
+    -- Grenzen fuer die Bewertung: allgemein Treffer/Waffenkunde; die Rolle kann eigene setzen (z. B. Verteidigung)
+    local base = { def = s.def, hit = s.hit, hitCap = o.miss, exp = s.exp, expCap = o.dodge, whiteCap = o.miss + 19 }
+    if R and R.base then R.base(base, s, L, o, focus) end
+    local swap = R and R.swap
     local res = {}
     local worn = {}
     for sid in pairs(slotList) do
@@ -279,10 +207,10 @@ function TK.Upgrades(focus, role)
         local w = worn[sid]
         local cur = w.id and (byId[key] or {})[w.id]
         local r = { slot = sid, key = key, link = w.link, id = w.id, cur = cur, rank = cur and cur[1] or (w.id and 0 or -1), focus = focus, role = role }
-        -- Fury: getragenes Teil fehlt in der gewaehlten Liste (z. B. Epic in "Realistisch")? Dann gilt sein Rang
-        -- aus den anderen Fury-Listen – so wird nie ein schwaecheres Teil als Ziel vorgeschlagen.
-        if role == "fury" and r.rank == 0 and TK.FURY_LISTS then
-            for _, L2 in pairs(TK.FURY_LISTS) do
+        -- getragenes Teil fehlt in der gewaehlten Liste (z. B. Epic in "Realistisch")? Dann gilt sein Rang
+        -- aus den anderen Listen der Rolle – so wird nie ein schwaecheres Teil als Ziel vorgeschlagen.
+        if r.rank == 0 and R and R.otherLists then
+            for _, L2 in pairs(R.otherLists()) do
                 for _, e in ipairs(L2[key] or {}) do
                     if e[2] == w.id and e[1] > r.rank then r.rank = e[1]; r.otherList = true end
                 end
@@ -290,31 +218,22 @@ function TK.Upgrades(focus, role)
         end
         local curSt = w.link and TK.ItemStats(w.link) or {}
         local curKnown = not w.link or HasStats(curSt)
-        r.curScore = w.link and TK.Score(curSt) or 0
         local partner = TK.PAIR[sid]
         local function free(e)
             local id = e[2]
             return not ((partner and worn[partner].id == id) or taken[key .. id]) and id ~= w.id
         end
-        if focus == "wowhead" or (fx and fx.list) then
+        if fx and fx.list then
             for _, e in ipairs(list) do
                 if free(e) and e[1] > r.rank then r.cand = e; break end
             end
-            if r.cand and role == "fury" then
-                -- Fury: Gewinn mit Fury-Gewichten bis zu den Caps (nicht mit Tank-Punkten)
-                local st = TK.ItemStats("item:" .. r.cand[2])
-                if HasStats(st) and curKnown then
-                    local g = TK.FurySwapValue(TK.FURY_WEIGHTS, base, curSt, st)
-                    if g > 0 then r.gain, r.exact = g, true else r.odd = true end
+            -- Gewinn in der Listen-Reihenfolge: rechnet die Rolle selbst (R.listGain), sonst nur Rang
+            if r.cand then
+                local st = CandStats(r.cand)
+                if R and R.listGain and HasStats(st) and curKnown then
+                    local g = R.listGain(base, curSt, st, sid)
+                    if g and g > 0 then r.gain, r.exact = g, true elseif g then r.odd = true end
                     r.candStats, r.curStats = st, curSt
-                else
-                    CandScore(r.cand)
-                end
-            elseif r.cand then
-                local cs = CandScore(r.cand)
-                if cs and r.curScore and curKnown then
-                    local g = cs - r.curScore
-                    if g > 0 then r.gain, r.exact = g, true else r.odd = true end
                 end
             end
         else
@@ -323,12 +242,12 @@ function TK.Upgrades(focus, role)
             for _, e in ipairs(list) do
                 if free(e) then
                     local st = TK.ItemStats("item:" .. e[2])
-                    if HasStats(st) and curKnown then
+                    if HasStats(st) and curKnown and swap then
                         local v = swap(fx, base, curSt, st, sid) + e[1] * 0.01   -- Gleichstand: Wowhead-Rang
                         if v > bestV then best, bestV = e, v end
                     else
                         missing = true
-                        CandScore(e)
+                        CandStats(e)
                     end
                 end
             end
@@ -359,7 +278,7 @@ end
 -- Caps, wenn du alle Ziele holst (nur Ziele mit bekannten Werten)
 function TK.Projection(res)
     local base = res._base
-    local def, hit, exp, n = base.def, base.hit, base.exp, 0
+    local def, hit, exp, n = base.def or 0, base.hit, base.exp, 0
     for sid, r in pairs(res) do
         if type(sid) == "number" and r.cand and r.exact then
             local inn = r.candStats or TK.ItemStats("item:" .. r.cand[2])
@@ -370,7 +289,7 @@ function TK.Projection(res)
             n = n + 1
         end
     end
-    return { def = def, defCap = base.defCap, hit = hit, hitCap = base.hitCap, exp = exp, expCap = base.expCap, n = n,
+    return { def = def or 0, defCap = base.defCap, hit = hit, hitCap = base.hitCap, exp = exp, expCap = base.expCap, n = n,
         def0 = base.def, hit0 = base.hit, exp0 = base.exp, whiteCap = base.whiteCap, role = res._role }
 end
 
@@ -407,7 +326,7 @@ function TK.UpgradePlan(focus, role)
         return a.jump > b.jump
     end)
     return { res = res, order = order, bis = nBis, good = nGood, all = nAll, ups = ups, places = pl,
-        proj = TK.Projection(res), focus = res[1] and res[1].focus or TK.Focus(role), role = role or "tank" }
+        proj = TK.Projection(res), focus = res[1] and res[1].focus or TK.Focus(role), role = role }
 end
 
 -- Rang-Sprung als Text (wenn noch keine Werte da sind)
@@ -418,10 +337,10 @@ end
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 local pend
-ns.TimeFrame(ev, "TankBiS")
+ns.TimeFrame(ev, "KlassenBiS")
 ev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end
     if pend then return end
     pend = true
-    local function go() pend = nil; if TK.UI and TK.UI.Changed then TK.UI.Changed() end end
-    if C_Timer and C_Timer.After then ns.After("TankBiS", 0.5, go) else go() end
+    local function go() pend = nil; TK.Changed() end
+    if C_Timer and C_Timer.After then ns.After("KlassenBiS", 0.5, go) else go() end
 end)

@@ -1,12 +1,17 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.62.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.63.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
 CBAS besteht aus einem Kern und Modulen. Jedes Modul ist ein eigenes Addon und
 lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
-  CBAS              Kern (immer an): Fenster, Lage, Tracker, Inis, Chars,
-                    Layer, Einstellungen, Minimap-Knopf, /crap, Leistung,
-                    BG-Alarm. Sammelt weiter Gilden/Spieler (für alle Module).
+  CBAS              Kern (immer an): Fenster, Layer, Einstellungen,
+                    Minimap-Knopf, /crap, BG-Alarm. Sammelt weiter
+                    Gilden/Spieler (für alle Module).
+  CBAS_Lage         Lage (Startseite) mit Tracker, Twinks und Inis
+                    (Lorenhall-Reals). Seit 2.63.0 eigenes Modul: jedes andere
+                    Modul meldet seine Zeile selbst an (Gruppe, AH, Kunden,
+                    Warri, Jäger, PvP, Gilden ...). Ist ein Modul aus, fehlt nur
+                    seine Zeile.
   CBAS_GScout       Gilden-Datenbank, Spieler/Gildenlose, Leistungskurve
   CBAS_Geierwacht   Loot-Kontrolle und Can I have it
   CBAS_Chat         Länderflaggen im Chat, Infos in der Gruppensuche
@@ -15,14 +20,18 @@ lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
   CBAS_Klassen      Klassen-Basis (seit 2.62.0): Werte, Skillung, BiS-Mechanik,
                     Ausrüstungs- und Dashboard-Bausteine, Consumables,
                     Verzauberungen. Zeigt allein nichts an - die Klassen-
-                    Module bauen darauf auf.
+                    Module bauen darauf auf. Seit 2.63.0 steht darin nichts
+                    Klassen-spezifisches mehr: Krieger-Teile (Kampftafel,
+                    Tank-Punkte, Haltung, Talente) liegen in CBAS_Warri.
   CBAS_Warri        Krieger: Tank, Fury, Kampftafel, Overlay, Pre-BiS-Listen
   CBAS_Hunter       Jäger: Dashboard, Leveln, Tipps, Pre-BiS-Liste
   Warri und Jäger brauchen nur CBAS_Klassen, nicht einander. Eine neue Klasse
   oder Spec bringt nur ihre eigene Liste und Ansicht mit.
   CBAS_PvP          Rang, Ehre, Field of Honor
+  CBAS_Leistung     Welche Addons das Spiel bremsen (seit 2.63.0 eigenes Modul)
 Deine Daten und Einstellungen liegen im Kern und bleiben erhalten, auch wenn
-ein Modul aus ist. /crap module zeigt, welche Module an sind. Ein Befehl für
+ein Modul aus ist. /crap module zeigt, welche Module an sind, ebenso der
+Tooltip des Minimap-Knopfs (grüner Haken = an). Ein Befehl für
 ein ausgeschaltetes Modul sagt dir, welches Addon du einschalten musst.
 
 AUFBAU DER SUITE (neu seit 2.25.0)

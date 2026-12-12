@@ -1,13 +1,9 @@
 -- CBAS Klassen-Basis: Dashboard-Bausteine (Upgrades, Wohin?, Ausruestungs-Puppe, Bereit?, Consumables),
 -- Skillungs-Erkennung, Rang-Farben. Die Klassen-Dashboards (Warri, Jaeger) bauen darauf auf.
--- (frueher Teil von Warri: Dashboard)
--- Oben: Charakter-Streifen (Spec, Rolle jetzt, Pre-BiS-Fortschritt als 17 Felder).
--- Links: Tank-Karte (Verteidigungs-Balken, Kampftafel, drei Kennzahlen),
---        drei Upgrade-Kacheln, "Wohin?" = Fundorte nach Gewinn.
--- Rechts: Ausruestungs-Puppe (Symbole mit Rang-Rahmen) und die Fury-Karte.
+-- Alles Klassen-spezifische (Texte, Bewertung, Bereit?-Liste) kommt aus TK.ROLES[rolle].
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 local S = ns.S
 local D = {}
 TK.Dash = D
@@ -29,11 +25,13 @@ function TK.RankText(rank)
     return TK.RANK[rank] or "?"
 end
 
--- Ausrichtungs-Schalter (Ueberleben | Ausgewogen | Bedrohung), gemeinsam fuer Dashboard und Ausruestung
+-- Ausrichtungs-Schalter je Rolle (Eintraege aus TK.ROLES[rolle].focus), gemeinsam fuer Dashboard und Ausruestung.
+-- Eintrag: { name, tip, toggle = true (Schalter statt Ausrichtung), active = function(db) }.
+-- Klick: R.onFocus(key, db) wenn vorhanden, sonst db[R.focusKey] = key.
 local focusSets = {}
 function TK.FocusButtons(parent, x, y, w, role)
     local T = ns.T
-    local set = { role = role or "tank" }
+    local set = { role = role }
     w = w or 76
     local FT = TK.FocusTable(role)
     for i, key in ipairs(TK.FocusOrder(role)) do
@@ -42,23 +40,12 @@ function TK.FocusButtons(parent, x, y, w, role)
         b.key = key
         b:SetScript("OnClick", function()
             local R = TK.ROLES[role]
-            if R then TK.db()[R.focusKey] = key
-            elseif role == "fury" and FT[key].toggle then
-                -- Schalter "Realistisch": gilt fuer die wowtbc-Liste (Wowhead hat keine realistische Liste)
-                local db = TK.db()
-                if db.ffocus ~= "wowtbc" then db.ffocus = "wowtbc"; db.fReal = true else db.fReal = not db.fReal end
-            elseif role == "fury" then TK.db().ffocus = key else TK.db().focus = key end
+            if not R then return end
+            if R.onFocus then R.onFocus(key, TK.db()) else TK.db()[R.focusKey] = key end
             TK.Dirty()
-            if TK.UI and TK.UI.Changed then TK.UI.Changed() end
+            TK.Changed()
         end)
-        local tip = FT[key].tip or (role == "fury" and key == "wowhead") and "Liste von Wowhead (Babyhoof, Stand 05.12.2026): BiS / Great / Good / Option. Wowhead hat nur diese eine Liste."
-            or (role == "fury" and key == "wowtbc") and "Liste von wowtbc.gg (Pre-Raid, gesimmt): absolutes BiS mit allen Alternativen. Ohne Ranked-PvP und epische BoE-Weltdrops."
-            or (role == "fury" and key == "real") and "Realistische wowtbc-Liste: zusätzlich ohne alle Epics und BoE-Weltdrops. Nochmal klicken = zurück zur absoluten Liste."
-            or (key == "wowhead") and "Genau die Reihenfolge der Wowhead-Liste, ohne CBAS-Bewertung (eher Bedrohung, z. B. Lionheart Helm)."
-            or (key == "threat") and "Treffer bis zum Cap und Waffenkunde bis keine Paraden mehr zählen am meisten, dazu Stärke und Krit. Verteidigung bis krit-immun zählt weiter. Nur Teile aus der Wowhead-Liste."
-            or (key == "bal") and "Erst die Caps: Verteidigung bis krit-immun und Treffer bis zum Cap zählen voll, darüber kaum. Danach Ausdauer und Vermeidung. Nur Teile aus der Wowhead-Liste."
-            or "Verteidigung, Ausdauer, Ausweichen, Parieren, Blocken zählen am meisten; Treffer nur bis zum Cap. Nur Teile aus der Wowhead-Liste."
-        T.Tip(b, FT[key].name, tip)
+        T.Tip(b, FT[key].name, FT[key].tip or "")
         set[#set + 1] = b
     end
     focusSets[#focusSets + 1] = set
@@ -67,21 +54,15 @@ end
 function TK.FocusRefresh()
     for _, set in ipairs(focusSets) do
         local f = TK.Focus(set.role)
+        local FT = TK.FocusTable(set.role)
         for _, b in ipairs(set) do
-            if b.key == "real" and set.role == "fury" then
-                ns.T.SetActive(b, f == "wowtbc" and TK.db().fReal and true or false)
-            else
-                ns.T.SetActive(b, b.key == f)
-            end
+            local e = FT[b.key]
+            if e and e.active then ns.T.SetActive(b, e.active(TK.db(), f) and true or false)
+            else ns.T.SetActive(b, b.key == f) end
         end
     end
 end
--- Kurzname der aktuellen Fury-Liste (Dashboard, Tabellen-Kopf)
-function TK.FuryListName()
-    local k = TK.FuryListKey and TK.FuryListKey() or "wowhead"
-    return (k == "wowtbcR" and "wowtbc realistisch") or (k == "wowtbc" and "wowtbc absolut") or "Wowhead 05.12."
-end
--- "mit allen Zielen": Verteidigung und Treffer nach dem Tausch
+-- "mit allen Zielen": Werte nach dem Tausch. Die Rolle waehlt die Teile (R.projParts), Standard: Treffer.
 function TK.ProjText(pj)
     local Hx = ns.T.HEX
     local ok = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t"
@@ -90,13 +71,23 @@ function TK.ProjText(pj)
         local f = pct and function(v) return TK.Pct(v) end or TK.Num
         return name .. " " .. f(now) .. Hx.dim .. " › |r" .. f(after) .. Hx.dim .. "/" .. f(cap) .. "|r " .. (after >= cap - 0.001 and ok or no)
     end
-    if pj.role and TK.ROLES[pj.role] then
-        return Hx.dim .. "Mit allen Zielen (" .. pj.n .. "):|r  " .. part("Treffer", pj.hit0, pj.hit, pj.hitCap, true)
+    local R = pj.role and TK.ROLES[pj.role]
+    local parts = (R and R.projParts) or { "hit" }
+    local out = {}
+    for _, k in ipairs(parts) do
+        if k == "def" and pj.defCap then out[#out + 1] = part("Verteidigung", pj.def0, pj.def, pj.defCap)
+        elseif k == "hit" then out[#out + 1] = part("Treffer", pj.hit0, pj.hit, pj.hitCap, true)
+        elseif k == "exp" then out[#out + 1] = part("Waffenkunde", pj.exp0, pj.exp, pj.expCap, true) end
     end
-    if pj.role == "fury" then
-        return Hx.dim .. "Mit allen Zielen (" .. pj.n .. "):|r  " .. part("Treffer", pj.hit0, pj.hit, pj.hitCap, true) .. "   " .. part("Waffenkunde", pj.exp0, pj.exp, pj.expCap, true)
-    end
-    return Hx.dim .. "Mit allen Zielen (" .. pj.n .. "):|r  " .. part("Verteidigung", pj.def0, pj.def, pj.defCap) .. "   " .. part("Treffer", pj.hit0, pj.hit, pj.hitCap, true)
+    return Hx.dim .. "Mit allen Zielen (" .. pj.n .. "):|r  " .. table.concat(out, "   ")
+end
+
+-- Listener fuer Aenderungen an Ausruestung/Ausrichtung: TK.OnChanged(fn) (Dashboards der Klassen)
+local changed = {}
+function TK.OnChanged(fn) changed[#changed + 1] = fn end
+function TK.Changed()
+    if TK.UI and TK.UI.Changed then TK.UI.Changed() end
+    for _, fn in ipairs(changed) do pcall(fn) end
 end
 
 local function Hex(c) return string.format("|cff%02x%02x%02x", math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255)) end
@@ -146,16 +137,14 @@ local function Bar(p, w, h)
     return f
 end
 
--- Skillung der AKTIVEN Talentgruppe. Mehrere Wege, weil der Forever-Client (Midnight-Basis)
--- nicht alle alten Classic-Funktionen hat:
---   1. Spezialisierung (GetSpecialization / C_SpecializationInfo) -> Rolle TANK/DAMAGER
---   2. Classic-Talentbaeume (GetTalentTabInfo: Punkte je Baum)
---   3. Punkte aus den Einzeltalenten (GetTalentInfo) je Baum
---   4. gelernte Kern-Faehigkeit: Schildschlag (Schutz), Blutdurst (Furor), Toedlicher Stoss (Waffen)
--- Krieger-Baeume: 1 Waffen, 2 Furor, 3 Schutz.
-local TREE_DE = { "Waffen", "Furor", "Schutz" }
-local SPEC_ID = { [71] = 1, [72] = 2, [73] = 3 }
-local CORE = { { 23922, 3 }, { 23881, 2 }, { 12294, 1 } }    -- Schildschlag, Blutdurst, Toedlicher Stoss
+-- Skillung der AKTIVEN Talentgruppe. Jede Klasse meldet ihre Baeume an:
+-- TK.CLASS_SPECS[KLASSE] = { trees = { "Name1", "Name2", "Name3" }, specIds = { [id] = baum },
+--   core = { { Zauber-ID, baum }, ... }, names = { { { "wort", ... }, baum }, ... }, role = function(baum, specRole) }
+-- Mehrere Wege, weil der Forever-Client (Midnight-Basis) nicht alle alten Classic-Funktionen hat:
+--   1. Classic-Talentbaeume (GetTalentTabInfo: Punkte je Baum), Ersatz: Punkte der Einzeltalente
+--   2. Spezialisierung (GetSpecialization / C_SpecializationInfo) -> Rolle TANK/DAMAGER/HEALER
+--   3. gelernte Kern-Faehigkeit der Klasse
+TK.CLASS_SPECS = TK.CLASS_SPECS or {}
 local specCache, specT = nil, -99
 
 local function call(f, ...)
@@ -166,6 +155,19 @@ local function call(f, ...)
     return r
 end
 
+function TK.ClassFile()
+    local r = call(UnitClass, "player")
+    return r and S(r[2]) or nil
+end
+local function Def()
+    local c = TK.ClassFile()
+    return c and TK.CLASS_SPECS[c] or nil
+end
+local function RoleOf(def, tree, specRole)
+    if def.role then return def.role(tree, specRole) end
+    return nil
+end
+
 local function Group()
     local g = call(GetActiveTalentGroup)
     if not g and C_SpecializationInfo then g = call(C_SpecializationInfo.GetActiveSpecGroup) end
@@ -173,7 +175,7 @@ local function Group()
     return type(g) == "number" and g or nil
 end
 
-local function FromSpecialization()
+local function FromSpecialization(def)
     local idx = call(GetSpecialization)
     local getInfo = GetSpecializationInfo
     if (not idx or not idx[1]) and C_SpecializationInfo then
@@ -186,13 +188,13 @@ local function FromSpecialization()
     if not info then return nil end
     local id, name, role = S(info[1]), S(info[2]), nil
     for j = 3, #info do local v = S(info[j]); if v == "TANK" or v == "DAMAGER" or v == "HEALER" then role = v end end
-    local tree = SPEC_ID[id] or (role == "TANK" and 3) or nil
-    if not tree and role ~= "TANK" then tree = idx <= 3 and idx or nil end
-    return { main = type(name) == "string" and name or TREE_DE[tree or 1], idx = tree or idx,
-        role = (role == "TANK" or tree == 3) and "tank" or "fury", points = nil, src = "Spezialisierung" }
+    local tree = (def.specIds or {})[id]
+    if not tree then tree = idx <= #def.trees and idx or nil end
+    return { main = type(name) == "string" and name or def.trees[tree or 1], idx = tree or idx,
+        role = RoleOf(def, tree, role), points = nil, src = "Spezialisierung" }
 end
 
-local function FromTabs(group)
+local function FromTabs(def, group)
     local n = call(GetNumTalentTabs)
     n = n and S(n[1])
     if type(n) ~= "number" or n < 1 then return nil end
@@ -218,7 +220,7 @@ local function FromTabs(group)
             end
             if sum > 0 then pts = sum end
         end
-        trees[i] = { name = name or TREE_DE[i] or ("Baum " .. i), pts = pts or 0 }
+        trees[i] = { name = name or def.trees[i] or ("Baum " .. i), pts = pts or 0 }
         if (pts or 0) > 0 then any = true end
     end
     if not any then return nil end
@@ -226,20 +228,22 @@ local function FromTabs(group)
     for i, t in ipairs(trees) do if not best or t.pts > best.pts then best, bestI = t, i end end
     -- Baum am Namen erkennen (falls die Reihenfolge anders ist)
     local nm = best.name and best.name:lower() or ""
-    if nm:find("schutz", 1, true) or nm:find("protection", 1, true) then bestI = 3
-    elseif nm:find("furor", 1, true) or nm:find("fury", 1, true) then bestI = 2
-    elseif nm:find("waffen", 1, true) or nm:find("arms", 1, true) then bestI = 1 end
+    for _, e in ipairs(def.names or {}) do
+        local hit = false
+        for _, w in ipairs(e[1]) do if nm:find(w, 1, true) then hit = true end end
+        if hit then bestI = e[2]; break end
+    end
     local pts = {}
     for _, t in ipairs(trees) do pts[#pts + 1] = t.pts end
-    return { main = best.name, idx = bestI, points = table.concat(pts, "/"), role = (bestI == 3) and "tank" or "fury", src = "Talente" }
+    return { main = best.name, idx = bestI, points = table.concat(pts, "/"), role = RoleOf(def, bestI), src = "Talente" }
 end
 
-local function FromSpells()
+local function FromSpells(def)
     local f = IsPlayerSpell or IsSpellKnown
     if not f then return nil end
-    for _, c in ipairs(CORE) do
+    for _, c in ipairs(def.core or {}) do
         local r = call(f, c[1])
-        if r and r[1] then return { main = TREE_DE[c[2]], idx = c[2], role = c[2] == 3 and "tank" or "fury", src = "Fähigkeiten" } end
+        if r and r[1] then return { main = def.trees[c[2]], idx = c[2], role = RoleOf(def, c[2]), src = "Fähigkeiten" } end
     end
     return nil
 end
@@ -248,47 +252,23 @@ function TK.Spec(force)
     local now = GetTime and GetTime() or 0
     if not force and specCache ~= nil and now - specT < 5 then return specCache or nil end
     specT = now
-    local group = Group()
-    local sp = FromTabs(group) or FromSpecialization() or FromSpells()
-    if sp then sp.group = group end
+    local def = Def()
+    local sp
+    if def then
+        local group = Group()
+        sp = FromTabs(def, group) or FromSpecialization(def) or FromSpells(def)
+        if sp then sp.group = group end
+    end
     specCache = sp or false
     return sp
 end
 function TK.SpecDirty() specCache = nil end
 
--- Rolle nach Skillung (Ausruestung nur, wenn die Talente nicht lesbar sind)
-function TK.SpecRole(s)
-    local sp = TK.Spec()
-    if sp then return sp.role, sp end
-    s = s or TK.Stats()
-    return s.shield and "tank" or "fury", nil
-end
-
--- passt die Ausruestung zur Skillung?
-function TK.Role(s)
-    local role, sp = TK.SpecRole(s)
-    local oh = GetInventoryItemLink and GetInventoryItemLink("player", 17)
-    local dw = false
-    if oh and not s.shield then
-        local f = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-        local ok, _, _, _, loc = pcall(f, oh)
-        dw = ok and (loc == "INVTYPE_WEAPON" or loc == "INVTYPE_WEAPONOFFHAND")
-    end
-    local Hx = ns.T.HEX
-    if role == "tank" then
-        if not s.shield then return "Tank", Hx.bad .. "Schutz-Skillung, aber kein Schild!|r" end
-        local st = TK.InDefStance()
-        return "Tank", st == true and "Schild + Verteidigungshaltung" or (Hx.warn .. "nicht in Verteidigungshaltung|r")
-    end
-    if s.shield then return "Fury", Hx.warn .. "DD-Skillung, aber Schild angelegt|r" end
-    return "Fury", dw and "zwei Einhänder" or (Hx.warn .. "keine zwei Einhänder|r")
-end
-
 local tev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_ENTERING_WORLD" }) do
     pcall(tev.RegisterEvent, tev, e)
 end
-ns.TimeFrame(tev, "WarriUI")
+ns.TimeFrame(tev, "KlassenUI")
 tev:SetScript("OnEvent", function(_, __cbasEv) if ns.Off(__cbasEv) then return end TK.SpecDirty(); TK.Dirty(); if D.panel and D.panel:IsVisible() then D:Refresh() end end)
 
 ---------------------------------------------------------------------------
@@ -423,7 +403,7 @@ function D:BuildCommon(p, role, V)
     dc:SetPoint("TOPLEFT", RX, -110)
     dc:SetSize(RW, 430)
     local R = TK.ROLES[role]
-    local dcap = Cap(dc, (R and R.dollCap) or (role == "fury" and "Ausrüstung · Fury-BiS" or "Ausrüstung · Tank-BiS"))
+    local dcap = Cap(dc, (R and R.dollCap) or "Ausrüstung")
     dcap:SetPoint("TOPLEFT", 14, -10)
     V.doll = {}
     local function Slot(sid, x, y)
@@ -445,7 +425,7 @@ function D:BuildCommon(p, role, V)
             if r then
                 GameTooltip:AddLine(" ")
                 local c = TK.RankColor(r.rank)
-                GameTooltip:AddLine(((R and R.listName) or (role == "fury" and "Fury-Liste: " or "Tank-Liste: ")) .. TK.RankText(r.rank), c[1], c[2], c[3])
+                GameTooltip:AddLine(((R and R.listName) or "Liste: ") .. TK.RankText(r.rank), c[1], c[2], c[3])
                 if r.cand then GameTooltip:AddLine("Upgrade: " .. TK.NameOf(r.cand) .. " – " .. TK.Src(r.cand[4]), C.accentHi[1], C.accentHi[2], C.accentHi[3], true) end
             end
             GameTooltip:Show()
@@ -474,9 +454,9 @@ function D:BuildCommon(p, role, V)
     src:SetPoint("TOP", 0, -306)
     src:SetWidth(RW - 20)
     src:SetJustifyH("CENTER")
-    src:SetText((R and R.src) or (role == "fury" and "Liste: Wowhead 05.12." or "Liste: Wowhead, Phase 1, Stand 22.11."))
+    src:SetText((R and (type(R.src) == "function" and R.src() or R.src)) or "")
     V.src = src
-    -- Bereit? (Tank) unten in der Puppen-Karte
+    -- Bereit? unten in der Puppen-Karte (Liste aus R.ready)
     local rcap = Cap(dc, "Bereit?")
     rcap:SetPoint("TOPLEFT", 14, -330)
     V.ready = {}
@@ -498,7 +478,7 @@ function D:BuildCons(p, role, V)
     cc:SetPoint("TOPLEFT", 16, -292)
     cc:SetSize(LEFT_W, CONS_H)
     local R = TK.ROLES[role]
-    local cap = Cap(cc, (R and R.consCap) or (role == "fury" and "Consumables · Fury" or "Consumables · Tank"))
+    local cap = Cap(cc, (R and R.consCap) or "Consumables")
     cap:SetPoint("TOPLEFT", 14, -10)
     local sum = FS(cc, "GameFontHighlightSmall")
     sum:SetPoint("TOPLEFT", 14, -25)
@@ -665,7 +645,8 @@ function D:RefreshCommon(V, role, s, plan)
     end
     V.none:SetShown(#plan.ups == 0)
     TK.FocusRefresh()
-    if role == "fury" and V.src and not TK.ROLES[role] then V.src:SetText("Liste: " .. TK.FuryListName()) end
+    local R = TK.ROLES[role]
+    if V.src and R and type(R.src) == "function" then V.src:SetText(R.src()) end
     V.proj:SetText(TK.ProjText(plan.proj))
 
     -- Wohin?
@@ -711,9 +692,9 @@ function D:RefreshCommon(V, role, s, plan)
     end
     V.leg:SetText(table.concat(lines, "\n"))
 
-    -- Bereit? (nur Tank-Themen)
+    -- Bereit? (Liste der Rolle)
     local R = TK.ROLES[role]
-    local rd = (R and R.ready and R.ready(s)) or (role == "fury" and TK.FuryReady(s) or TK.Ready(s))
+    local rd = (R and R.ready and R.ready(s)) or {}
     for i, fs in ipairs(V.ready) do
         local e = rd[i]
         if e then

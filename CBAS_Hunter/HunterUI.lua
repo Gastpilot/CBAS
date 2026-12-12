@@ -7,7 +7,7 @@
 -- Feste Kompositionen (860x545) -> werden beim Vergroessern automatisch gezoomt.
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 local HU = ns.Hunter
 local D = {}
 HU.Dash = D
@@ -693,6 +693,7 @@ function HU.Changed()
     if G.panel and G.panel:IsVisible() then G:Refresh() end
     if LV.panel and LV.panel:IsVisible() then LV:Refresh() end
 end
+TK.OnChanged(HU.Changed)
 
 ns.Suite:RegisterModule({
     id = "jaeger",
@@ -730,3 +731,6 @@ ns.Suite:RegisterModule({
     create = function(p) HU.Gear:Create(p) end,
     onShow = function() HU.Gear:Refresh() end,
 })
+
+-- Lage: naechster Schritt aus dem Coach
+ns.LageRow(function() return ns.Hunter.HomeRow() end)

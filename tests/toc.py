@@ -1,6 +1,6 @@
 # Ladereihenfolge seit 2.61.0: Kern (CBAS) und Module (CBAS_*), wie WoW sie laedt.
 # files() liefert Pfade relativ zum Repo-Wurzelordner, z. B. "CBAS/Core/Core.lua".
-MODULES = ["CBAS_GScout", "CBAS_Geierwacht", "CBAS_Chat", "CBAS_Flipper", "CBAS_Mage", "CBAS_Klassen", "CBAS_Warri", "CBAS_Hunter", "CBAS_PvP"]
+MODULES = ["CBAS_Lage", "CBAS_GScout", "CBAS_Geierwacht", "CBAS_Chat", "CBAS_Flipper", "CBAS_Mage", "CBAS_Klassen", "CBAS_Warri", "CBAS_Hunter", "CBAS_PvP", "CBAS_Leistung"]
 def toc(addon):
     return [addon + '/' + l.strip().replace(chr(92), '/') for l in open(addon + '/' + addon + '.toc', encoding='utf-8') if l.strip().endswith('.lua')]
 def files(mods=None, filt=None):

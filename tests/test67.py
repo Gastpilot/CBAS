@@ -42,3 +42,14 @@ check("Jaeger nur mit Klassen-Basis", ["CBAS_Klassen","CBAS_Hunter"], "HUNTER")
 check("Jaeger ohne Warri", [m for m in MODULES if m!="CBAS_Warri"], "HUNTER")
 lua=check("alles", MODULES)
 print("Module:", lua.eval('(function() local t={} for _,m in ipairs(CBAS.MODULES) do t[#t+1]=m[1]..(CBAS[m[2]] and "+" or "-") end return table.concat(t," ") end)()'))
+# 2.63.0: Lage-Zeilen kommen von den Modulen, Minimap-Tooltip zeigt die Module, Skillung je Klasse
+n=lua.eval('#CBAS.LAGE_ROWS'); rows=lua.eval('(function() local t={} for _,r in ipairs(CBAS.Home.Collect()) do t[#t+1]=r.cat end return table.concat(t,",") end)()')
+print("Lage-Zeilen von Modulen:", n, "|", rows); assert n>=8, n
+CMDS.extend(["leistung"])
+tip=lua.eval('(function() local t={} GameTooltip.AddLine=function(_,a) t[#t+1]=tostring(a) end GameTooltip.AddDoubleLine=function(_,a,b) t[#t+1]=tostring(a).."="..tostring(b) end CBAS_OnCompartmentEnter(nil, UIParent) return table.concat(t,"|") end)()')
+assert "Module (11 von 11 an)" in tip, tip
+print("Tooltip:", tip[:300])
+lua2=boot(["CBAS_Klassen","CBAS_Hunter"], "HUNTER")
+print("Jaeger-Skillung (ohne Talente):", lua2.eval('(function() local s=CBAS.Klassen.Spec(true) return s and s.role or "nil" end)()'), "| Krieger-Rollen da:", lua2.eval('CBAS.Klassen.ROLES.tank~=nil'))
+lua3=boot([], "WARRIOR")
+print("nur Kern, /crap leistung:", lua3.eval('(function() local ok,e=pcall(SlashCmdList["CBAS"],"leistung") return tostring(ok) end)()'))

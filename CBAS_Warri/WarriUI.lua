@@ -3,7 +3,7 @@
 -- Links: Tank-Karte, drei Upgrade-Kacheln, "Wohin?". Rechts: Ausruestungs-Puppe und die Fury-Karte.
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 local S = ns.S
 local D = TK.Dash
 local unpack = unpack or table.unpack

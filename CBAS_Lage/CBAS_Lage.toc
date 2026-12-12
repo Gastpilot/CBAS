@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: |cff33ccffCBAS|r - Lage
+## Notes: Startseite: was jetzt zählt (Gruppe, AH, Kunden, Klasse, PvP ...), dazu Tracker, Twinks und Inis (Lorenhall-Reals)
+## Notes-deDE: Startseite: was jetzt zählt (Gruppe, AH, Kunden, Klasse, PvP ...), dazu Tracker, Twinks und Inis (Lorenhall-Reals)
+## Author: Craphunt
+## Version: 2.63.0
+## Category: Craphunt
+## Dependencies: CBAS
+## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
+
+Lage.lua
+Tracker.lua
+Chars.lua
+Inis.lua

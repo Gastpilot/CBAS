@@ -5,7 +5,8 @@
 -- Dazu Speicher je Addon (GetAddOnMemoryUsage, nur bei offener Ansicht und nicht im Kampf),
 -- Bildrate, Latenz und ein Ruckler-Protokoll (alle 5 s: welches Addon hat neue Ruckler > 50 ms erzeugt).
 -- Messen kostet fast nichts: 1x je Sekunde 3 Werte, alle 5 s je geladenem Addon 3 Werte.
-local ADDON, ns = ...
+local ADDON = ...
+local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
 local PF = {}
 ns.Perf = PF
 

@@ -11,7 +11,7 @@
 --     -> Absolut: ohne Ranked-PvP und epische BoE-Weltdrops; Realistisch: zusaetzlich ohne alle Epics und BoE-Weltdrops
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 
 TK.FURY_SRC = {
     wowhead = "Wowhead (Babyhoof), Pre-Raid, Stand 05.12.2026",

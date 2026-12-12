@@ -1,4 +1,4 @@
--- CBAS - Warri: Consumables je Rolle (Tank / Fury)
+-- CBAS Klassen-Basis: Consumables (Katalog und Erkennung; die Listen je Rolle bringen die Klassen-Module mit)
 -- Quellen: conquestcapped.com Prot- und Fury-Consumables (Stand 26.11.2026),
 -- Item-IDs der Forever-Neuheiten aus dem Warcraft Wiki (Wowhead-Links).
 -- Wowhead hat fuer Forever noch keine Stufe-60-Liste fuer Schutz/Furor.
@@ -10,7 +10,7 @@
 -- Die Werte im Tooltip kommen aus dem Spiel (SetItemByID), die Kurztexte hier sind nur Hinweise.
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 local S = ns.S
 local C = {}
 TK.Cons = C
@@ -78,36 +78,8 @@ local I = {
 C.ITEMS = I
 
 -- Listen je Rolle. core = Pflicht-Gruppe fuer den Raid-Satz (eine Gruppe ist erfuellt, wenn eins davon da ist)
-C.LIST = {
-    tank = {
-        { "flask", "titans", core = "Fläschchen" }, { "flask", "natprec", core = "Fläschchen" },
-        { "elixir", "def", core = "Rüstungs-Elixier" }, { "elixir", "gfort", core = "Leben-Elixier" }, { "elixir", "brute" }, { "elixir", "troll" },
-        { "potion", "stone", core = "Steinschild" }, { "potion", "rage", core = "Wuttrank" }, { "potion", "heal", core = "Heiltrank" },
-        { "potion", "fap", core = "Freie Aktion" }, { "potion", "lip" }, { "potion", "hstone" },
-        { "food", special = "fed", core = "Essen" }, { "food", "chops" }, { "food", "turtle" }, { "food", "armorfish" }, { "food", "dumplings" }, { "food", "rumsey" },
-        { "weapon", special = "mh", core = "Waffenstein" }, { "weapon", "dsharp" }, { "weapon", "dweight" },
-        { "bomb", "dynamite" }, { "bomb", "sapper" }, { "bomb", "thorium" },
-    },
-    fury = {
-        { "flask", "titans", core = "Fläschchen" }, { "flask", "nataggr", core = "Fläschchen" }, { "flask", "natacc", core = "Fläschchen" },
-        { "elixir", "grizzly", core = "Krit-Elixier" }, { "elixir", "mongoose", core = "Krit-Elixier" }, { "elixir", "gstr" }, { "elixir", "gagi" }, { "elixir", "ferocity" },
-        { "elixir", "firewater", core = "Feuerwasser" },
-        { "potion", "rage", core = "Wuttrank" }, { "potion", "frenzy" }, { "potion", "heal", core = "Heiltrank" }, { "potion", "fap" }, { "potion", "lip" }, { "potion", "hstone" },
-        { "food", special = "fed", core = "Essen" }, { "food", "dumplings" }, { "food", "bruscitti" }, { "food", "stag" }, { "food", "mightfish" }, { "food", "squid" }, { "food", "sunfruit" },
-        { "weapon", special = "mh", core = "Stein Haupthand" }, { "weapon", special = "oh", core = "Stein Nebenhand" },
-        { "weapon", "elem" }, { "weapon", "dsharp" }, { "weapon", "dweight" }, { "weapon", "consec" },
-        { "other", "jpower" }, { "other", "jmight" }, { "other", "roids" },
-        { "bomb", "dynamite" }, { "bomb", "sapper" },
-    },
-    -- Jaeger (Fernkampf): Beweglichkeit, Treffer, Mana
-    hunter = {
-        { "flask", "titans", core = "Fläschchen" }, { "flask", "natacc", core = "Fläschchen" }, { "flask", "nataggr", core = "Fläschchen" },
-        { "elixir", "mongoose", core = "Beweglichkeits-Elixier" }, { "elixir", "gagi", core = "Beweglichkeits-Elixier" }, { "elixir", "ferocity", core = "Beweglichkeits-Elixier" },
-        { "potion", "manapot", core = "Manatrank" }, { "potion", "heal", core = "Heiltrank" }, { "potion", "fap" }, { "potion", "lip" }, { "potion", "hstone" },
-        { "food", special = "fed", core = "Essen" }, { "food", "squid" }, { "food", "nightfin" },
-        { "bomb", "dynamite" }, { "bomb", "thorium" },
-    },
-}
+-- Consumables je Rolle melden die Klassen-Module an: C.LIST[rolle] = { { Gruppe, Schluessel, core = "Kurzname" }, ... }
+C.LIST = C.LIST or {}
 
 local SPECIAL = {
     fed = { name = "Satt-Buff", fx = "Essen-Buff aktiv?", words = { "satt", "well fed" } },
@@ -265,7 +237,7 @@ C.WeaponEnchant = WeaponEnchant
 -- Status je Eintrag der Rolle:
 -- { cat, key, special, name, fx, note, core, id, count, active (bool), left (s), state = "active"/"have"/"none" }
 function C.Status(role)
-    role = C.LIST[role] and role or "tank"
+    if not C.LIST[role] then return {} end
     local bags = C.Bags()
     local auras = Auras()
     local L = learned()

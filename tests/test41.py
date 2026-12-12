@@ -39,7 +39,7 @@ GetNumTalentTabs=function() return 3 end
 GetNumTalents=function(t) return t==3 and #TAL or 0 end
 GetTalentInfo=function(t,i) if t~=3 then return nil end local x=TAL[i] return x[1],"",1,1,x[2],x[3] end
 ''')
-TK='CBAS.Tank'
+TK='CBAS.Klassen'
 s=la.eval('function() return '+TK+'.Stats() end')()
 print("Werte:", s.hp, s.armor, s["def"], s.dodge, s.parry, s.block, s.blockValue, s.hit, s.exp, s.shield)
 t0=la.eval('function() local s='+TK+'.Stats() return '+TK+'.Table(s,63,false) end')()
@@ -53,7 +53,7 @@ la.execute('DEF={300,140}'); la.execute(TK+'.Dirty()')
 print("440 Def:", la.eval('function() local s='+TK+'.Stats() local b='+TK+'.Breakpoints(s,63) return b[1].ok, b[1].miss end')())
 print("gegen +1:", f(la.eval('function() local s='+TK+'.Stats() return '+TK+'.Table(s,61,false) end')()))
 la.execute('DEF={300,112}')
-rows=la.eval('function() return {'+TK+'.Gear()} end')()
+rows=la.eval('function() return {'+TK+'.Gear("tank")} end')()
 print("Ausrüstung: fehlende Pflicht-Verz.", rows[3], "optional", rows[4], "Haltbarkeit min", rows[5])
 print(" Summe:", dict(rows[2].items()))
 print("Bereit:", [ (e.state, e.text) for e in la.eval('function() return '+TK+'.Ready('+TK+'.Stats()) end')().values()])
@@ -97,11 +97,11 @@ STATS["13498"]={ITEM_MOD_STAMINA_SHORT=25,ITEM_MOD_DEFENSE_SKILL_RATING_SHORT=12
 la.execute(TK+'.SpecDirty() '+TK+'.Dirty()')
 sp=la.eval(TK+'.Spec(true)')
 print("Skillung:", sp.main, sp.points, sp.role)
-plan=la.eval('function() return '+TK+'.UpgradePlan() end')()
+plan=la.eval('function() return '+TK+'.UpgradePlan(nil,"tank") end')()
 print("Pre-BiS:", plan.bis, "/", plan.all, "gut+", plan.good)
 for r in list(plan.ups.values())[:5]: print("  Upgrade:", r.slot, r.cand[3], "|", r.cand[4], "|", la.eval(TK+'.Where')(r.cand[4]), r.gain, r.jump, bool(r.exact))
-print(" Ring2:", la.eval('function() local p='+TK+'.UpgradePlan() return p.res[12].rank, p.res[12].cand and p.res[12].cand[3] end')())
-print(" Kopf:", la.eval('function() local p='+TK+'.UpgradePlan() return p.res[1].rank, p.res[1].cand end')())
+print(" Ring2:", la.eval('function() local p='+TK+'.UpgradePlan(nil,"tank") return p.res[12].rank, p.res[12].cand and p.res[12].cand[3] end')())
+print(" Kopf:", la.eval('function() local p='+TK+'.UpgradePlan(nil,"tank") return p.res[1].rank, p.res[1].cand end')())
 for p in list(plan.places.values())[:4]: print("  Wohin:", p.name, p.n, p.gain)
 print("Dashboard:", run('CBAS.Suite:Toggle("warri")'), ev('CBAS.Suite.titleText:GetText()'))
 D=TK+'.Dash'
@@ -121,29 +121,29 @@ for i in (1,9,11,12,16):
 print(" Summe:", ev(G+'.sum:GetText()'))
 print("Tank-Ansicht:", run('CBAS.Suite:Toggle("tank")'), ev('CBAS.Suite.titleText:GetText()'))
 # 2.31.1: Name, Schalter, Daten-Check
-la.execute('UnitFullName=function() return "Craphunt","Qt" end CBAS.Tank.SpecDirty()')
+la.execute('UnitFullName=function() return "Craphunt","Qt" end CBAS.Klassen.SpecDirty()')
 print("Name:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.who:GetText()'), "|", ev(D+'.roleBtns[1]:GetText()'), "|", ev(D+'.roleSub:GetText()'))
 print("Bereit:", [ev(D+'.tv.ready[%d]:GetText()'%i) for i in (1,2,3)])
 print("Check:", run('SlashCmdList["CBAS"]("warri check")'), ev("CBAS.UI.exportFrame and CBAS.UI.exportFrame.eb:GetText():sub(1,120)"), ev('CBAS.db.tankDiag.cbas'), ev('CBAS.db.tankDiag.api.GetHitModifier'), ev('CBAS.db.tankDiag.items["Brust"]'))
 # 2.31.2: Spalten Rang/Ziel/Gewinn, Fraktion
 la.execute('UnitFactionGroup=function() return "Horde" end')
-print("Horde-Ringe:", [e[3] for e in la.eval('CBAS.Tank.ListFor("ring")').values()][:5])
-print("Horde-Beine:", [e[3] for e in la.eval('CBAS.Tank.ListFor("legs")').values()][:3])
+print("Horde-Ringe:", [e[3] for e in la.eval('CBAS.Klassen.ListFor("ring","tank")').values()][:5])
+print("Horde-Beine:", [e[3] for e in la.eval('CBAS.Klassen.ListFor("legs","tank")').values()][:3])
 print("Ausrüstung:", run('CBAS.Suite:Toggle("tankgear")'))
 for i in (1,2,9,11,12,16,17):
     print("  ", ev(G+'.rows[%d].slot:GetText()'%i), "|", ev(G+'.rows[%d].item:GetText()'%i), "|", ev(G+'.rows[%d].rank:GetText()'%i), "|", ev(G+'.rows[%d].bis:GetText()'%i), "|", ev(G+'.rows[%d].gain:GetText()'%i))
 print("Dash:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.tv.tiles[1].gain:GetText()'), "|", ev(D+'.tv.tiles[1].name:GetText()'), "|", ev(D+'.tv.places[1].info:GetText()'))
 # 2.31.3: Anlegen-Werte aus dem Tooltip, kein "besser als die Liste"
 la.execute('''C_TooltipInfo={GetHyperlink=function(l) if l:find("15003") then return {lines={{leftText="Turmschild"},{leftText="Anlegen: Erhöht Verteidigung um 7."},{leftText="+40 Blockwert"}}} end return {lines={}} end}''')
-print("Schild-Werte:", dict(la.eval('CBAS.Tank.ItemStats("|Hitem:15003:0:0:0|h")').items()))
+print("Schild-Werte:", dict(la.eval('CBAS.Klassen.ItemStats("|Hitem:15003:0:0:0|h")').items()))
 print("Ausrüstung:", run('CBAS.Suite:Toggle("tankgear")'), [ev(G+'.rows[%d].gain:GetText()'%i) for i in (2,12,16)])
 # 2.32.0: Ausrichtung + Overlay
 for f in ("surv","bal","threat","wowhead"):
-    la.execute('CBAS.Tank.db().focus="%s" CBAS.Tank.Dirty()'%f)
-    pl=la.eval('CBAS.Tank.UpgradePlan()')
+    la.execute('CBAS.Klassen.db().focus="%s" CBAS.Klassen.Dirty()'%f)
+    pl=la.eval('CBAS.Klassen.UpgradePlan(nil,"tank")')
     print("Fokus", f, ":", [(r.slot, r.cand[3], r.gain and round(r.gain,1)) for r in list(pl.ups.values())[:4]], "| Proj:", round(pl.proj["def"],1), "/", pl.proj.defCap, round(pl.proj.hit,2), "/", pl.proj.hitCap)
-la.execute('CBAS.Tank.db().focus=nil')
-print("Proj-Text:", ev('CBAS.Tank.ProjText(CBAS.Tank.UpgradePlan().proj)'))
+la.execute('CBAS.Klassen.db().focus=nil')
+print("Proj-Text:", ev('CBAS.Klassen.ProjText(CBAS.Klassen.UpgradePlan(nil,"tank").proj)'))
 print("Dash:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.tv.proj:GetText()'), "|", ev(D+'.tv.tiles[1].gain:GetText()'))
 la.execute('''
 SPELLKNOWN={[2565]="Schildblock",[6572]="Rache",[23922]="Schildschlag",[7386]="Rüstung zerreißen",[6343]="Donnerknall",[12975]="Letztes Gefecht",[871]="Schildwall"}
@@ -160,8 +160,8 @@ TAURA={["Rüstung zerreißen"]={expirationTime=NOWT+18,duration=30,applications=
 PAURA={}
 C_UnitAuras.GetAuraDataBySpellName=function(u,n) if u=="target" then return TAURA[n] end return PAURA[n] end
 ''')
-print("HUD:", run('CBAS.Tank.HUD.Refresh()'), ev('CBAS.Tank.HUD.f and CBAS.Tank.HUD.f:IsShown()'))
-H='CBAS.Tank.HUD'
+print("HUD:", run('CBAS.Klassen.HUD.Refresh()'), ev('CBAS.Klassen.HUD.f and CBAS.Klassen.HUD.f:IsShown()'))
+H='CBAS.Klassen.HUD'
 def hud():
     run(H+':Update()')
     out=[]
@@ -177,26 +177,26 @@ print("Slash hud:", run('SlashCmdList["CBAS"]("hud")'), ev(H+'.db().on'), ev(H+'
 print("Einstellungen:", run('CBAS.Suite:Select("settings")'))
 # 2.32.1: Spalten per Ziehen
 print("Ausrüstung:", run('CBAS.Suite:Toggle("tankgear")'))
-w0=list(la.eval('CBAS.Tank.UI.G:Widths()').values()); print(" Breiten:", w0, sum(w0))
+w0=list(la.eval('CBAS.Klassen.UI.G:Widths()').values()); print(" Breiten:", w0, sum(w0))
 la.execute('CURX=100 GetCursorPosition=function() return CURX,0 end')
 g=G+'.grips[2]'
 run(g+'._scripts.OnMouseDown('+g+',"LeftButton")')
 la.execute('CURX=160'); run(g+'._scripts.OnUpdate('+g+',0.1)'); run(g+'._scripts.OnMouseUp('+g+')')
-w1=list(la.eval('CBAS.Tank.UI.G:Widths()').values()); print(" nach Ziehen +60:", w1, sum(w1), "| gemerkt:", ev('CBAS.Tank.db().cols.item'), ev('CBAS.Tank.db().cols.rank'))
+w1=list(la.eval('CBAS.Klassen.UI.G:Widths()').values()); print(" nach Ziehen +60:", w1, sum(w1), "| gemerkt:", ev('CBAS.Klassen.db().cols.item'), ev('CBAS.Klassen.db().cols.rank'))
 la.execute('CURX=0'); run(g+'._scripts.OnMouseDown('+g+',"LeftButton")'); la.execute('CURX=-500'); run(g+'._scripts.OnUpdate('+g+',0.1)'); run(g+'._scripts.OnMouseUp('+g+')')
-print(" ganz klein:", list(la.eval('CBAS.Tank.UI.G:Widths()').values())[:4])
+print(" ganz klein:", list(la.eval('CBAS.Klassen.UI.G:Widths()').values())[:4])
 la.execute('NOWT=NOWT+5'); run(g+'._scripts.OnMouseDown('+g+',"LeftButton")'); run(g+'._scripts.OnMouseDown('+g+',"LeftButton")')
-print(" Doppelklick zurück:", list(la.eval('CBAS.Tank.UI.G:Widths()').values()), ev('CBAS.Tank.db().cols'))
+print(" Doppelklick zurück:", list(la.eval('CBAS.Klassen.UI.G:Widths()').values()), ev('CBAS.Klassen.db().cols'))
 # 2.32.2: Skillung auf allen Wegen
 la.execute('GetNumTalentTabs=nil GetTalentTabInfo=nil GetSpecialization=function() return 3 end GetSpecializationInfo=function(i) return 73,"Schutz","",1,"TANK" end')
-sp=la.eval('CBAS.Tank.Spec(true)'); print("Spezialisierung:", sp.main, sp.role, sp.src)
+sp=la.eval('CBAS.Klassen.Spec(true)'); print("Spezialisierung:", sp.main, sp.role, sp.src)
 la.execute('GetSpecialization=nil GetSpecializationInfo=nil IsPlayerSpell=function(id) return id==23881 end')
-sp=la.eval('CBAS.Tank.Spec(true)'); print("Fähigkeiten:", sp.main, sp.role, sp.src)
+sp=la.eval('CBAS.Klassen.Spec(true)'); print("Fähigkeiten:", sp.main, sp.role, sp.src)
 la.execute('''GetNumTalentTabs=function() return 3 end GetTalentTabInfo=function(i) return i*10,TABS[i][1],"x",123 end
 TT={{2,3},{0,5,5},{5,5,5,5,3,1}} GetNumTalents=function(t) return #TT[t] end GetTalentInfo=function(t,i) return "T","",1,1,TT[t][i],5 end''')
-sp=la.eval('CBAS.Tank.Spec(true)'); print("Einzeltalente:", sp.main, sp.points, sp.role, sp.src)
+sp=la.eval('CBAS.Klassen.Spec(true)'); print("Einzeltalente:", sp.main, sp.points, sp.role, sp.src)
 la.execute('IsPlayerSpell=nil GetNumTalentTabs=nil')
-print("nichts:", la.eval('CBAS.Tank.Spec(true)'))
+print("nichts:", la.eval('CBAS.Klassen.Spec(true)'))
 # 2.33.0: Fury
 la.execute('''
 TABS={{"Waffen",5},{"Furor",31},{"Schutz",15}}
@@ -214,25 +214,25 @@ GetShapeshiftForm=function() return 3 end GetShapeshiftFormInfo=function() retur
 STATS["22384"]={ITEM_MOD_DAMAGE_PER_SECOND_SHORT=45.5,ITEM_MOD_STRENGTH_SHORT=10}
 STATS["12640"]={ITEM_MOD_STRENGTH_SHORT=18,ITEM_MOD_HIT_RATING_SHORT=2,ITEM_MOD_CRIT_RATING_SHORT=2}
 ''')
-la.execute('CBAS.Tank.SpecDirty() CBAS.Tank.Dirty()')
-print("Fury Skillung:", la.eval('CBAS.Tank.SpecRole()'))
-fs=la.eval('CBAS.Tank.FuryStats()'); print("FuryStats:", fs.dw, fs.mhSpeed, fs.ohSpeed, fs.fp, fs.fpRank, fs.hit, fs.exp)
+la.execute('CBAS.Klassen.SpecDirty() CBAS.Klassen.Dirty()')
+print("Fury Skillung:", la.eval('CBAS.Klassen.SpecRole()'))
+fs=la.eval('CBAS.Klassen.FuryStats()'); print("FuryStats:", fs.dw, fs.mhSpeed, fs.ohSpeed, fs.fp, fs.fpRank, fs.hit, fs.exp)
 for k in ("yellow","mh","oh"):
-    t=la.eval('CBAS.Tank.FuryTable(CBAS.Tank.FuryStats(),63,"%s")'%k); print(" Tafel",k,{x:round(t[x],2) for x in ["miss","dodge","glance","crit","hit"]})
-for e in la.eval('CBAS.Tank.FuryBreakpoints(CBAS.Tank.FuryStats(),63)').values(): print(" Grenze:", e.name, e.now, "/", e.goal, bool(e.ok), "|", e.miss)
-print(" Bereit:", [(e.state,e.text) for e in la.eval('CBAS.Tank.FuryReady(CBAS.Tank.FuryStats())').values()])
-pl=la.eval('CBAS.Tank.UpgradePlan(nil,"fury")'); print(" Fury-Plan:", pl.focus, pl.bis, "/", pl.all, [(r.slot, r.cand[3]) for r in list(pl.ups.values())[:5]])
-print(" MH:", la.eval('function() local p=CBAS.Tank.UpgradePlan(nil,"fury") return p.res[16].rank, p.res[17].rank end')())
-print("Lage:", ev('CBAS.Tank.FuryHomeRow().title'), "|", ev('CBAS.Tank.FuryHomeRow().detail'))
+    t=la.eval('CBAS.Klassen.FuryTable(CBAS.Klassen.FuryStats(),63,"%s")'%k); print(" Tafel",k,{x:round(t[x],2) for x in ["miss","dodge","glance","crit","hit"]})
+for e in la.eval('CBAS.Klassen.FuryBreakpoints(CBAS.Klassen.FuryStats(),63)').values(): print(" Grenze:", e.name, e.now, "/", e.goal, bool(e.ok), "|", e.miss)
+print(" Bereit:", [(e.state,e.text) for e in la.eval('CBAS.Klassen.FuryReady(CBAS.Klassen.FuryStats())').values()])
+pl=la.eval('CBAS.Klassen.UpgradePlan(nil,"fury")'); print(" Fury-Plan:", pl.focus, pl.bis, "/", pl.all, [(r.slot, r.cand[3]) for r in list(pl.ups.values())[:5]])
+print(" MH:", la.eval('function() local p=CBAS.Klassen.UpgradePlan(nil,"fury") return p.res[16].rank, p.res[17].rank end')())
+print("Lage:", ev('CBAS.Klassen.FuryHomeRow().title'), "|", ev('CBAS.Klassen.FuryHomeRow().detail'))
 print("Dashboard:", run('CBAS.Suite:Toggle("warri")'), ev(D+'.furyView:IsShown()'), ev(D+'.fc.big:GetText()'), "|", ev(D+'.fc.bigSub:GetText()'))
 print("  ", ev(D+'.fc.tblLb:GetText()'), "|", ev(D+'.fc.kpi[1].v:GetText()'), ev(D+'.fc.kpi[3].l:GetText()'))
 print("  Kachel:", ev(D+'.fv.tiles[1].name:GetText()'), ev(D+'.fv.tiles[1].gain:GetText()'), "| proj:", ev(D+'.fv.proj:GetText()'))
 print("  bisCap:", ev(D+'.bisCap:GetText()'), "| Bereit1:", ev(D+'.fv.ready[1]:GetText()'))
-print("Fury-Ansicht:", run('CBAS.Suite:Toggle("fury")'), ev('CBAS.Suite.titleText:GetText()'), "|", ev('CBAS.Tank.FuryUI.head:GetText()'))
-print("  sub:", ev('CBAS.Tank.FuryUI.sub:GetText()'))
-print("  Grenze1:", ev('CBAS.Tank.FuryUI.bp[1].name:GetText()'), ev('CBAS.Tank.FuryUI.bp[1].note:GetText()'))
+print("Fury-Ansicht:", run('CBAS.Suite:Toggle("fury")'), ev('CBAS.Suite.titleText:GetText()'), "|", ev('CBAS.Klassen.FuryUI.head:GetText()'))
+print("  sub:", ev('CBAS.Klassen.FuryUI.sub:GetText()'))
+print("  Grenze1:", ev('CBAS.Klassen.FuryUI.bp[1].name:GetText()'), ev('CBAS.Klassen.FuryUI.bp[1].note:GetText()'))
 print("Fury-Ausrüstung:", run('CBAS.Suite:Toggle("furygear")'), ev('CBAS.Suite.titleText:GetText()'))
-FG='CBAS.Tank.UI.FG'
+FG='CBAS.Klassen.UI.FG'
 for i in (1,15,16):
     print("  ", ev(FG+'.rows[%d].slot:GetText()'%i), "|", ev(FG+'.rows[%d].item:GetText()'%i), "|", ev(FG+'.rows[%d].rank:GetText()'%i), "|", ev(FG+'.rows[%d].bis:GetText()'%i), "|", ev(FG+'.rows[%d].ench:GetText()'%i))
 print("  Summe:", ev(FG+'.sum:GetText()'))
@@ -278,4 +278,4 @@ print("wieder absolut:", fplan())
 la.execute(FG+'.focusBtns[1]:GetScript("OnClick")('+FG+'.focusBtns[1])')
 la.execute(FG+'.focusBtns[3]:GetScript("OnClick")('+FG+'.focusBtns[3])')
 print("von Wowhead auf Realistisch:", fplan())
-print("Dashboard:", run('CBAS.Suite:Toggle("warri")'), ev('CBAS.Tank.UI.V and CBAS.Tank.UI.V.src and CBAS.Tank.UI.V.src:GetText()'))
+print("Dashboard:", run('CBAS.Suite:Toggle("warri")'), ev('CBAS.Klassen.UI.V and CBAS.Klassen.UI.V.src and CBAS.Klassen.UI.V.src:GetText()'))

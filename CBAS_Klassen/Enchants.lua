@@ -1,4 +1,4 @@
--- CBAS - Verzauberungen fuer die Ausruestungs-Tabellen (Warri Tank/Fury, Jaeger)
+-- CBAS Klassen-Basis: Verzauberungen fuer die Ausruestungs-Tabellen (Katalog; Empfehlungen je Rolle aus den Klassen-Modulen)
 -- Zeigt je Platz: welche Verzauberung drauf ist (aus dem Tooltip), ob sie die empfohlene ist,
 -- und was die empfohlene kostet (Materialien, wie viele du hast, AH-Preis, Formel-Quelle).
 -- Quellen (WoW Forever, Stand 08.12.2026):
@@ -7,7 +7,7 @@
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
 local S = ns.S
-local TK = ns.Tank
+local TK = ns.Klassen
 
 TK.ENCH_SRC = "Method.gg (Empfehlungen, Materialien), conquestcapped.com (Arkana) – Dez. 2026"
 
@@ -89,20 +89,12 @@ TK.ENCH = {
     none       = { name = "–", short = "keine VZ verfügbar", none = true, note = "Schulter-Verzauberungen (Zandalar) kommen erst mit Zul'Gurub." },
 }
 
--- Empfehlung je Rolle und Platz: { beste, Alternative }
-TK.ENCH_REC = {
-    fury = { [1] = { "vora", "rapid" }, [2] = { "nstr", "nagi" }, [3] = { "none" }, [15] = { "cagi" }, [5] = { "stats" },
-        [9] = { "bstr", "bstr7" }, [10] = { "gstr", "gstr10" }, [7] = { "vora", "rapid" }, [8] = { "fagi", "speed" },
-        [16] = { "crusader", "wstr" }, [17] = { "crusader", "wstr" } },
-    tank = { [1] = { "const", "prot" }, [2] = { "nagi", "ndef" }, [3] = { "none" }, [15] = { "cagi", "cdef" }, [5] = { "stats", "csta" },
-        [9] = { "bsta", "bdef" }, [10] = { "gagi", "gagi10" }, [7] = { "const", "prot" }, [8] = { "speed", "fsta" },
-        [16] = { "crusader", "wstr" }, [17] = { "ssta" } },
-    hunter = { [1] = { "vora", "rapid" }, [2] = { "nagi" }, [3] = { "none" }, [15] = { "cagi" }, [5] = { "stats" },
-        [10] = { "gagi", "gagi10" }, [7] = { "vora", "rapid" }, [8] = { "fagi", "speed" } },
-}
+-- Empfehlung je Rolle und Platz: { beste, Alternative } - die Klassen-Module melden sie an:
+-- TK.ENCH_REC[rolle] = { [Platz-ID] = { "schluessel", "alternative" }, ... }
+TK.ENCH_REC = TK.ENCH_REC or {}
 
 function TK.EnchRec(role, slotId)
-    local t = TK.ENCH_REC[role] or TK.ENCH_REC[role == "fury" and "fury" or "tank"]
+    local t = TK.ENCH_REC[role]
     local r = t and t[slotId]
     if not r then return nil end
     return TK.ENCH[r[1]], r[2] and TK.ENCH[r[2]] or nil

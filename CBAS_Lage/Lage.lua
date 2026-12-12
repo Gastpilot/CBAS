@@ -2,8 +2,11 @@
 -- Oben steht, wo du gerade bist. Darunter die Zeilen, die JETZT zaehlen - nach Wichtigkeit sortiert:
 -- in der Gruppe die Mitspieler, am Auktionshaus die Tipps und der naechste Autopilot-Schritt,
 -- sonst Gilden, Layer und Update. Ein Klick auf eine Zeile oeffnet das passende Modul.
+-- Eigenes Modul (CBAS_Lage) seit 2.63.0, zusammen mit Tracker, Twinks und Inis. Andere Module melden ihre
+-- Zeilen mit ns.LageRow(fn) an; ist ein Modul aus, fehlt nur seine Zeile.
 -- Leichtgewichtig: rechnet nur, wenn die Seite offen ist (alle 5 s), Zaehlungen 30 s zwischengespeichert.
-local ADDON, ns = ...
+local ADDON = ...
+local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
 local H = {}
 ns.Home = H
 
@@ -29,132 +32,6 @@ local function InGroup() return IsInGroup and IsInGroup() end
 -- Zeilen der Tafel: jede liefert { prio, state, cat, title, detail, target, cat2 }
 -- state: "bad" | "warn" | "ok" | "info" | "idle"
 ---------------------------------------------------------------------------
-local function GroupRow()
-    if not InGroup() then
-        return { prio = 10, state = "idle", cat = "Gruppe", title = "Keine Gruppe",
-            detail = "Geierwacht und Can I have it springen an, sobald du in einer Gruppe bist.", target = "geier" }
-    end
-    local GW = ns.Geier
-    local geier, frag = {}, {}
-    if ns.LFGInfo and ns.LFGInfo.GeierStats then geier, frag = ns.LFGInfo.GeierStats() end
-    local bad, warn, n, notes = 0, 0, 0, {}
-    for _, unit in ipairs((GW and GW.GroupUnits()) or {}) do
-        if unit ~= "player" and UnitExists(unit) then
-            local nm, rl = UnitName(unit)
-            nm, rl = ns.S(nm), ns.S(rl)
-            if nm then
-                n = n + 1
-                local full = ns.NormFull(ns.FullName(nm, rl))
-                local why
-                local key = ns.db.players[full]
-                local g = key and ns.db.guilds[key]
-                local mark = GW and GW.db().marked and GW.db().marked[full]
-                if g and g.blacklist then why = "Blacklist-Gilde"
-                elseif mark then why = "markiert" .. (type(mark) == "table" and mark.note and (": " .. mark.note) or "")
-                elseif geier[full] then why = geier[full] .. "x Geier-Bedarf" end
-                if why then
-                    bad = bad + 1
-                    notes[#notes + 1] = Hx("bad") .. full .. "|r " .. Hx("dim") .. "(" .. why .. ")|r"
-                elseif frag[full] then
-                    warn = warn + 1
-                    notes[#notes + 1] = Hx("warn") .. full .. "|r " .. Hx("dim") .. "(" .. frag[full] .. "x fragwürdig)|r"
-                end
-            end
-        end
-    end
-    local run = GW and GW.CurrentRun and GW.CurrentRun()
-    local where = run and GW.RunTitle and GW.RunTitle(run)
-    local r = { cat = IsInRaid and IsInRaid() and "Raid" or "Gruppe", target = "geier" }
-    if bad > 0 then
-        r.prio, r.state = 320, "bad"
-        r.title = string.format("%d von %d Mitspielern auffällig", bad, n)
-    elseif warn > 0 then
-        r.prio, r.state = 260, "warn"
-        r.title = string.format("%d Mitspieler mit fragwürdigem Bedarf", warn)
-    else
-        r.prio, r.state = 200, "ok"
-        r.title = string.format("Gruppe sauber – %d Mitspieler geprüft", n)
-        notes[1] = "Niemand auf der Blacklist, keine Geier bekannt" .. (where and (" · " .. where) or "") .. "."
-    end
-    r.detail = table.concat(notes, "  ·  ")
-    return r
-end
-
-local tipCache = { t = 0 }
-local function TipCount(c)
-    if tipCache.c == c and GetTime() - tipCache.t < 30 then return tipCache.n end
-    local n = 0
-    for _ in pairs(type(c.items) == "table" and c.items or {}) do n = n + 1 end
-    tipCache.c, tipCache.t, tipCache.n = c, GetTime(), n
-    return n
-end
-
-local function AHRow()
-    local F = ns.Flip
-    if not F then return nil end
-    local open = AHOpen()
-    local c, fresh = F.Claude()
-    local r = { cat = "Auktionshaus", target = "flipper", prio = open and 400 or 70 }
-    if not c then
-        r.state, r.title = "idle", "Keine Claude-Tipps geladen"
-        r.detail = "Tipps entstehen aus deinen Auctionator-Scans. Der Flipper rechnet trotzdem mit eigenen Daten."
-    elseif not fresh then
-        r.state, r.title = "warn", "Tipps sind älter als 3 Tage"
-        r.detail = "Stand vor " .. Ago(c.generated) .. ". Veraltete Tipps werden ignoriert – neue Auswertung anfordern."
-    else
-        r.state = "ok"
-        r.title = string.format("%d Kauf-Tipps bereit", TipCount(c))
-        r.detail = "Stand vor " .. Ago(c.generated) .. (c.summary and c.summary.text and (" · " .. c.summary.text) or "")
-    end
-    if open then
-        r.title = "Am Auktionshaus: " .. r.title
-        if F.StepHint then
-            local ok, hint = pcall(F.StepHint)
-            if ok and hint then r.detail = hint end
-        end
-    end
-    return r
-end
-
-local function CIHIRow()
-    local CI = ns.CanIHave
-    if not CI then return nil end
-    local _, list = CI.db()
-    local e = list and list[1]
-    if not e or not e.link then return nil end
-    local recent = time() - (e.t or 0) < 900
-    return {
-        prio = (recent and InGroup()) and 280 or 30,
-        state = (e.state == "need") and "ok" or ((e.state == "no") and "bad" or "warn"),
-        cat = "Can I have it",
-        title = (CI.STATE_TXT[e.state] or "Geprüft") .. "  " .. e.link,
-        detail = (e.why and e.why ~= "" and e.why or "Letzte Prüfung") .. Hx("dim") .. " · vor " .. Ago(e.t) .. "|r",
-        target = "cihi",
-    }
-end
-
-local gsCache = { t = -100 }
-local function GScoutRow()
-    if GetTime() - gsCache.t > 30 then
-        local now = time()
-        local total, recruit, new = 0, 0, 0
-        for _, g in pairs(ns.db.guilds) do
-            total = total + 1
-            if g.recruit and (g.recruit.last or 0) > now - 30 * 86400 then recruit = recruit + 1 end
-            if (g.firstSeen or 0) > now - 86400 then new = new + 1 end
-        end
-        gsCache = { t = GetTime(), total = total, recruit = recruit, new = new }
-    end
-    local c = gsCache
-    return {
-        prio = 90, state = c.new > 0 and "info" or "idle", cat = "Gilden",
-        title = string.format("%d %s  ·  %d %s gerade", c.total, c.total == 1 and "Gilde" or "Gilden",
-            c.recruit, c.recruit == 1 and "rekrutiert" or "rekrutieren"),
-        detail = (c.new > 0 and (Hx("accent") .. c.new .. " neu seit gestern|r · ") or "") .. "Suchen, filtern und scannen im GScout.",
-        target = "gscout",
-    }
-end
-
 local function LayerRow()
     local L = ns.Layer
     if not L then return nil end
@@ -183,35 +60,6 @@ local function UpdateRow()
     end
     return { prio = 5, state = "ok", cat = "Version", title = "CBAS " .. ns.VERSION .. " ist aktuell",
         detail = "Andere CBAS-Spieler in Gilde und Gruppe melden neue Versionen automatisch.", target = "settings", cat2 = "general" }
-end
-
--- Mage-Dienste: wartende Kunden ganz oben, sonst Einnahmen und Vorrat (nur auf Magiern)
-local function MageRow()
-    local MG = ns.Mage
-    if not (MG and MG.IsMage()) then return nil end
-    MG.Prune()
-    local open = {}
-    for _, c in ipairs(MG.customers) do if c.state ~= "done" then open[#open + 1] = c end end
-    local r = { cat = "Mage-Dienste", target = "mage" }
-    if #open > 0 then
-        r.prio, r.state = 330, "warn"
-        r.title = #open == 1 and "1 Kunde wartet" or (#open .. " Kunden warten")
-        local t = {}
-        for i = 1, math.min(3, #open) do
-            local c = open[i]
-            local what = c.kind == "port" and ("Portal" .. (c.dest and (" " .. c.dest:upper()) or "")) or (c.kind == "food" and "Essen" or "Wasser")
-            t[#t + 1] = c.full .. Hx("dim") .. " (" .. what .. ")|r"
-        end
-        r.detail = table.concat(t, "  ·  ") .. Hx("dim") .. "  –  Autopilot-Taste drücken|r"
-        return r
-    end
-    local g, n = MG.Today()
-    local st = MG.Stock()
-    r.prio, r.state = 60, n > 0 and "ok" or "info"
-    r.title = n > 0 and ("Heute " .. MG.Money(g) .. " aus " .. n .. (n == 1 and " Verkauf" or " Verkäufen")) or "Bereit für Kunden"
-    r.detail = string.format("Wasser %.1f Stacks · Essen %.1f Stacks", st.water / MG.STACK, st.food / MG.STACK)
-        .. (#st.portals > 0 and (" · Runen " .. st.runes) or "") .. " · Kunden erscheinen hier automatisch."
-    return r
 end
 
 -- Verbundene Addons: was CBAS nutzt und ob etwas fehlt
@@ -264,29 +112,18 @@ local function InisRow()
     return ns.Inis and ns.Inis.HomeRow() or nil
 end
 
--- Tank: Verteidigung, Schmetterschlaege, Verzauberungen (Tank/Tank.lua)
-local function TankRow()
-    return ns.Warri and ns.Tank and (ns.Tank.HomeRow() or (ns.Tank.FuryHomeRow and ns.Tank.FuryHomeRow())) or nil
-end
-
--- Jaeger: naechster Schritt aus dem Coach (Hunter/Hunter.lua)
-local function HunterRow()
-    return ns.Hunter and ns.Hunter.HomeRow() or nil
-end
-
--- PvP: Rangpunkte bis zur Wochengrenze (PvP/PvP.lua)
-local function PvPRow()
-    return ns.PvP and ns.PvP.HomeRow() or nil
-end
-
-local SOURCES = { GroupRow, AHRow, MageRow, TankRow, HunterRow, PvPRow, TrackerRow, InisRow, CharsRow, CIHIRow, GScoutRow, LayerRow, UpdateRow, AddonsRow }
+-- eigene Zeilen der Lage; die Module melden ihre Zeilen im Kern an: ns.LageRow(fn)
+-- (Geierwacht: Gruppe, Can I have it · Flipper: Auktionshaus · GScout: Gilden · Mage · Warri · Jaeger · PvP)
+local SOURCES = { TrackerRow, InisRow, CharsRow, LayerRow, UpdateRow, AddonsRow }
 
 function H.Collect()
     local list = {}
-    for _, fn in ipairs(SOURCES) do
+    local function add(fn)
         local ok, r = pcall(fn)
         if ok and r then list[#list + 1] = r end
     end
+    for _, fn in ipairs(SOURCES) do add(fn) end
+    for _, fn in ipairs(ns.LAGE_ROWS or {}) do add(fn) end
     table.sort(list, function(a, b) return a.prio > b.prio end)
     return list
 end

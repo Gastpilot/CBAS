@@ -3,7 +3,7 @@
 -- (Faehigkeiten, Haupthand weiss, Nebenhand weiss) und die Grenzen, rechts Werte und "Bereit?".
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 local FU = {}
 TK.FuryUI = FU
 

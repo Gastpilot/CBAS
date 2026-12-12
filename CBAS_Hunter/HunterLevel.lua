@@ -6,7 +6,7 @@
 -- Nur lesen: getragene Teile, Taschen (fuer "hast du schon"), Questlog-Titel. Ausblenden per Klick (settings.hunter.qHide).
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 local HU = ns.Hunter
 local S = ns.S
 

@@ -44,7 +44,7 @@ la.execute(HU+'.HideQuest("tame", true)')
 ql=ev('function() return '+HU+'.QuestList(22) end')()
 assert not any(q.key=="tame" for q in ql.values()), "ausgeblendet"
 # Taschen: Teil schon da
-la.execute('CBAS.Tank.Cons.Bags=function() return {id={[6469]=1},name={}} end '+HU+'.Dirty()')
+la.execute('CBAS.Klassen.Cons.Bags=function() return {id={[6469]=1},name={}} end '+HU+'.Dirty()')
 plan=ev('function() return ('+HU+'.LevelPlan(22)) end')()
 print("in Taschen:", plan[1].sugg[1].have)
 print("Coach Waffe:", [e.why for e in ev('function() return ('+HU+'.Coach()) end')().values() if "Fernkampfwaffe" in e.title][0][:140])

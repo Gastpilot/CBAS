@@ -9,7 +9,8 @@
 --   4. von Hand: Klick auf den Boss hakt ab / nimmt zurueck
 -- Haken gelten je Charakter bis zum taeglichen Server-Reset (GetQuestResetTime).
 -- Leichtgewichtig: Ereignisse nur in Instanzen ausgewertet, Ansicht rechnet nur, wenn sie offen ist.
-local ADDON, ns = ...
+local ADDON = ...
+local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
 local S = ns.S
 local IN = {}
 ns.Inis = IN

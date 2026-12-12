@@ -14,6 +14,17 @@ local function Tooltip(owner, anchor)
         local ok, lbl = pcall(ns.Layer.Label, ns.Layer.cur)
         if ok and lbl then GameTooltip:AddLine("Layer: " .. lbl, 1, 1, 1) end
     end
+    -- Module: an (gruen) / aus (grau) - an-/abschalten unter Charakterauswahl > AddOns
+    if ns.MODULES then
+        GameTooltip:AddLine(" ")
+        local on = 0
+        for _, m in ipairs(ns.MODULES) do if ns[m[2]] then on = on + 1 end end
+        GameTooltip:AddLine("Module (" .. on .. " von " .. #ns.MODULES .. " an)", 1, 0.82, 0)
+        for _, m in ipairs(ns.MODULES) do
+            if ns[m[2]] then GameTooltip:AddDoubleLine("|TInterface\\RaidFrame\\ReadyCheck-Ready:12|t " .. m[3], m[4], 1, 1, 1, 0.6, 0.6, 0.6)
+            else GameTooltip:AddDoubleLine("|TInterface\\RaidFrame\\ReadyCheck-NotReady:12|t " .. m[3], "aus", 0.5, 0.5, 0.5, 0.5, 0.5, 0.5) end
+        end
+    end
     GameTooltip:AddLine(" ")
     GameTooltip:AddDoubleLine("Linksklick", "Fenster öffnen/schließen", 1, 0.82, 0, 1, 1, 1)
     GameTooltip:AddDoubleLine("Rechtsklick", "Optionen-Menü", 1, 0.82, 0, 1, 1, 1)
@@ -45,14 +56,16 @@ function STD.ShowMenu(owner)
     end
     MenuUtil.CreateContextMenu(owner, function(_, root)
         root:CreateTitle("CBAS " .. (ns.VERSION or ""))
-        root:CreateButton("Lage", function() S:Toggle("home") end)
-        root:CreateButton("GScout", function() S:Toggle("gscout") end)
-        root:CreateButton("Geierwacht", function() S:Toggle("geier") end)
-        root:CreateButton("Can I have it", function() S:Toggle("cihi") end)
-        root:CreateButton("Flipper", function() S:Toggle("flipper") end)
+        if ns.Home then root:CreateButton("Lage", function() S:Toggle("home") end) end
+        if ns.UI then root:CreateButton("GScout", function() S:Toggle("gscout") end) end
+        if ns.Geier then root:CreateButton("Geierwacht", function() S:Toggle("geier") end) end
+        if ns.CanIHave then root:CreateButton("Can I have it", function() S:Toggle("cihi") end) end
+        if ns.Flip then root:CreateButton("Flipper", function() S:Toggle("flipper") end) end
         if ns.Mage and ns.Mage.IsMage() then root:CreateButton("Mage-Dienste", function() S:Toggle("mage") end) end
-        if ns.Warri and ns.Tank and (ns.Tank.IsWarrior() or ns.Tank.HasShield()) then root:CreateButton("Warri", function() S:Toggle("warri") end) end
+        if ns.Warri and ns.Klassen and (ns.Klassen.IsWarrior() or ns.Klassen.HasShield()) then root:CreateButton("Warri", function() S:Toggle("warri") end) end
         if ns.Hunter and ns.Hunter.IsHunter() then root:CreateButton("Jäger", function() S:Toggle("jaeger") end) end
+        if ns.PvP then root:CreateButton("PvP", function() S:Toggle("pvp") end) end
+        if ns.Perf then root:CreateButton("Leistung", function() S:Toggle("perf") end) end
         root:CreateDivider()
         root:CreateTitle("Optionen")
         root:CreateCheckbox("Länderflaggen im Chat", function() return IsOn("chatFlags", true) end,

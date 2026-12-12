@@ -6,7 +6,8 @@
 --   Obergrenze: 150 % einer Stufe (anderthalb Stufen)
 -- Gespeichert in CBASDB.restChars (fuer alle Chars des Accounts). Chars, die 120 Tage
 -- nicht eingeloggt waren, fliegen raus. Ansicht rechnet nur, wenn sie offen ist.
-local ADDON, ns = ...
+local ADDON = ...
+local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
 local S = ns.S
 local RC = {}
 ns.Chars = RC

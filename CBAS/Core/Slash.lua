@@ -16,27 +16,35 @@ needs("Mage", { "mage", "magier" })
 needs("Warri", { "warri", "krieger", "tank", "tanken", "fury", "furor", "hud", "overlay" })
 needs("Hunter", { "jäger", "jaeger", "hunter", "jager" })
 needs("PvP", { "pvp", "rang", "ehre", "hkf" })
+needs("Home", { "lage", "home", "start" })
+needs("Tracker", { "tracker", "todo" })
+needs("Inis", { "inis", "ini", "reals" })
+needs("Chars", { "chars", "restedxp", "rested", "erholt" })
+needs("Perf", { "leistung", "fps" })
 
 local MODNAME = { Flip = "CBAS_Flipper", UI = "CBAS_GScout", GuildChart = "CBAS_GScout", Geier = "CBAS_Geierwacht",
-    CanIHave = "CBAS_Geierwacht", ChatFlags = "CBAS_Chat", Mage = "CBAS_Mage", Warri = "CBAS_Warri", Tank = "CBAS_Klassen", Hunter = "CBAS_Hunter", PvP = "CBAS_PvP" }
+    CanIHave = "CBAS_Geierwacht", ChatFlags = "CBAS_Chat", Mage = "CBAS_Mage", Warri = "CBAS_Warri", Klassen = "CBAS_Klassen", Hunter = "CBAS_Hunter", PvP = "CBAS_PvP",
+    Home = "CBAS_Lage", Tracker = "CBAS_Lage", Inis = "CBAS_Lage", Chars = "CBAS_Lage", Perf = "CBAS_Leistung" }
 ns.MODNAME = MODNAME
 
 -- Welche Module sind geladen?
 ns.MODULES = {
-    { "CBAS_GScout", "UI", "GScout (Gilden-Datenbank, Spieler)" },
-    { "CBAS_Geierwacht", "Geier", "Geierwacht + Can I have it" },
-    { "CBAS_Chat", "ChatFlags", "Chat-Flaggen + Gruppensuche" },
-    { "CBAS_Flipper", "Flip", "Flipper, Preiswache, Gewinn, Kisten" },
-    { "CBAS_Mage", "Mage", "Mage-Dienste" },
-    { "CBAS_Klassen", "Tank", "Klassen-Basis (für Warri und Jäger)" },
-    { "CBAS_Warri", "Warri", "Warri (Tank + Fury)" },
-    { "CBAS_Hunter", "Hunter", "Jäger" },
-    { "CBAS_PvP", "PvP", "PvP" },
+    { "CBAS_Lage", "Home", "Lage", "Startseite, Tracker, Twinks, Inis (Reals)" },
+    { "CBAS_GScout", "UI", "GScout", "Gilden-Datenbank, Spieler" },
+    { "CBAS_Geierwacht", "Geier", "Geierwacht", "Geierwacht + Can I have it" },
+    { "CBAS_Chat", "ChatFlags", "Chat", "Chat-Flaggen + Gruppensuche" },
+    { "CBAS_Flipper", "Flip", "Flipper", "Flipper, Preiswache, Gewinn, Kisten" },
+    { "CBAS_Mage", "Mage", "Mage", "Mage-Dienste" },
+    { "CBAS_Klassen", "Klassen", "Klassen-Basis", "Werte, Ausrüstung, Upgrades für alle Klassen" },
+    { "CBAS_Warri", "Warri", "Warri", "Krieger: Tank + Fury" },
+    { "CBAS_Hunter", "Hunter", "Jäger", "Jäger: Coach, Leveln, BiS" },
+    { "CBAS_PvP", "PvP", "PvP", "Rang, Ehre, BG" },
+    { "CBAS_Leistung", "Perf", "Leistung", "Welche Addons bremsen" },
 }
 function ns.ModuleReport()
     ns.Print("Module (an-/abschalten: Charakterauswahl > AddOns):")
     for _, m in ipairs(ns.MODULES) do
-        print(string.format("  %s %s - %s", ns[m[2]] and "|cff40ff40an |r" or "|cffff4040aus|r", m[1], m[3]))
+        print(string.format("  %s %s - %s", ns[m[2]] and "|cff40ff40an |r" or "|cffff4040aus|r", m[1], m[4]))
     end
 end
 
@@ -233,12 +241,12 @@ SlashCmdList["CBAS"] = function(msg)
         ns.Suite:Toggle("mage")
     elseif (cmd == "warri" or cmd == "krieger") and rest == "check" then
         local function show()
-            local d = ns.Tank.Snapshot("Befehl")
+            local d = ns.Klassen.Snapshot("Befehl")
             if UI and UI.ShowExport then
                 UI:Create()
-                UI:ShowExport("CBAS Daten-Check – Strg+A, Strg+C, dann bei Claude einfügen", ns.Tank.DiagText(d))
+                UI:ShowExport("CBAS Daten-Check – Strg+A, Strg+C, dann bei Claude einfügen", ns.Klassen.DiagText(d))
             else
-                print(ns.Tank.DiagText(d))
+                print(ns.Klassen.DiagText(d))
             end
         end
         -- Charakterfenster kurz oeffnen, damit seine Werte mitgelesen werden
@@ -271,10 +279,10 @@ SlashCmdList["CBAS"] = function(msg)
         ns.Suite:Toggle((rest == "gear" or rest == "ausrüstung") and "jaegergear" or ((rest == "start" or rest == "tipps" or rest == "guide") and "jaegerguide")
             or ((rest == "leveln" or rest == "level" or rest == "quests" or rest == "quest") and "jaegerlvl") or "jaeger")
     elseif cmd == "hud" or cmd == "overlay" then
-        local h = ns.Tank.HUD.db()
+        local h = ns.Klassen.HUD.db()
         h.on = not h.on
-        ns.Tank.HUD.Refresh()
-        ns.Print("Tank-Overlay " .. (h.on and "an" or "aus") .. (h.on and not ns.Tank.HUD.Visible() and " (erscheint in Schutz-Skillung)" or "") .. ".")
+        ns.Klassen.HUD.Refresh()
+        ns.Print("Tank-Overlay " .. (h.on and "an" or "aus") .. (h.on and not ns.Klassen.HUD.Visible() and " (erscheint in Schutz-Skillung)" or "") .. ".")
     elseif cmd == "fury" or cmd == "furor" then
         ns.Suite:Toggle((rest == "gear" or rest == "ausrüstung") and "furygear" or "fury")
     elseif cmd == "tank" or cmd == "tanken" then

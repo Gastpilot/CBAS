@@ -591,3 +591,6 @@ ns.Suite:RegisterModule({
     onShow = function() UI:Refresh() end,
     onResize = function(p, w, h) UI:Layout(w, h) end,
 })
+
+-- Lage: Rangpunkte bis zur Wochengrenze
+ns.LageRow(function() return ns.PvP.HomeRow() end)

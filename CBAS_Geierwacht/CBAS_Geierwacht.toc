@@ -3,7 +3,7 @@
 ## Notes: Loot-Kontrolle (passt der Bedarf-Wurf zur Spec?) und Can I have it
 ## Notes-deDE: Loot-Kontrolle (passt der Bedarf-Wurf zur Spec?) und Can I have it
 ## Author: Craphunt
-## Version: 2.62.0
+## Version: 2.63.0
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
@@ -12,3 +12,4 @@ Geierwacht.lua
 GeierwachtUI.lua
 CanIHave.lua
 CanIHaveUI.lua
+GeierLage.lua

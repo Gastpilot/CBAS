@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: |cff33ccffCBAS|r - Leistung
+## Notes: Welche Addons das Spiel bremsen: Rechenzeit, Ruckler, Speicher, Bildrate
+## Notes-deDE: Welche Addons das Spiel bremsen: Rechenzeit, Ruckler, Speicher, Bildrate
+## Author: Craphunt
+## Version: 2.63.0
+## Category: Craphunt
+## Dependencies: CBAS
+## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
+
+Leistung.lua

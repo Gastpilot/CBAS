@@ -8,7 +8,8 @@
 -- Zurueckgesetzt wird zum Server-Reset (GetQuestResetTime / C_DateAndTime.GetSecondsUntilWeeklyReset).
 -- Haken und Zaehler gelten je Charakter, die Liste eigener Aufgaben fuer alle Charaktere.
 -- Leichtgewichtig: Raid-IDs 10 s zwischengespeichert, Ansicht rechnet nur, wenn sie offen ist.
-local ADDON, ns = ...
+local ADDON = ...
+local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
 local TR = {}
 ns.Tracker = TR
 

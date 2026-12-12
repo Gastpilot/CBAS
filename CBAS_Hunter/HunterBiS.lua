@@ -5,7 +5,7 @@
 -- 3 = gute Alternative, 2 = Option. Nur Teile mit bekannter Quelle.
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 local HU = ns.Hunter
 
 HU.BIS_SOURCE = "conquestcapped (MM + BM Pre-Raid), Stand 21.11.2026"
@@ -148,7 +148,7 @@ HU.SLOT_LIST = { [1] = "head", [2] = "neck", [3] = "shoulder", [15] = "back", [5
 HU.FOCUS = {
     caps = { name = "Treffer zuerst", hit = 22, hitOver = 0, agi = 1, ap = 0.45, crit = 20, int = 0.3, wdps = 7, sta = 0.05,
         tip = "Treffer bis 8 % zählt am meisten, darüber nichts. Dann Fernkampf-DPS der Waffe, Beweglichkeit, Krit, Angriffskraft; Intelligenz ein wenig. Nur Teile aus der Liste." },
-    wowhead = { name = "Liste", tip = "Genau die Reihenfolge der conquestcapped-Liste, ohne CBAS-Bewertung." },
+    wowhead = { name = "Liste", list = true, tip = "Genau die Reihenfolge der conquestcapped-Liste, ohne CBAS-Bewertung." },
 }
 HU.FOCUS_ORDER = { "caps", "wowhead" }
 
@@ -183,4 +183,26 @@ TK.ROLES.hunter = {
     dollCap = "Ausrüstung · Jäger-BiS", src = "Liste: conquestcapped, 21.11.", listName = "Jäger-Liste: ",
     consCap = "Consumables · Jäger", source = HU.BIS_SOURCE,
     capsText = "Bewertet bis zu deinem Treffer-Cap (8 % gegen Raid-Bosse); Waffen-DPS nur bei der Fernkampfwaffe.",
+    projParts = { "hit" },
+}
+
+-- Verzauberungs-Empfehlungen und Consumables des Jaegers
+TK.ENCH_REC.hunter = { [1] = { "vora", "rapid" }, [2] = { "nagi" }, [3] = { "none" }, [15] = { "cagi" }, [5] = { "stats" },
+        [10] = { "gagi", "gagi10" }, [7] = { "vora", "rapid" }, [8] = { "fagi", "speed" } }
+-- Jaeger (Fernkampf): Beweglichkeit, Treffer, Mana
+TK.Cons.LIST.hunter = {
+        { "flask", "titans", core = "Fläschchen" }, { "flask", "natacc", core = "Fläschchen" }, { "flask", "nataggr", core = "Fläschchen" },
+        { "elixir", "mongoose", core = "Beweglichkeits-Elixier" }, { "elixir", "gagi", core = "Beweglichkeits-Elixier" }, { "elixir", "ferocity", core = "Beweglichkeits-Elixier" },
+        { "potion", "manapot", core = "Manatrank" }, { "potion", "heal", core = "Heiltrank" }, { "potion", "fap" }, { "potion", "lip" }, { "potion", "hstone" },
+        { "food", special = "fed", core = "Essen" }, { "food", "squid" }, { "food", "nightfin" },
+        { "bomb", "dynamite" }, { "bomb", "thorium" },
+    }
+
+-- Skillung des Jaegers: Baeume 1 Tierherrschaft, 2 Treffsicherheit, 3 Ueberleben (alle Fernkampf-DD)
+TK.CLASS_SPECS.HUNTER = {
+    trees = { "Tierherrschaft", "Treffsicherheit", "Überleben" },
+    specIds = { [253] = 1, [254] = 2, [255] = 3 },
+    core = { { 19574, 1 }, { 19506, 2 }, { 19386, 3 } },   -- Zorn des Wildtiers, Volltreffer-Aura, Stich des Flügeldrachen
+    names = { { { "tierherrschaft", "beast" }, 1 }, { { "treffsicherheit", "marksman" }, 2 }, { { "überleben", "survival" }, 3 } },
+    role = function() return "hunter" end,
 }

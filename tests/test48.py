@@ -99,21 +99,21 @@ print(" Tab Consumables:", run('local b='+D+'.V.tabs[2] b._scripts.OnClick(b)'),
 print(" Tab Ablauf:", run('local b='+D+'.V.tabs[3] b._scripts.OnClick(b)'), ev(D+':Pan()'), ev(D+'.flowView:IsShown()'))
 # Stufe 60: Pre-BiS, Treffer-Cap
 la.execute('LVL=60 INV[18]="|cff0070dd|Hitem:12653:0:0:0|h[Riphook]|h|r"')
-la.execute(HU+'.Dirty() CBAS.Tank.Dirty()')
+la.execute(HU+'.Dirty() CBAS.Klassen.Dirty()')
 la.execute('GetItemInfoInstant_old=GetItemInfoInstant GetItemInfoInstant=function(l) if type(l)=="string" and l:find("12653") then return 12653,"Waffe","Bögen","INVTYPE_RANGED","i",2,2 end return GetItemInfoInstant_old(l) end')
 print("60:", run(D+':Refresh()'), ev(D+'.rCap:GetText()'))
 titles=[e.title for e in ev('function() return ('+HU+'.Coach()) end')().values()]
 print(" Coach 60:", titles)
 assert any("Treffer" in t for t in titles)
-plan=ev('function() return CBAS.Tank.UpgradePlan(nil,"hunter") end')()
+plan=ev('function() return CBAS.Klassen.UpgradePlan(nil,"hunter") end')()
 print(" Plan:", plan.bis, "/", plan.all, "Fernkampf Rang", plan.res[18].rank, "Nebenhand skip", plan.res[17].skip, "Ups", len(plan.ups))
 assert plan.res[18].rank==5 and plan.res[17].skip==True and plan.all==16
-print(" Proj:", ev('CBAS.Tank.ProjText(CBAS.Tank.UpgradePlan(nil,"hunter").proj)'))
+print(" Proj:", ev('CBAS.Klassen.ProjText(CBAS.Klassen.UpgradePlan(nil,"hunter").proj)'))
 print(" Tab Upgrades:", run('local b='+D+'.V.tabs[1] b._scripts.OnClick(b)'), ev(D+'.V.tiles[1].name:GetText()'), "|", ev(D+'.V.tiles[1].where:GetText()'))
 print(" Puppe Mitte:", ev(D+'.V.mid:GetText()'), ev(D+'.V.midSub:GetText()'))
-print(" Fokus:", [ev(D+'.V.focusBtns[%d]:GetText()'%i) for i in (1,2)], run('local b='+D+'.V.focusBtns[2] b._scripts.OnClick(b)'), ev('CBAS.Tank.db().hfocus'), ev('CBAS.Tank.Focus("hunter")'))
-la.execute('CBAS.Tank.db().hfocus=nil')
-cons=ev('function() local l,s=CBAS.Tank.Cons.Status("hunter") return s end')()
+print(" Fokus:", [ev(D+'.V.focusBtns[%d]:GetText()'%i) for i in (1,2)], run('local b='+D+'.V.focusBtns[2] b._scripts.OnClick(b)'), ev('CBAS.Klassen.db().hfocus'), ev('CBAS.Klassen.Focus("hunter")'))
+la.execute('CBAS.Klassen.db().hfocus=nil')
+cons=ev('function() local l,s=CBAS.Klassen.Cons.Status("hunter") return s end')()
 print(" Consumables:", cons.ok, "/", cons.all, list(cons.missing.values()))
 # Erste Schritte
 la.execute('LVL=24')

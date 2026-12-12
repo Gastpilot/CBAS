@@ -1,7 +1,7 @@
 -- CBAS - Warri: Pre-Raid-BiS-Listen (Tank und Fury). Mechanik: CBAS_Klassen/Ausruestung.lua
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 ns.Warri = TK                 -- Merker: Krieger-Modul ist geladen (Lage, Befehle, Minimap)
 
 -- { rank, id, name, src, fraktion }  fraktion: "A" nur Allianz, "H" nur Horde, nil = beide

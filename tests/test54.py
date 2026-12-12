@@ -12,7 +12,7 @@ for tab in ("gscout","geier","flipper","mage","warri","jaeger"):
 print("Warri-Einstellungen:", run('CBAS.Suite:Select("set_warri")'), ev('CBAS.Suite.titleText:GetText()'), ev('#CBAS.Suite.panels.set_warri.checks'))
 assert ev('#CBAS.Suite.panels.set_warri.checks')==4
 print("Schalter Tank-Overlay:", run('''local p=CBAS.Suite.panels.set_warri local cb for _,c in ipairs(p.checks) do if c.label:GetText():find("Tank%-Overlay anzeigen") then cb=c end end
-cb:SetChecked(true) cb._scripts.OnClick(cb) assert(CBAS.Tank.HUD.db().on==true) cb:SetChecked(false) cb._scripts.OnClick(cb) assert(CBAS.Tank.HUD.db().on==false)'''))
+cb:SetChecked(true) cb._scripts.OnClick(cb) assert(CBAS.Klassen.HUD.db().on==true) cb:SetChecked(false) cb._scripts.OnClick(cb) assert(CBAS.Klassen.HUD.db().on==false)'''))
 print("Global ohne Modulbereiche:", run('CBAS.Suite:Select("settings")'), sorted(k for k in ev('CBAS.Settings.panel.pages').keys()))
 assert ev('CBAS.Settings.panel.pages.tank')==None and ev('CBAS.Settings.panel.pages.bgalarm')!=None
 print("SelectCat(hunter) springt:", run('CBAS.Settings.SelectCat("hunter")'), ev('CBAS.Suite.current'))

@@ -19,7 +19,8 @@ CBAS ist in einen Kern und einzelne Addons aufgeteilt. Alle stecken in einer Zip
 
 | Addon | Inhalt |
 |---|---|
-| `CBAS` | Kern (immer an): Fenster, Lage, Tracker, Inis, Chars, Layer, Einstellungen, Minimap, `/crap`, Datensammlung |
+| `CBAS` | Kern (immer an): Fenster, Layer, Einstellungen, Minimap (Tooltip listet die Module), `/crap`, Datensammlung |
+| `CBAS_Lage` | Lage (Startseite), Tracker, Twinks, Inis. Zeilen melden die Module mit `ns.LageRow(fn)` an |
 | `CBAS_GScout` | Gilden-Datenbank, Spieler/Gildenlose, Leistungskurve |
 | `CBAS_Geierwacht` | Loot-Kontrolle, Can I have it |
 | `CBAS_Chat` | Länderflaggen, Gruppensuche-Infos |
@@ -29,8 +30,9 @@ CBAS ist in einen Kern und einzelne Addons aufgeteilt. Alle stecken in einer Zip
 | `CBAS_Warri` | Krieger: Tank, Fury, Kampftafel, Overlay, Pre-BiS-Listen (braucht `CBAS_Klassen`) |
 | `CBAS_Hunter` | Jäger: Dashboard, Leveln, Tipps, Pre-BiS-Liste (braucht `CBAS_Klassen`) |
 | `CBAS_PvP` | Rang, Ehre, Field of Honor |
+| `CBAS_Leistung` | Welche Addons bremsen (Profiler, Ruckler, Speicher) |
 
-Neue Klasse/Spec: eigenes Addon mit `## Dependencies: CBAS, CBAS_Klassen`, Rolle in `TK.ROLES[rolle]` und Liste in `TK.BIS_ROLE[rolle]` anmelden, Ausrüstung über `TK.UI.NewGear(rolle)` + `TK.UI.GEARS`, Dashboard über `TK.Dash:BuildCommon` (Vorbild: `CBAS_Hunter`). Module holen sich den Kern über die globale Tabelle `CBAS` (`local ns = _G.CBAS`) und stehen mit `## Dependencies: CBAS` in ihrer toc. Befehle für ausgeschaltete Module sagen, welches Addon fehlt (`/crap module`).
+Neue Klasse/Spec: eigenes Addon mit `## Dependencies: CBAS, CBAS_Klassen`, Rolle in `TK.ROLES[rolle]`, Liste in `TK.BIS_ROLE[rolle]`, Skillung in `TK.CLASS_SPECS[KLASSE]`, Verzauberungen in `TK.ENCH_REC[rolle]` und Consumables in `TK.Cons.LIST[rolle]` anmelden (`TK = CBAS.Klassen`; `CBAS_Klassen` selbst kennt keine Klasse), Ausrüstung über `TK.UI.NewGear(rolle)` + `TK.UI.GEARS`, Dashboard über `TK.Dash:BuildCommon` (Vorbild: `CBAS_Hunter`). Eine Zeile in der Lage: `ns.LageRow(fn)`. Module holen sich den Kern über die globale Tabelle `CBAS` (`local ns = _G.CBAS`) und stehen mit `## Dependencies: CBAS` in ihrer toc. Befehle für ausgeschaltete Module sagen, welches Addon fehlt (`/crap module`).
 
 ## Download & Installation
 1. **[⬇ CBAS.zip herunterladen](https://github.com/Gastpilot/CBAS/releases/latest/download/CBAS.zip)** (immer die neueste Version).

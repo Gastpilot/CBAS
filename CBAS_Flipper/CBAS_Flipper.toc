@@ -3,10 +3,10 @@
 ## Notes: Auktionshaus: Flips, Autopilot, Sniper, Preiswache, Gewinn, Kisten
 ## Notes-deDE: Auktionshaus: Flips, Autopilot, Sniper, Preiswache, Gewinn, Kisten
 ## Author: Craphunt
-## Version: 2.62.0
+## Version: 2.63.0
 ## Category: Craphunt
 ## Dependencies: CBAS
-## OptionalDeps: Auctionator, TradeSkillMaster
+## OptionalDeps: Auctionator, TradeSkillMaster, CBAS_Lage
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
 
 Flipper.lua
@@ -19,3 +19,4 @@ FlipPresets.lua
 FlipProfit.lua
 FlipStock.lua
 Kisten.lua
+FlipLage.lua

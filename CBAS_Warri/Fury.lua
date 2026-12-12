@@ -6,7 +6,7 @@
 -- Zahlen: Icy Veins "Forever Fury Warrior Stat Priority" (Okt./Nov. 2026).
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 local S = ns.S
 
 TK.DW_PENALTY = 19

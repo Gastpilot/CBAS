@@ -1,8 +1,8 @@
 -- CBAS Klassen-Basis: Ausruestungs-Ansicht (je Rolle: Rang, Ziel-Teil, Verzauberung, Gewinn)
--- (frueher Teil von Warri: TankUI.lua)
+-- Texte, Spalten-Speicher und Werte-Reihenfolge kommen aus TK.ROLES[rolle].
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 TK.UI = TK.UI or {}
 local UI = TK.UI
 local unpack = unpack or table.unpack
@@ -40,8 +40,7 @@ local COL_MIN, COL_X0 = 22, 8
 
 function G:ColKey()
     local R = TK.ROLES[self.role]
-    if R then return R.colKey or (self.role .. "cols") end
-    return self.role == "fury" and "fcols" or "cols"
+    return (R and R.colKey) or (self.role .. "cols")
 end
 function G:Widths()
     local saved = TK.db()[self:ColKey()]
@@ -101,6 +100,14 @@ function G:Layout()
     end
 end
 
+-- Kopfzeile der Tabelle: R.topText() oder Standard mit R.source
+function G:TopText()
+    local R = TK.ROLES[self.role]
+    if R and R.topText then return R.topText() end
+    local src = R and (type(R.source) == "function" and R.source() or R.source) or "–"
+    return "Rang = wo dein Teil in der Pre-BiS-Liste steht (– = nicht drin). Ziel = bestes Teil der Liste, das dir noch fehlt. Gewinn = Punkte der Ausrichtung mehr als jetzt. Quelle: " .. src .. "."
+end
+
 function G:Create(p)
     if self.panel then return end
     local me = self
@@ -115,7 +122,7 @@ function G:Create(p)
     self.focusBtns = TK.FocusButtons(p, 828 + 16 - nf * 82 + 4, -34, 78, role)
     local R = TK.ROLES[role]
     self.top = top
-    top:SetText("Rang = wo dein Teil in der Pre-BiS-Liste steht (– = nicht drin). Ziel = bestes Teil der Liste, das dir noch fehlt. Gewinn = Punkte der Ausrichtung mehr als jetzt. Quelle: " .. ((R and R.source) or (role == "fury" and TK.BIS_SOURCE_FURY or TK.BIS_SOURCE)) .. ".")
+    top:SetText(self:TopText())
     top:SetWordWrap(true)
     self.heads, self.grips = {}, {}
     for i, c in ipairs(G.COLS) do
@@ -250,11 +257,13 @@ function G:Create(p)
                     GameTooltip:AddLine(" ")
                     if u.exact then
                         GameTooltip:AddLine(string.format("Ziel (%s): %s – %+d Punkte.", TK.FocusTable(u.role)[u.focus].name, TK.NameOf(u.cand), math.floor(u.gain + 0.5)), C.accentHi[1], C.accentHi[2], C.accentHi[3], true)
-                        if u.focus ~= "wowhead" and u.focus ~= "wowtbc" then GameTooltip:AddLine((TK.ROLES[u.role] and TK.ROLES[u.role].capsText) or u.role == "fury" and "Bewertet bis zu deinen Caps (Treffer 8 %, Auto-Angriffe 27 %, Waffenkunde 6,5 %)." or "Bewertet bis zu deinen Caps (Verteidigung krit-immun, Treffer-Cap).", C.dim[1], C.dim[2], C.dim[3], true) end
+                        local capsT = TK.ROLES[u.role] and TK.ROLES[u.role].capsText
+                        local fe = TK.FocusTable(u.role)[u.focus]
+                        if capsT and not (fe and fe.list) then GameTooltip:AddLine(type(capsT) == "function" and capsT() or capsT, C.dim[1], C.dim[2], C.dim[3], true) end
                     elseif u.pending then
-                        GameTooltip:AddLine("Ziel vorerst nach Wowhead-Reihenfolge – das Spiel lädt noch Werte der Listen-Teile.", C.dim[1], C.dim[2], C.dim[3], true)
+                        GameTooltip:AddLine("Ziel vorerst nach Listen-Reihenfolge – das Spiel lädt noch Werte der Listen-Teile.", C.dim[1], C.dim[2], C.dim[3], true)
                     elseif u.odd then
-                        GameTooltip:AddLine("Ziel: " .. TK.NameOf(u.cand) .. ". Wowhead stuft es höher ein, aber aus den gelesenen Werten ergibt sich kein Plus – vermutlich fehlen Werte (z. B. „Anlegen:“-Effekte wie Verteidigung). Die Reihenfolge der Liste gilt.", C.warn[1], C.warn[2], C.warn[3], true)
+                        GameTooltip:AddLine("Ziel: " .. TK.NameOf(u.cand) .. ". Die Liste stuft es höher ein, aber aus den gelesenen Werten ergibt sich kein Plus – vermutlich fehlen Werte (z. B. „Anlegen:“-Effekte wie Verteidigung). Die Reihenfolge der Liste gilt.", C.warn[1], C.warn[2], C.warn[3], true)
                     else
                         GameTooltip:AddLine("Ziel: " .. TK.NameOf(u.cand) .. ". Den Gewinn zeigt CBAS, sobald das Spiel die Werte des Teils geladen hat.", C.dim[1], C.dim[2], C.dim[3], true)
                     end
@@ -357,7 +366,7 @@ end
 local function StatText(st, role)
     local t = {}
     local R = TK.ROLES[role]
-    for _, k in ipairs((R and R.statOrder) or (role == "fury" and TK.STAT_ORDER_FURY or TK.STAT_ORDER)) do
+    for _, k in ipairs((R and R.statOrder) or TK.STAT_ORDER_BASE) do
         local v = st[k]
         if v and v ~= 0 then t[#t + 1] = TK.Num(v) .. " " .. TK.STAT_SHORT[k] end
     end
@@ -368,10 +377,9 @@ function G:Refresh()
     if not self.panel then return end
     local Hx = ns.T.HEX
     local role = self.role
-    if role == "fury" and self.top and not TK.ROLES[role] then
-        TK.SyncFury()
-        self.top:SetText("Rang = wo dein Teil in der Liste steht (– = nicht drin). Ziel = nächstbesseres Teil der Liste, das dir noch fehlt. Quelle: " .. TK.BIS_SOURCE_FURY .. ".")
-    end
+    local R = TK.ROLES[role]
+    if R and R.sync then R.sync() end
+    if self.top then self.top:SetText(self:TopText()) end
     local rows, sum, missE, missO, repair = TK.Gear(role)
     local plan = TK.UpgradePlan(nil, role)
     for i, w in ipairs(self.rows) do
@@ -444,7 +452,5 @@ end
 function UI.Changed()
     if UI.panel and UI.panel:IsVisible() then UI:Refresh() end
     for _, gi in ipairs(UI.GEARS) do if gi.panel and gi.panel:IsVisible() then gi:Refresh() end end
-    if ns.Hunter and ns.Hunter.Changed then ns.Hunter.Changed() end
-    if TK.FuryUI and TK.FuryUI.panel and TK.FuryUI.panel:IsVisible() then TK.FuryUI:Refresh() end
-    if TK.Dash and TK.Dash.panel and TK.Dash.panel:IsVisible() then TK.Dash:Refresh() end
+    -- weitere Ansichten der Klassen-Module melden sich ueber TK.OnChanged(fn) an
 end

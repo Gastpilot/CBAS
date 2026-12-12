@@ -8,7 +8,7 @@
 -- Faehigkeiten-Stufen = Classic-Stufen (Forever kann leicht abweichen; "gelernt" kommt immer aus dem Spiel).
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 local S = ns.S
 local HU = {}
 ns.Hunter = HU

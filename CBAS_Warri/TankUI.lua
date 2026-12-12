@@ -5,7 +5,7 @@
 -- Ausruestung: jeder Platz mit Tank-Werten, Verzauberung und Haltbarkeit.
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 TK.UI = TK.UI or {}
 local UI = TK.UI
 local unpack = unpack or table.unpack

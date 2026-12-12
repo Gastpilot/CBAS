@@ -6,7 +6,7 @@
 -- rechnet das Overlay mit den eigenen Zaubern (UNIT_SPELLCAST_SUCCEEDED) und der Grund-Abklingzeit.
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
-local TK = ns.Tank
+local TK = ns.Klassen
 local H = {}
 TK.HUD = H
 local S = ns.S

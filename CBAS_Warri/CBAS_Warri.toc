@@ -3,14 +3,16 @@
 ## Notes: Krieger: Tank und Fury – Dashboard, Pre-BiS-Listen, Kampftafel, Tank-Overlay (baut auf CBAS_Klassen auf)
 ## Notes-deDE: Krieger: Tank und Fury – Dashboard, Pre-BiS-Listen, Kampftafel, Tank-Overlay (baut auf CBAS_Klassen auf)
 ## Author: Craphunt
-## Version: 2.62.0
+## Version: 2.63.0
 ## Category: Craphunt
 ## Dependencies: CBAS, CBAS_Klassen
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
 
+WarriWerte.lua
 WarriBiS.lua
 FuryLists.lua
 Fury.lua
+WarriRollen.lua
 WarriUI.lua
 TankUI.lua
 FuryUI.lua

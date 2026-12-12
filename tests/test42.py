@@ -17,18 +17,18 @@ AURADATA={{name="Fläschchen der Titanen",spellId=17626,expirationTime=1000+5400
 C_UnitAuras.GetAuraDataByIndex=function(u,i) return AURADATA[i] end
 GetWeaponEnchantInfo=function() return true,1500000,0,1,false,0,0,0 end
 ''')
-la.execute('CBAS.Tank.Cons.Dirty()')
+la.execute('CBAS.Klassen.Cons.Dirty()')
 fmt=lambda rows:[(r.key or r.special, r.state, r.count, r.left and int(r.left)) for r in rows.values()]
-rows,sm=la.eval('function() return CBAS.Tank.Cons.Status("fury") end')()
+rows,sm=la.eval('function() return CBAS.Klassen.Cons.Status("fury") end')()
 print("Fury:", fmt(rows))
 print("Fury Satz:", sm.ok, "/", sm.all, "aktiv", sm.active, list(sm.missing.values()))
-print("gelernt Feuerwasser:", ev('CBAS.Tank.db().consIds.firewater'))
-rows,sm=la.eval('function() return CBAS.Tank.Cons.Status("tank") end')()
+print("gelernt Feuerwasser:", ev('CBAS.Klassen.db().consIds.firewater'))
+rows,sm=la.eval('function() return CBAS.Klassen.Cons.Status("tank") end')()
 print("Tank:", fmt(rows))
 print("Tank Satz:", sm.ok, "/", sm.all, list(sm.missing.values()))
-print("Restzeit:", ev('CBAS.Tank.Cons.Left(5400)'), ev('CBAS.Tank.Cons.Left(600)'), ev('CBAS.Tank.Cons.Left(35)'))
-print("Name ohne Spiel:", ev('CBAS.Tank.Cons.Name("gfort")'))
-D='CBAS.Tank.Dash'
+print("Restzeit:", ev('CBAS.Klassen.Cons.Left(5400)'), ev('CBAS.Klassen.Cons.Left(600)'), ev('CBAS.Klassen.Cons.Left(35)'))
+print("Name ohne Spiel:", ev('CBAS.Klassen.Cons.Name("gfort")'))
+D='CBAS.Klassen.Dash'
 print("Dashboard:", run('CBAS.Suite:Toggle("warri")'), "tab:", ev(D+'.fv.tabs[2]:GetText()'), "up sichtbar", ev(D+'.fv.upView:IsShown()'))
 print("Umschalten:", run(D+'.fv.tabs[2]:GetScript("OnClick")()'), ev(D+'.fv.consView:IsShown()'), ev(D+'.fv.upView:IsShown()'))
 print("  Summe:", ev(D+'.fv.cons.sum:GetText()'))

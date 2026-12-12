@@ -5,7 +5,7 @@
 ## X-Website: https://github.com/Gastpilot/CBAS
 ## Category: Craphunt
 ## Author: Craphunt
-## Version: 2.62.0
+## Version: 2.63.0
 ## SavedVariables: CBASDB, GildenScoutDB
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
 ## AddonCompartmentFunc: CBAS_OnCompartmentClick
@@ -21,10 +21,6 @@ Core\Performance.lua
 UI\Theme.lua
 UI\Suite.lua
 UI\Settings.lua
-UI\Home.lua
-UI\Tracker.lua
-UI\Chars.lua
-UI\Inis.lua
 ClaudeTips.lua
 Core\Sync.lua
 Core\Inspect.lua
@@ -32,6 +28,5 @@ Core\Layer.lua
 Core\Version.lua
 Core\Slash.lua
 Core\MobRep.lua
-UI\Perf.lua
 UI\BGAlarm.lua
 UI\Standards.lua
