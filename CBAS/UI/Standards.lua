@@ -51,7 +51,7 @@ function STD.ShowMenu(owner)
         root:CreateButton("Can I have it", function() S:Toggle("cihi") end)
         root:CreateButton("Flipper", function() S:Toggle("flipper") end)
         if ns.Mage and ns.Mage.IsMage() then root:CreateButton("Mage-Dienste", function() S:Toggle("mage") end) end
-        if ns.Tank and (ns.Tank.IsWarrior() or ns.Tank.HasShield()) then root:CreateButton("Warri", function() S:Toggle("warri") end) end
+        if ns.Warri and ns.Tank and (ns.Tank.IsWarrior() or ns.Tank.HasShield()) then root:CreateButton("Warri", function() S:Toggle("warri") end) end
         if ns.Hunter and ns.Hunter.IsHunter() then root:CreateButton("Jäger", function() S:Toggle("jaeger") end) end
         root:CreateDivider()
         root:CreateTitle("Optionen")

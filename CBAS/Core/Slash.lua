@@ -13,12 +13,12 @@ needs("Geier", { "geier", "geierwacht", "loot", "check" })
 needs("CanIHave", { "cihi", "canihaveit", "fragen" })
 needs("ChatFlags", { "land", "flagge", "country" })
 needs("Mage", { "mage", "magier" })
-needs("Tank", { "warri", "krieger", "tank", "tanken", "fury", "furor", "hud", "overlay" })
+needs("Warri", { "warri", "krieger", "tank", "tanken", "fury", "furor", "hud", "overlay" })
 needs("Hunter", { "jäger", "jaeger", "hunter", "jager" })
 needs("PvP", { "pvp", "rang", "ehre", "hkf" })
 
 local MODNAME = { Flip = "CBAS_Flipper", UI = "CBAS_GScout", GuildChart = "CBAS_GScout", Geier = "CBAS_Geierwacht",
-    CanIHave = "CBAS_Geierwacht", ChatFlags = "CBAS_Chat", Mage = "CBAS_Mage", Tank = "CBAS_Warri", Hunter = "CBAS_Hunter", PvP = "CBAS_PvP" }
+    CanIHave = "CBAS_Geierwacht", ChatFlags = "CBAS_Chat", Mage = "CBAS_Mage", Warri = "CBAS_Warri", Tank = "CBAS_Klassen", Hunter = "CBAS_Hunter", PvP = "CBAS_PvP" }
 ns.MODNAME = MODNAME
 
 -- Welche Module sind geladen?
@@ -28,7 +28,8 @@ ns.MODULES = {
     { "CBAS_Chat", "ChatFlags", "Chat-Flaggen + Gruppensuche" },
     { "CBAS_Flipper", "Flip", "Flipper, Preiswache, Gewinn, Kisten" },
     { "CBAS_Mage", "Mage", "Mage-Dienste" },
-    { "CBAS_Warri", "Tank", "Warri (Tank + Fury)" },
+    { "CBAS_Klassen", "Tank", "Klassen-Basis (für Warri und Jäger)" },
+    { "CBAS_Warri", "Warri", "Warri (Tank + Fury)" },
     { "CBAS_Hunter", "Hunter", "Jäger" },
     { "CBAS_PvP", "PvP", "PvP" },
 }

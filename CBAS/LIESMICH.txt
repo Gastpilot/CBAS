@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.61.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.62.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -12,8 +12,14 @@ lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
   CBAS_Chat         Länderflaggen im Chat, Infos in der Gruppensuche
   CBAS_Flipper      Auktionshaus: Flipper, Sniper, Preiswache, Gewinn, Kisten
   CBAS_Mage         Mage-Dienste (nur Magier)
-  CBAS_Warri        Krieger: Tank, Fury, Overlay, Consumables
-  CBAS_Hunter       Jäger (braucht CBAS_Warri als Grundlage)
+  CBAS_Klassen      Klassen-Basis (seit 2.62.0): Werte, Skillung, BiS-Mechanik,
+                    Ausrüstungs- und Dashboard-Bausteine, Consumables,
+                    Verzauberungen. Zeigt allein nichts an - die Klassen-
+                    Module bauen darauf auf.
+  CBAS_Warri        Krieger: Tank, Fury, Kampftafel, Overlay, Pre-BiS-Listen
+  CBAS_Hunter       Jäger: Dashboard, Leveln, Tipps, Pre-BiS-Liste
+  Warri und Jäger brauchen nur CBAS_Klassen, nicht einander. Eine neue Klasse
+  oder Spec bringt nur ihre eigene Liste und Ansicht mit.
   CBAS_PvP          Rang, Ehre, Field of Honor
 Deine Daten und Einstellungen liegen im Kern und bleiben erhalten, auch wenn
 ein Modul aus ist. /crap module zeigt, welche Module an sind. Ein Befehl für

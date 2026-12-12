@@ -1,19 +1,16 @@
 ## Interface: 16001
 ## Title: |cff33ccffCBAS|r - Warri
-## Notes: Krieger: Tank und Fury – Werte, Pre-BiS, Ausrüstung, Consumables, Tank-Overlay
-## Notes-deDE: Krieger: Tank und Fury – Werte, Pre-BiS, Ausrüstung, Consumables, Tank-Overlay
+## Notes: Krieger: Tank und Fury – Dashboard, Pre-BiS-Listen, Kampftafel, Tank-Overlay (baut auf CBAS_Klassen auf)
+## Notes-deDE: Krieger: Tank und Fury – Dashboard, Pre-BiS-Listen, Kampftafel, Tank-Overlay (baut auf CBAS_Klassen auf)
 ## Author: Craphunt
-## Version: 2.61.0
+## Version: 2.62.0
 ## Category: Craphunt
-## Dependencies: CBAS
+## Dependencies: CBAS, CBAS_Klassen
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
 
-Tank.lua
-TankBiS.lua
+WarriBiS.lua
 FuryLists.lua
-Enchants.lua
 Fury.lua
-Consumables.lua
 WarriUI.lua
 TankUI.lua
 FuryUI.lua

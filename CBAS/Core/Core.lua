@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.CBAS = ns
 
-ns.VERSION = "2.61.0"
+ns.VERSION = "2.62.0"
 local PREFIX = "|cff33ccffCBAS|r: "
 
 function ns.Print(...)

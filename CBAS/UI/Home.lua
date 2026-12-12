@@ -266,7 +266,7 @@ end
 
 -- Tank: Verteidigung, Schmetterschlaege, Verzauberungen (Tank/Tank.lua)
 local function TankRow()
-    return ns.Tank and (ns.Tank.HomeRow() or (ns.Tank.FuryHomeRow and ns.Tank.FuryHomeRow())) or nil
+    return ns.Warri and ns.Tank and (ns.Tank.HomeRow() or (ns.Tank.FuryHomeRow and ns.Tank.FuryHomeRow())) or nil
 end
 
 -- Jaeger: naechster Schritt aus dem Coach (Hunter/Hunter.lua)

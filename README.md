@@ -25,11 +25,12 @@ CBAS ist in einen Kern und einzelne Addons aufgeteilt. Alle stecken in einer Zip
 | `CBAS_Chat` | Länderflaggen, Gruppensuche-Infos |
 | `CBAS_Flipper` | Flipper, Sniper, Preiswache, Gewinn, Kisten |
 | `CBAS_Mage` | Mage-Dienste |
-| `CBAS_Warri` | Krieger: Tank, Fury, Overlay, Consumables |
-| `CBAS_Hunter` | Jäger (braucht `CBAS_Warri`) |
+| `CBAS_Klassen` | Klassen-Basis: Werte, Skillung, BiS-Mechanik (`TK.ROLES`, `TK.BIS_ROLE`, `TK.UpgradePlan`), Ausrüstungs-Ansicht (`TK.UI.NewGear`), Dashboard-Bausteine (`TK.Dash:BuildCommon`), Consumables, Verzauberungen |
+| `CBAS_Warri` | Krieger: Tank, Fury, Kampftafel, Overlay, Pre-BiS-Listen (braucht `CBAS_Klassen`) |
+| `CBAS_Hunter` | Jäger: Dashboard, Leveln, Tipps, Pre-BiS-Liste (braucht `CBAS_Klassen`) |
 | `CBAS_PvP` | Rang, Ehre, Field of Honor |
 
-Module holen sich den Kern über die globale Tabelle `CBAS` (`local ns = _G.CBAS`) und stehen mit `## Dependencies: CBAS` in ihrer toc. Befehle für ausgeschaltete Module sagen, welches Addon fehlt (`/crap module`).
+Neue Klasse/Spec: eigenes Addon mit `## Dependencies: CBAS, CBAS_Klassen`, Rolle in `TK.ROLES[rolle]` und Liste in `TK.BIS_ROLE[rolle]` anmelden, Ausrüstung über `TK.UI.NewGear(rolle)` + `TK.UI.GEARS`, Dashboard über `TK.Dash:BuildCommon` (Vorbild: `CBAS_Hunter`). Module holen sich den Kern über die globale Tabelle `CBAS` (`local ns = _G.CBAS`) und stehen mit `## Dependencies: CBAS` in ihrer toc. Befehle für ausgeschaltete Module sagen, welches Addon fehlt (`/crap module`).
 
 ## Download & Installation
 1. **[⬇ CBAS.zip herunterladen](https://github.com/Gastpilot/CBAS/releases/latest/download/CBAS.zip)** (immer die neueste Version).

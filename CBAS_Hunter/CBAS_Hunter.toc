@@ -1,11 +1,11 @@
 ## Interface: 16001
 ## Title: |cff33ccffCBAS|r - Jäger
-## Notes: Jäger: Dashboard, Leveln, Tipps, Ausrüstung (braucht CBAS_Warri als Grundlage)
-## Notes-deDE: Jäger: Dashboard, Leveln, Tipps, Ausrüstung (braucht CBAS_Warri als Grundlage)
+## Notes: Jäger: Dashboard, Leveln, Tipps, Ausrüstung (baut auf CBAS_Klassen auf)
+## Notes-deDE: Jäger: Dashboard, Leveln, Tipps, Ausrüstung (baut auf CBAS_Klassen auf)
 ## Author: Craphunt
-## Version: 2.61.0
+## Version: 2.62.0
 ## Category: Craphunt
-## Dependencies: CBAS, CBAS_Warri
+## Dependencies: CBAS, CBAS_Klassen
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
 
 Hunter.lua
