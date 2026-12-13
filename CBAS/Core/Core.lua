@@ -8,6 +8,7 @@ local PREFIX = "|cff33ccffCBAS|r: "
 -- Cockpit (CBAS_Cockpit): Module melden hier ihre Hinweise an; fn() liefert { prio, state, cat, title, detail, target } oder nil
 ns.COCKPIT_ROWS = {}
 function ns.CockpitRow(fn) ns.COCKPIT_ROWS[#ns.COCKPIT_ROWS + 1] = fn end
+ns.LageRow = ns.CockpitRow     -- alter Name (bis 2.64.0), z. B. fuer CBAS_Mara
 
 function ns.Print(...)
     print(PREFIX .. string.join(" ", tostringall(...)))
