@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.65.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.65.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -36,8 +36,9 @@ lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
                     Klassen-spezifisches mehr: Krieger-Teile (Kampftafel,
                     Tank-Punkte, Haltung, Talente) liegen in CBAS_Warri.
   CBAS_Warri        Krieger: Tank, Fury, Kampftafel, Overlay, Pre-BiS-Listen
-  CBAS_Hunter       Jäger: Dashboard, Leveln, Tipps, Pre-BiS-Liste
-  Warri und Jäger brauchen nur CBAS_Klassen, nicht einander. Eine neue Klasse
+  CBAS_Jaeger       Jäger: Dashboard, Leveln, Tipps, Pre-BiS-Liste
+  Ordnernamen = Fensternamen (seit 2.65.1 heißt CBAS_Hunter deshalb
+  CBAS_Jaeger). Warri und Jäger brauchen nur CBAS_Klassen, nicht einander. Eine neue Klasse
   oder Spec bringt nur ihre eigene Liste und Ansicht mit.
   CBAS_PvP          Rang, Ehre, Field of Honor
   CBAS_Leistung     Welche Addons das Spiel bremsen (seit 2.63.0 eigenes Modul)

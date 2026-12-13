@@ -1,5 +1,5 @@
 -- CBAS Klassen-Basis: Ausruestung - BiS-Listen-Mechanik und Upgrade-Suche (fuer alle Klassen)
--- Die Listen selbst bringen die Klassen-Module mit (CBAS_Warri: WarriBiS.lua, CBAS_Hunter: HunterBiS.lua).
+-- Die Listen selbst bringen die Klassen-Module mit (CBAS_Warri: WarriBiS.lua, CBAS_Jaeger: JaegerBiS.lua).
 -- Jede Rolle meldet sich in TK.ROLES[rolle] an (Plaetze, Ausrichtungen, Bewertung, Texte) und ihre Listen in
 -- TK.BIS_ROLE[rolle]. Hier steht nichts Klassen-spezifisches.
 -- Raenge: 5 BiS, 4.5 Offensiv-BiS, 4 sehr gut, 3 gut, 2 Option.
@@ -8,7 +8,7 @@ local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
 local TK = ns.Klassen
 
 TK.RANK = { [5] = "BiS", [4.5] = "Off-BiS", [4] = "Sehr gut", [3] = "Gut", [2] = "Option" }
--- Rollen melden sich hier an (CBAS_Warri: tank, fury; CBAS_Hunter: hunter):
+-- Rollen melden sich hier an (CBAS_Warri: tank, fury; CBAS_Jaeger: hunter):
 -- TK.ROLES[role] = { slots, slotList, focus, focusOrder, focusKey, focusDefault, swap(fx, base, out, inn, sid),
 --   base(base, s, L, o, focus), listGain(base, out, inn, sid), otherLists(), sync(), skip(sid), skipEnchant(sid),
 --   useful, ready(s), onFocus(key), projText(r), listLabel, dollCap, src, listName, consCap, statOrder, statsTitle,
@@ -73,7 +73,7 @@ local function Src(src)
 end
 TK.Src = Src
 
-TK.BIS_ROLE = TK.BIS_ROLE or {}   -- Listen je Rolle melden die Klassen-Module an (CBAS_Warri, CBAS_Hunter)
+TK.BIS_ROLE = TK.BIS_ROLE or {}   -- Listen je Rolle melden die Klassen-Module an (CBAS_Warri, CBAS_Jaeger)
 
 TK.SLOT_LIST = { [1] = "head", [2] = "neck", [3] = "shoulder", [15] = "back", [5] = "chest", [9] = "wrist", [10] = "hands",
     [6] = "waist", [7] = "legs", [8] = "feet", [11] = "ring", [12] = "ring", [13] = "trinket", [14] = "trinket",

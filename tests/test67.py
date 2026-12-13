@@ -36,9 +36,9 @@ def check(name, mods, cls='WARRIOR'):
 print("Ladeliste nur Kern:", len(files([])), "Dateien")
 check("nur Kern", [])
 for m in MODULES:
-    rest=[x for x in MODULES if x!=m and not (m=="CBAS_Klassen" and x in ("CBAS_Warri","CBAS_Hunter"))]
+    rest=[x for x in MODULES if x!=m and not (m=="CBAS_Klassen" and x in ("CBAS_Warri","CBAS_Jaeger"))]
     check("alles ohne "+m, rest)
-check("Jaeger nur mit Klassen-Basis", ["CBAS_Klassen","CBAS_Hunter"], "HUNTER")
+check("Jaeger nur mit Klassen-Basis", ["CBAS_Klassen","CBAS_Jaeger"], "HUNTER")
 check("Jaeger ohne Warri", [m for m in MODULES if m!="CBAS_Warri"], "HUNTER")
 lua=check("alles", MODULES)
 print("Module:", lua.eval('(function() local t={} for _,m in ipairs(CBAS.MODULES) do t[#t+1]=m[1]..(CBAS[m[2]] and "+" or "-") end return table.concat(t," ") end)()'))
@@ -49,7 +49,7 @@ CMDS.extend(["leistung"])
 tip=lua.eval('(function() local t={} GameTooltip.AddLine=function(_,a) t[#t+1]=tostring(a) end GameTooltip.AddDoubleLine=function(_,a,b) t[#t+1]=tostring(a).."="..tostring(b) end CBAS_OnCompartmentEnter(nil, UIParent) return table.concat(t,"|") end)()')
 assert "Module (11 von 11 an)" in tip, tip
 print("Tooltip:", tip[:300])
-lua2=boot(["CBAS_Klassen","CBAS_Hunter"], "HUNTER")
+lua2=boot(["CBAS_Klassen","CBAS_Jaeger"], "HUNTER")
 print("Jaeger-Skillung (ohne Talente):", lua2.eval('(function() local s=CBAS.Klassen.Spec(true) return s and s.role or "nil" end)()'), "| Krieger-Rollen da:", lua2.eval('CBAS.Klassen.ROLES.tank~=nil'))
 lua3=boot([], "WARRIOR")
 print("nur Kern, /crap leistung:", lua3.eval('(function() local ok,e=pcall(SlashCmdList["CBAS"],"leistung") return tostring(ok) end)()'))

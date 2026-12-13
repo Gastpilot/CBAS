@@ -23,7 +23,7 @@ needs("Chars", { "chars", "restedxp", "rested", "erholt", "erholtbonus" })
 needs("Perf", { "leistung", "fps" })
 
 local MODNAME = { Flip = "CBAS_Flipper", UI = "CBAS_GScout", GuildChart = "CBAS_GScout", Geier = "CBAS_Geierwacht",
-    CanIHave = "CBAS_Geierwacht", ChatFlags = "CBAS_Chat", Mage = "CBAS_Mage", Warri = "CBAS_Warri", Klassen = "CBAS_Klassen", Hunter = "CBAS_Hunter", PvP = "CBAS_PvP",
+    CanIHave = "CBAS_Geierwacht", ChatFlags = "CBAS_Chat", Mage = "CBAS_Mage", Warri = "CBAS_Warri", Klassen = "CBAS_Klassen", Hunter = "CBAS_Jaeger", PvP = "CBAS_PvP",
     Cockpit = "CBAS_Cockpit", Tracker = "CBAS_Cockpit", Inis = "CBAS_Cockpit", Chars = "CBAS_Cockpit", Perf = "CBAS_Leistung" }
 ns.MODNAME = MODNAME
 
@@ -37,7 +37,7 @@ ns.MODULES = {
     { "CBAS_Mage", "Mage", "Mage", "Mage-Dienste" },
     { "CBAS_Klassen", "Klassen", "Klassen-Basis", "Werte, Ausrüstung, Upgrades für alle Klassen" },
     { "CBAS_Warri", "Warri", "Warri", "Krieger: Tank + Fury" },
-    { "CBAS_Hunter", "Hunter", "Jäger", "Jäger: Coach, Leveln, BiS" },
+    { "CBAS_Jaeger", "Hunter", "Jäger", "Jäger: Coach, Leveln, BiS" },
     { "CBAS_PvP", "PvP", "PvP", "Rang, Ehre, BG" },
     { "CBAS_Leistung", "Perf", "Leistung", "Welche Addons bremsen" },
 }

@@ -28,11 +28,11 @@ CBAS ist in einen Kern und einzelne Addons aufgeteilt. Alle stecken in einer Zip
 | `CBAS_Mage` | Mage-Dienste |
 | `CBAS_Klassen` | Klassen-Basis: Werte, Skillung, BiS-Mechanik (`TK.ROLES`, `TK.BIS_ROLE`, `TK.UpgradePlan`), Ausrüstungs-Ansicht (`TK.UI.NewGear`), Dashboard-Bausteine (`TK.Dash:BuildCommon`), Consumables, Verzauberungen |
 | `CBAS_Warri` | Krieger: Tank, Fury, Kampftafel, Overlay, Pre-BiS-Listen (braucht `CBAS_Klassen`) |
-| `CBAS_Hunter` | Jäger: Dashboard, Leveln, Tipps, Pre-BiS-Liste (braucht `CBAS_Klassen`) |
+| `CBAS_Jaeger` | Jäger: Dashboard, Leveln, Tipps, Pre-BiS-Liste (braucht `CBAS_Klassen`) |
 | `CBAS_PvP` | Rang, Ehre, Field of Honor |
 | `CBAS_Leistung` | Welche Addons bremsen (Profiler, Ruckler, Speicher) |
 
-Neue Klasse/Spec: eigenes Addon mit `## Dependencies: CBAS, CBAS_Klassen`, Rolle in `TK.ROLES[rolle]`, Liste in `TK.BIS_ROLE[rolle]`, Skillung in `TK.CLASS_SPECS[KLASSE]`, Verzauberungen in `TK.ENCH_REC[rolle]` und Consumables in `TK.Cons.LIST[rolle]` anmelden (`TK = CBAS.Klassen`; `CBAS_Klassen` selbst kennt keine Klasse), Ausrüstung über `TK.UI.NewGear(rolle)` + `TK.UI.GEARS`, Dashboard über `TK.Dash:BuildCommon` (Vorbild: `CBAS_Hunter`). Ein Hinweis im Cockpit: `ns.CockpitRow(fn)`. Module holen sich den Kern über die globale Tabelle `CBAS` (`local ns = _G.CBAS`) und stehen mit `## Dependencies: CBAS` in ihrer toc. Befehle für ausgeschaltete Module sagen, welches Addon fehlt (`/crap module`).
+Neue Klasse/Spec: eigenes Addon mit `## Dependencies: CBAS, CBAS_Klassen`, Rolle in `TK.ROLES[rolle]`, Liste in `TK.BIS_ROLE[rolle]`, Skillung in `TK.CLASS_SPECS[KLASSE]`, Verzauberungen in `TK.ENCH_REC[rolle]` und Consumables in `TK.Cons.LIST[rolle]` anmelden (`TK = CBAS.Klassen`; `CBAS_Klassen` selbst kennt keine Klasse), Ausrüstung über `TK.UI.NewGear(rolle)` + `TK.UI.GEARS`, Dashboard über `TK.Dash:BuildCommon` (Vorbild: `CBAS_Jaeger`). Ein Hinweis im Cockpit: `ns.CockpitRow(fn)`. Module holen sich den Kern über die globale Tabelle `CBAS` (`local ns = _G.CBAS`) und stehen mit `## Dependencies: CBAS` in ihrer toc. Befehle für ausgeschaltete Module sagen, welches Addon fehlt (`/crap module`).
 
 ## Download & Installation
 1. **[⬇ CBAS.zip herunterladen](https://github.com/Gastpilot/CBAS/releases/latest/download/CBAS.zip)** (immer die neueste Version).
