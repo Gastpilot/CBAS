@@ -563,7 +563,7 @@ end
 PF.PART = {
     Core = "Kern: Gilden & Spieler erkennen", Core2 = "Kern: Gruppe & Instanzen", People = "Spieler-Datenbank",
     ChatFlags = "Länderflaggen (Chat & Tooltip)", LFGInfo = "Flaggen in der Gruppensuche", ["LFGInfo Wächter"] = "Gruppensuche: Zeilen-Wächter",
-    MobRep = "Ruf im Mob-Tooltip", Layer = "Layer-Erkennung", Sync = "Datenaustausch mit CBAS-Nutzern", Version = "Versions-Check",
+    MobRep = "Ruf im Mob-Tooltip", Mara = "Mara-Farm (Kampf-Coach)", ["Mara-Overlay"] = "Mara-Farm: Overlay", ["Mara-Ansicht"] = "Mara-Farm: Ansicht", Raid = "Raid (Würfe, Beute, Consumables)", ["Raid-Ansicht"] = "Raid: Ansicht", ["Raid-Würfelfenster"] = "Raid: Würfelfenster", Layer = "Layer-Erkennung", Sync = "Datenaustausch mit CBAS-Nutzern", Version = "Versions-Check",
     Inspect = "Ausrüstung anderer (Betrachten)", Geierwacht = "Geierwacht (Loot-Kontrolle)", CanIHave = "Darf ich Bedarf?",
     Flipper = "Flipper", FlipAuto = "Flipper: Autopilot", FlipSnipe = "Flipper: Schnäppchen", FlipStock = "Flipper: Lager",
     Tank = "Warri: Werte", Tank2 = "Warri: Kampf", TankHUD = "Tank-Overlay", ["TankHUD Anzeige"] = "Tank-Overlay (Anzeige)",

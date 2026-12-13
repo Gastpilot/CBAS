@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cff33ccffCBAS|r - Raid
+## Notes: Raid: softres.it-Liste, Würfe, Beute, Consumables aller Mitspieler – gespeichert je Raid
+## Notes-deDE: Raid: softres.it-Liste, Würfe, Beute, Consumables aller Mitspieler – gespeichert je Raid
+## Author: Craphunt
+## Version: 2.67.0
+## Category: Craphunt
+## Dependencies: CBAS
+## OptionalDeps: CBAS_Geierwacht, CBAS_Klassen, CBAS_Cockpit
+## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
+
+Raid.lua
+RaidUI.lua

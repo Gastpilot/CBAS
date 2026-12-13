@@ -30,6 +30,8 @@ CBAS ist in einen Kern und einzelne Addons aufgeteilt. Alle stecken in einer Zip
 | `CBAS_Warri` | Krieger: Tank, Fury, Kampftafel, Overlay, Pre-BiS-Listen (braucht `CBAS_Klassen`) |
 | `CBAS_Jaeger` | Jäger: Dashboard, Leveln, Tipps, Pre-BiS-Liste (braucht `CBAS_Klassen`) |
 | `CBAS_PvP` | Rang, Ehre, Field of Honor |
+| `CBAS_Raid` | Softres.it-Liste (CSV einfügen), Würfe mit SR-Abgleich, Beute, Consumables aller Mitspieler – gespeichert je Raid |
+| `CBAS_Mara` | Maraudon-Goldfarm für Krieger: Coach, Nächste Taste, Mob-Tooltip, Bereit-Check, Auswertung |
 | `CBAS_Leistung` | Welche Addons bremsen (Profiler, Ruckler, Speicher) |
 
 Neue Klasse/Spec: eigenes Addon mit `## Dependencies: CBAS, CBAS_Klassen`, Rolle in `TK.ROLES[rolle]`, Liste in `TK.BIS_ROLE[rolle]`, Skillung in `TK.CLASS_SPECS[KLASSE]`, Verzauberungen in `TK.ENCH_REC[rolle]` und Consumables in `TK.Cons.LIST[rolle]` anmelden (`TK = CBAS.Klassen`; `CBAS_Klassen` selbst kennt keine Klasse), Ausrüstung über `TK.UI.NewGear(rolle)` + `TK.UI.GEARS`, Dashboard über `TK.Dash:BuildCommon` (Vorbild: `CBAS_Jaeger`). Ein Hinweis im Cockpit: `ns.CockpitRow(fn)`, eine Karte unter Cockpit › Features: `ns.Feature({ id, group, name, icon, desc, get, set, more })`. Module holen sich den Kern über die globale Tabelle `CBAS` (`local ns = _G.CBAS`) und stehen mit `## Dependencies: CBAS` in ihrer toc. Befehle für ausgeschaltete Module sagen, welches Addon fehlt (`/crap module`).

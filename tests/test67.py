@@ -3,7 +3,7 @@ import sys; sys.path.insert(0,'tests')
 from lupa import LuaRuntime
 from toc import files, MODULES
 stub=open('/tmp/stub.lua').read(); mock=open('/tmp/uimock.lua').read()
-CMDS=["","lage","settings","gscout","flip","gewinn","wache","kisten","geier","cihi","check Krieger x","land","mage","warri","warri check","tank","fury","hud","jaeger","pvp","kurve","spieler","mini","export","inis","tracker","chars","module","layer","version","mem","hilfe"]
+CMDS=["","lage","settings","gscout","flip","gewinn","wache","kisten","geier","cihi","check Krieger x","land","mage","warri","warri check","tank","fury","hud","jaeger","pvp","mara","mara hud","mara luffa 8","mara weiter","mara fertig","raid","raid sr","raid cons","raid check","raid fenster","raid popup","kurve","spieler","mini","export","inis","tracker","chars","module","layer","version","mem","hilfe"]
 def boot(mods, cls='WARRIOR'):
     lua=LuaRuntime(unpack_returned_tuples=True)
     lua.execute('PNAME="Anna"'); lua.execute(stub); lua.execute(mock); lua.execute('CLS="%s"'%cls)
@@ -47,7 +47,7 @@ n=lua.eval('#CBAS.COCKPIT_ROWS'); rows=lua.eval('(function() local t={} for _,r 
 print("Lage-Zeilen von Modulen:", n, "|", rows); assert n>=5, n
 CMDS.extend(["leistung"])
 tip=lua.eval('(function() local t={} GameTooltip.AddLine=function(_,a) t[#t+1]=tostring(a) end GameTooltip.AddDoubleLine=function(_,a,b) t[#t+1]=tostring(a).."="..tostring(b) end CBAS_OnCompartmentEnter(nil, UIParent) return table.concat(t,"|") end)()')
-assert "Module (11 von 11 an)" in tip, tip
+assert "Module (13 von 13 an)" in tip, tip
 print("Tooltip:", tip[:300])
 lua2=boot(["CBAS_Klassen","CBAS_Jaeger"], "HUNTER")
 print("Jaeger-Skillung (ohne Talente):", lua2.eval('(function() local s=CBAS.Klassen.Spec(true) return s and s.role or "nil" end)()'), "| Krieger-Rollen da:", lua2.eval('CBAS.Klassen.ROLES.tank~=nil'))

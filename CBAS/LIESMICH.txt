@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.66.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.67.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -45,6 +45,8 @@ lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
   CBAS_Jaeger). Warri und Jäger brauchen nur CBAS_Klassen, nicht einander. Eine neue Klasse
   oder Spec bringt nur ihre eigene Liste und Ansicht mit.
   CBAS_PvP          Rang, Ehre, Field of Honor
+  CBAS_Raid         Softres, Würfe, Beute, Consumables im Raid (seit 2.67.0)
+  CBAS_Mara         Maraudon-Goldfarm für Krieger (seit 2.67.0 in der Suite)
   CBAS_Leistung     Welche Addons das Spiel bremsen (seit 2.63.0 eigenes Modul)
 Deine Daten und Einstellungen liegen im Kern und bleiben erhalten, auch wenn
 ein Modul aus ist. /crap module zeigt, welche Module an sind, ebenso der
@@ -1242,3 +1244,35 @@ BEFEHLE
 
 Daten liegen in WTF\Account\<Account>\SavedVariables\CBAS.lua
 In Instanzen und im Kampf sammelt das Addon nichts (Blizzard-Einschränkungen).
+
+
+RAID (CBAS_Raid, seit 2.67.0)  -  /crap raid  (kurz: /cbraid)
+=====================================================
+- Softres: auf softres.it bei deinem Raid auf "CSV" klicken, alles kopieren,
+  in CBAS unter Raid > Softres ins Feld einfügen (Strg+V) und "Laden".
+  Danach zeigt jeder Gegenstand im Tooltip, wer ihn reserviert hat ("DU" grün),
+  und die Liste zeigt, wer reserviert hat und nicht da ist bzw. wer ohne
+  Reservierung mitläuft. Bis zu 10 Listen bleiben gespeichert.
+- Würfe: Postet jemand einen Gegenstand in Raidwarnung/Raid/Gruppe (oder geht
+  ein Bedarfswurf-Fenster auf), sammelt CBAS die /roll-Ergebnisse dazu.
+  Bei Softres zählen nur Reservierer; "kein SR", "doppelt" und falscher Bereich
+  (nicht 1-100) werden markiert, Gleichstand angezeigt, und wer mit SR noch nicht
+  gewürfelt hat, steht darunter. Ein kleines Würfelfenster geht von selbst auf.
+- Beute: wer was bekommen hat (ab blau), mit Wurf und Softres-Abgleich
+  ("ging an Nicht-SR").
+- Consumables: Fläschchen, Elixiere, Essen, Weltbuffs und Sonstiges aller
+  Mitspieler – beim Bereitschaftscheck, auf Knopfdruck und jede Minute außerhalb
+  des Kampfes. Je Spieler: was er zuletzt drin hatte und eine Quote über alle
+  Checks. Gespeichert je Raid-Abend (die letzten 30), ältere Raids mit < >.
+- Befehle: /crap raid [sr | cons | check | fenster | popup | tooltip | auto]
+Nur lesen: CBAS schreibt nichts in den Chat. Gesperrte Chat- oder Buff-Werte
+(im Bosskampf) werden übersprungen und gezählt.
+
+MARA-FARM (CBAS_Mara)  -  /crap mara  (kurz: /mara)
+=====================================================
+Solo-Goldfarm in Maraudon für Krieger (Gizlock > Landslide > Princess >
+Rotgrip > Reset). Coach-Fenster mit Feinschritten Pull für Pull, "Nächste
+Taste" im Bosskampf, Warnungen (Luffa, Trank, Letztes Gefecht, Adds, Luft),
+Mob-Tooltip, Bereit-Check, Ausrüstung je Boss, Runs/Stunde (Sperre 5),
+Gold/Stunde und Auswertung (Zwischenzeiten, Tode, eigene Grenzen, perfekte
+Runde). Tasten: Tastaturbelegung > AddOns > CBAS Mara-Farm.

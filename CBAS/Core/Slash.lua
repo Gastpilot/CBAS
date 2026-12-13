@@ -16,6 +16,8 @@ needs("Mage", { "mage", "magier" })
 needs("Warri", { "warri", "krieger", "tank", "tanken", "fury", "furor", "hud", "overlay" })
 needs("Hunter", { "jäger", "jaeger", "hunter", "jager" })
 needs("PvP", { "pvp", "rang", "ehre", "hkf" })
+needs("Mara", { "mara", "maraudon", "farm" })
+needs("Raid", { "raid", "softres" })
 needs("Cockpit", { "cockpit", "lage", "home", "start", "uebersicht", "übersicht" })
 needs("Tracker", { "tracker", "todo" })   -- Tracker steckt seit 2.65.0 in der Cockpit-Übersicht
 needs("Inis", { "inis", "ini", "reals" })
@@ -26,7 +28,8 @@ needs("Perf", { "leistung", "fps" })
 
 local MODNAME = { Flip = "CBAS_Flipper", UI = "CBAS_GScout", GuildChart = "CBAS_GScout", Geier = "CBAS_Geierwacht",
     CanIHave = "CBAS_Geierwacht", ChatFlags = "CBAS_Chat", Mage = "CBAS_Mage", Warri = "CBAS_Warri", Klassen = "CBAS_Klassen", Hunter = "CBAS_Jaeger", PvP = "CBAS_PvP",
-    Cockpit = "CBAS_Cockpit", Tracker = "CBAS_Cockpit", Inis = "CBAS_Cockpit", Chars = "CBAS_Cockpit", Features = "CBAS_Cockpit", GuildPlus = "CBAS_Cockpit", Perf = "CBAS_Leistung" }
+    Cockpit = "CBAS_Cockpit", Tracker = "CBAS_Cockpit", Inis = "CBAS_Cockpit", Chars = "CBAS_Cockpit", Features = "CBAS_Cockpit", GuildPlus = "CBAS_Cockpit", Perf = "CBAS_Leistung",
+    Mara = "CBAS_Mara", Raid = "CBAS_Raid" }
 ns.MODNAME = MODNAME
 
 -- Welche Module sind geladen?
@@ -41,6 +44,8 @@ ns.MODULES = {
     { "CBAS_Warri", "Warri", "Warri", "Krieger: Tank + Fury" },
     { "CBAS_Jaeger", "Hunter", "Jäger", "Jäger: Coach, Leveln, BiS" },
     { "CBAS_PvP", "PvP", "PvP", "Rang, Ehre, BG" },
+    { "CBAS_Raid", "Raid", "Raid", "Softres, Würfe, Beute, Consumables" },
+    { "CBAS_Mara", "Mara", "Mara-Farm", "Maraudon-Goldfarm (Krieger)" },
     { "CBAS_Leistung", "Perf", "Leistung", "Welche Addons bremsen" },
 }
 function ns.ModuleReport()
