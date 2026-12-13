@@ -141,3 +141,13 @@ print("Gildenfenster zu -> Liste zu:", run(GP+'.OnGuildFrame(false)'), ev('CBASG
 assert not ev('CBASGuildPlusFrame:IsShown()') and ev('CBAS.db.settings.guildPlusList')
 print("Aufräumen:", run('CBAS.db.gplus.g.Nachtwache["Alt"]={p={alch={v=1,s="note"}},t=1} '+GP+'.Cleanup()'), ev('CBAS.db.gplus.g.Nachtwache["Alt"]'))
 print("Version:", ev('CBAS.VERSION'))
+# --- 2.67.1: Cockpit-Hinweise ohne Layer/GScout/PvP, dafuer Weekly-Reset
+cats=lambda: ev('(function() local t={} for _,r in ipairs(CBAS.Cockpit.Collect()) do t[#t+1]=r.cat end return table.concat(t,",") end)()')
+print("Hinweise (Reset weit weg):", cats())
+assert "Layer" not in cats() and "Gilden" not in cats() and "PvP" not in cats() and "Weekly" not in cats()
+lua.execute('CBAS.Tracker.db().tasks[#CBAS.Tracker.db().tasks+1]={id=9001,text="Test-Weekly",period="week"} CBAS._uw=CBAS.Tracker.UntilWeekly CBAS.Tracker.UntilWeekly=function() return 20*3600 end')
+print("Hinweise (Di, 20 Std. vor Reset):", cats(), "|", ev('(function() for _,r in ipairs(CBAS.Cockpit.Collect()) do if r.cat=="Weekly" then return r.title.." / "..r.detail end end end)()'))
+assert cats().startswith("Weekly")
+lua.execute('local _,c=CBAS.Tracker.db() c.done[9001]=true')
+print("nach Abhaken:", cats())
+lua.execute('CBAS.Tracker.UntilWeekly=CBAS._uw')

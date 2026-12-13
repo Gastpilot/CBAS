@@ -103,9 +103,14 @@ local function CharsRow()
 end
 
 -- eigene Hinweise; die Module melden ihre im Kern an: ns.CockpitRow(fn)
--- (Geierwacht: Gruppe, Can I have it · Flipper: Auktionshaus · GScout: Gilden · PvP)
+-- (Geierwacht: Gruppe, Can I have it · Flipper: Auktionshaus)
 -- Tracker und Lorenhall Reals stehen direkt auf der Seite (Spalte "Heute"), deshalb keine eigene Zeile.
-local SOURCES = { CharsRow, LayerRow, UpdateRow, AddonsRow }
+-- Seit 2.67.1 ohne Zeilen fuer Layer (steht oben im Jetzt-Streifen), GScout und PvP (Spielerwunsch).
+-- Weekly-Reset bald und noch etwas offen (Tracker.lua)
+local function WeeklyRow()
+    return ns.Tracker and ns.Tracker.WeeklyRow and ns.Tracker.WeeklyRow() or nil
+end
+local SOURCES = { WeeklyRow, CharsRow, UpdateRow, AddonsRow }
 
 function H.Collect()
     local list = {}

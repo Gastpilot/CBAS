@@ -418,6 +418,29 @@ function TR.HomeRow()
     return r
 end
 
+-- Cockpit-Hinweis "Weekly-Reset bald" (seit 2.67.1, Spielerwunsch: "am Dienstag will ich erfahren, wenn
+-- ich die Weekly noch nicht gemacht habe"). Erscheint nur, wenn bis zum Wochen-Reset (EU: Mittwoch frueh)
+-- weniger als TR.WEEKLY_WARN Sekunden bleiben UND in "Diese Woche" noch etwas offen ist.
+TR.WEEKLY_WARN = 30 * 3600
+function TR.WeeklyRow()
+    local left = TR.UntilWeekly()
+    if not left or left > TR.WEEKLY_WARN then return nil end
+    local _, week = TR.Items()
+    local open = {}
+    for _, e in ipairs(week) do
+        if not e.done and not e.sub and not e.info then open[#open + 1] = e.text end
+    end
+    if #open == 0 then return nil end
+    local Hx = ns.T.HEX
+    local when = left < 6 * 3600 and ("in " .. Dur(left)) or (left < 20 * 3600 and "heute Nacht / früh" or "morgen früh")
+    return {
+        prio = 260, state = "warn", cat = "Weekly", target = "home",
+        title = string.format("Weekly-Reset %s – %d %s offen", when, #open, #open == 1 and "Sache" or "Sachen"),
+        detail = Hx.warn .. "Reset in " .. Dur(left) .. "|r" .. Hx.dim .. " · offen: |r"
+            .. table.concat(open, ", ", 1, math.min(#open, 4)) .. (#open > 4 and (" +" .. (#open - 4)) or ""),
+    }
+end
+
 ---------------------------------------------------------------------------
 -- Ereignisse und Zaehler
 ---------------------------------------------------------------------------

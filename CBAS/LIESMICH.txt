@@ -26,8 +26,12 @@ lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
                                      Gilde, Chat, Tooltips, Alarm, Oberfläche.
                                      Siehe FEATURES weiter unten.
                     Module melden ihre Hinweise selbst an (Gruppe, AH, PvP ...).
-                    Die GScout-Zeile ("5497 Gilden · x rekrutieren") ist seit
-                    2.67.1 raus - Gilden gibt es im GScout-Fenster. Klassen-Themen (Warri, Jäger, Mage) stehen nicht
+                    Seit 2.67.1 ohne Zeilen für GScout (Gildenzahl), Layer
+                    (steht oben im Jetzt-Streifen) und PvP (eigenes Fenster).
+                    Neu in 2.67.1: Hinweis "Weekly-Reset morgen früh - x offen",
+                    sobald bis zum Wochen-Reset (Mi früh) unter 30 Stunden
+                    bleiben und in "Diese Woche" noch etwas offen ist (Pix-
+                    Weekly, Field of Honor, deine Raids, eigene Weeklies). Klassen-Themen (Warri, Jäger, Mage) stehen nicht
                     mehr im Cockpit, sondern in ihren Fenstern.
   CBAS_GScout       Gilden-Datenbank, Spieler/Gildenlose, Leistungskurve
   CBAS_Geierwacht   Loot-Kontrolle und Can I have it

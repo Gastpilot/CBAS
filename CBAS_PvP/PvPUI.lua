@@ -593,4 +593,4 @@ ns.Suite:RegisterModule({
 })
 
 -- Cockpit: Rangpunkte bis zur Wochengrenze
-ns.CockpitRow(function() return ns.PvP.HomeRow() end)
+-- keine Cockpit-Zeile mehr (seit 2.67.1, Spielerwunsch); PV.HomeRow bleibt fuer Tests/spaeter
