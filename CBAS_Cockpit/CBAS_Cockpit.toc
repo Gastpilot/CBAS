@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: |cff33ccffCBAS|r - Cockpit
-## Notes: Übersicht (was gerade zählt, heute und diese Woche), Erholtbonus der Twinks, Lorenhall Reals
-## Notes-deDE: Übersicht (was gerade zählt, heute und diese Woche), Erholtbonus der Twinks, Lorenhall Reals
+## Notes: Übersicht (was gerade zählt, heute und diese Woche), Erholtbonus der Twinks, Lorenhall Reals, Features, erweitertes Gildenfenster
+## Notes-deDE: Übersicht (was gerade zählt, heute und diese Woche), Erholtbonus der Twinks, Lorenhall Reals, Features, erweitertes Gildenfenster
 ## Author: Craphunt
-## Version: 2.65.1
+## Version: 2.66.0
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
@@ -12,3 +12,5 @@ Tracker.lua
 Cockpit.lua
 Erholtbonus.lua
 Reals.lua
+Gildenfenster.lua
+Features.lua

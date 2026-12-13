@@ -2,13 +2,17 @@
 local ADDON, ns = ...
 _G.CBAS = ns
 
-ns.VERSION = "2.65.1"
+ns.VERSION = "2.66.0"
 local PREFIX = "|cff33ccffCBAS|r: "
 
 -- Cockpit (CBAS_Cockpit): Module melden hier ihre Hinweise an; fn() liefert { prio, state, cat, title, detail, target } oder nil
 ns.COCKPIT_ROWS = {}
 function ns.CockpitRow(fn) ns.COCKPIT_ROWS[#ns.COCKPIT_ROWS + 1] = fn end
 ns.LageRow = ns.CockpitRow     -- alter Name (bis 2.64.0), z. B. fuer CBAS_Mara
+-- Cockpit › Features (seit 2.66.0): Module koennen eigene Karten anmelden
+--   ns.Feature({ id, group, name, icon, desc, get = fn, set = fn(v), more = "<Einstellungs-Bereich>" })
+ns.FEATURES = {}
+function ns.Feature(def) ns.FEATURES[#ns.FEATURES + 1] = def end
 
 function ns.Print(...)
     print(PREFIX .. string.join(" ", tostringall(...)))

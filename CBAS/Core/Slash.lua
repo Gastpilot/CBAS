@@ -20,16 +20,18 @@ needs("Cockpit", { "cockpit", "lage", "home", "start", "uebersicht", "übersicht
 needs("Tracker", { "tracker", "todo" })   -- Tracker steckt seit 2.65.0 in der Cockpit-Übersicht
 needs("Inis", { "inis", "ini", "reals" })
 needs("Chars", { "chars", "restedxp", "rested", "erholt", "erholtbonus" })
+needs("Features", { "features", "feature", "extras" })
+needs("GuildPlus", { "gildenfenster", "gildenliste", "beruf", "berufe" })
 needs("Perf", { "leistung", "fps" })
 
 local MODNAME = { Flip = "CBAS_Flipper", UI = "CBAS_GScout", GuildChart = "CBAS_GScout", Geier = "CBAS_Geierwacht",
     CanIHave = "CBAS_Geierwacht", ChatFlags = "CBAS_Chat", Mage = "CBAS_Mage", Warri = "CBAS_Warri", Klassen = "CBAS_Klassen", Hunter = "CBAS_Jaeger", PvP = "CBAS_PvP",
-    Cockpit = "CBAS_Cockpit", Tracker = "CBAS_Cockpit", Inis = "CBAS_Cockpit", Chars = "CBAS_Cockpit", Perf = "CBAS_Leistung" }
+    Cockpit = "CBAS_Cockpit", Tracker = "CBAS_Cockpit", Inis = "CBAS_Cockpit", Chars = "CBAS_Cockpit", Features = "CBAS_Cockpit", GuildPlus = "CBAS_Cockpit", Perf = "CBAS_Leistung" }
 ns.MODNAME = MODNAME
 
 -- Welche Module sind geladen?
 ns.MODULES = {
-    { "CBAS_Cockpit", "Cockpit", "Cockpit", "Übersicht, Erholtbonus, Lorenhall Reals" },
+    { "CBAS_Cockpit", "Cockpit", "Cockpit", "Übersicht, Erholtbonus, Lorenhall Reals, Features, Gildenfenster" },
     { "CBAS_GScout", "UI", "GScout", "Gilden-Datenbank, Spieler" },
     { "CBAS_Geierwacht", "Geier", "Geierwacht", "Geierwacht + Can I have it" },
     { "CBAS_Chat", "ChatFlags", "Chat", "Chat-Flaggen + Gruppensuche" },
@@ -237,6 +239,12 @@ SlashCmdList["CBAS"] = function(msg)
         ns.Suite:Toggle("inis")
     elseif cmd == "chars" or cmd == "restedxp" or cmd == "rested" or cmd == "erholt" or cmd == "erholtbonus" then
         ns.Suite:Toggle("chars")
+    elseif cmd == "features" or cmd == "feature" or cmd == "extras" then
+        ns.Suite:Toggle("features")
+    elseif cmd == "gildenfenster" or cmd == "gildenliste" then
+        ns.GuildPlus.Open()
+    elseif cmd == "beruf" or cmd == "berufe" then
+        ns.GuildPlus.Slash(rest)
     elseif cmd == "mage" or cmd == "magier" then
         ns.Suite:Toggle("mage")
     elseif (cmd == "warri" or cmd == "krieger") and rest == "check" then

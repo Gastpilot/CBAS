@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.65.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.66.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -21,6 +21,10 @@ lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
                                      blendet aus, "Ausgeblendete" zeigt sie,
                                      + blendet wieder ein.
                     Lorenhall Reals- Dungeon-Bosse für Reals (früher "Inis").
+                    Features       - (seit 2.66.0) alle Zusatz-Funktionen auf
+                                     einer Seite, als Karten mit Schalter:
+                                     Gilde, Chat, Tooltips, Alarm, Oberfläche.
+                                     Siehe FEATURES weiter unten.
                     Module melden ihre Hinweise selbst an (Gruppe, AH, Gilden,
                     PvP ...). Klassen-Themen (Warri, Jäger, Mage) stehen nicht
                     mehr im Cockpit, sondern in ihren Fenstern.
@@ -1153,8 +1157,49 @@ BG-ALARM (neu in 2.46.0, /crap bg)
   schickt den Screenshot gleich mit. Fenster offen lassen, Strg+C beendet.
   /crap bg test = Probealarm.
 
+COCKPIT › FEATURES (seit 2.66.0, /crap features)
+- Alle Zusatz-Funktionen auf einer Seite, jede als Karte mit Schalter und
+  kurzer Erklärung. Oben filtern: Alle · Gilde · Chat · Tooltips · Alarm ·
+  Oberfläche. "Einstellungen ›" springt zu den Feinheiten.
+  Gilde       Gildenfenster erweitert (NEU), eigene Berufe teilen (NEU)
+  Chat        Länderflaggen, Infos/Flaggen/Warn-Symbole in der Gruppensuche
+  Tooltips    Gildeninfo am Spieler, Ruf am Mob, Flip-Info am Gegenstand
+  Alarm       BG-Alarm, BG-Alarm aufs Handy, Layerwechsel melden
+  Oberfläche  Kaufhilfe am AH, Can-I-have-it-Popup, Animationen,
+              Minimap-Knopf, Minimap-Knöpfe ohne goldene Ringe
+- Ist das Modul einer Funktion aus (z. B. CBAS_Chat), sagt die Karte das.
+
+GILDENFENSTER ERWEITERT (seit 2.66.0, Schalter in Cockpit › Features)
+- Forever zeigt im Gildenfenster keine Berufe (Blizzard schaltet die
+  Berufe-Spalte nur frei, wenn der Server Gilden-Berufe hat). CBAS sammelt
+  sie deshalb selbst - nur durch Mitlesen, es fragt nie jemanden ab:
+    1. deine eigenen Chars
+    2. andere CBAS-Nutzer deiner Gilde (Schalter "Eigene Berufe in der Gilde
+       teilen", unsichtbare Addon-Nachricht, höchstens alle 10 Min.)
+    3. Berufs-Links im Gilden- und Offizierschat
+    4. öffentliche Notiz und Offiziersnotiz ("Alchi 300 / Kräuter",
+       "VZ300 Schneider", "Bergbau+Schmied" ...)
+    5. von Hand: Rechtsklick in der CBAS-Gildenliste oder
+       /crap beruf <Name> <Beruf> [Stufe]  (kein <Beruf> = streichen)
+  Von Hand schlägt alles; ein von Hand gestrichener Beruf kommt auch über
+  die Notiz nicht zurück.
+- Im Gildenfenster (Mitgliederliste, große Ansicht): bis zu zwei Berufs-
+  Symbole rechts in jeder Zeile. Tooltip der Zeile: Berufe mit Stufe und
+  Quelle, zuletzt online, Itemlevel (aus GScout), deine Notiz, Wertung,
+  Blacklist.
+- Knopf "CBAS-Gildenliste" oben rechts am Gildenfenster öffnet daneben die
+  CBAS-Gildenliste: Suche (Name, Beruf, Notiz, Zone), "Nur online",
+  Filter "Beruf: ..." (z. B. alle Alchemisten, beste Stufe oben),
+  sortierbare Spalten, Mausrad blättert, Griff unten rechts = Größe.
+  Linksklick = anflüstern (nur Eingabezeile), Rechtsklick = Beruf eintragen.
+  Geht mit dem Gildenfenster auf und zu; einmal geschlossen bleibt sie zu,
+  bis du den Knopf wieder drückst. /crap gildenfenster öffnet beides.
+
 BEFEHLE
 /crap                 Fenster öffnen/schließen
+/crap features        Cockpit › Features (alle Zusatz-Funktionen)
+/crap gildenfenster   Gildenfenster mit CBAS-Gildenliste öffnen
+/crap beruf <Name> <Beruf> [Stufe]   Beruf eines Gildenmitglieds eintragen
 /crap scan            Weiter scannen (nächste sinnvolle /who-Abfrage)
 /crap liste           Liste scannen (nächste Gilde der Liste per /who)
 /crap mage            Mage-Dienste öffnen

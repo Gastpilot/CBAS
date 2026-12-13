@@ -4,7 +4,7 @@ WoW-Forever-Addon (Midnight-Client, Interface 16001). Befehl im Spiel: `/crap`
 
 | Ansicht | Inhalt |
 |---|---|
-| **Cockpit** | Übersicht: Jetzt-Streifen, die wichtigsten Hinweise (Mitspieler, AH, Update, Layer) und der Tracker heute / diese Woche (Raid-IDs, AH, Scans, eigene Aufgaben) · **Erholtbonus** der Twinks (ohne Stufe 60, Bankchars ausblendbar) · **Lorenhall Reals** |
+| **Cockpit** | Übersicht: Jetzt-Streifen, die wichtigsten Hinweise (Mitspieler, AH, Update, Layer) und der Tracker heute / diese Woche (Raid-IDs, AH, Scans, eigene Aufgaben) · **Erholtbonus** der Twinks (ohne Stufe 60, Bankchars ausblendbar) · **Lorenhall Reals** · **Features** (alle Zusatz-Funktionen als Karten mit Schalter) · **Gildenfenster erweitert** (Berufe, Tooltip, CBAS-Gildenliste mit Berufe-Filter) |
 | **GScout** | Gildendatenbank: Rekrutierung, Loot-System, Leistungswert, Layer, Leistungskurve · Ansicht „Gildenlose“ |
 | **Geierwacht** | Passt der Bedarf-Wurf zu Klasse und Spec? Main-/Offspec, Runs |
 | **Can I have it** | Offspec-Teile fair bekommen: Rat bei jedem Drop (wer braucht es als Mainspec?) und höfliche, fertige Texte |
@@ -20,7 +20,7 @@ CBAS ist in einen Kern und einzelne Addons aufgeteilt. Alle stecken in einer Zip
 | Addon | Inhalt |
 |---|---|
 | `CBAS` | Kern (immer an): Fenster, Layer, Einstellungen, Minimap (Tooltip listet die Module), `/crap`, Datensammlung |
-| `CBAS_Cockpit` | Cockpit: Übersicht (Hinweise + Tracker), Erholtbonus (Twinks, ohne 60/Bankchars), Lorenhall Reals. Hinweise melden die Module mit `ns.CockpitRow(fn)` an |
+| `CBAS_Cockpit` | Cockpit: Übersicht (Hinweise + Tracker), Erholtbonus (Twinks, ohne 60/Bankchars), Lorenhall Reals, Features, Gildenfenster erweitert. Hinweise melden die Module mit `ns.CockpitRow(fn)` an |
 | `CBAS_GScout` | Gilden-Datenbank, Spieler/Gildenlose, Leistungskurve |
 | `CBAS_Geierwacht` | Loot-Kontrolle, Can I have it |
 | `CBAS_Chat` | Länderflaggen, Gruppensuche-Infos |
@@ -32,7 +32,7 @@ CBAS ist in einen Kern und einzelne Addons aufgeteilt. Alle stecken in einer Zip
 | `CBAS_PvP` | Rang, Ehre, Field of Honor |
 | `CBAS_Leistung` | Welche Addons bremsen (Profiler, Ruckler, Speicher) |
 
-Neue Klasse/Spec: eigenes Addon mit `## Dependencies: CBAS, CBAS_Klassen`, Rolle in `TK.ROLES[rolle]`, Liste in `TK.BIS_ROLE[rolle]`, Skillung in `TK.CLASS_SPECS[KLASSE]`, Verzauberungen in `TK.ENCH_REC[rolle]` und Consumables in `TK.Cons.LIST[rolle]` anmelden (`TK = CBAS.Klassen`; `CBAS_Klassen` selbst kennt keine Klasse), Ausrüstung über `TK.UI.NewGear(rolle)` + `TK.UI.GEARS`, Dashboard über `TK.Dash:BuildCommon` (Vorbild: `CBAS_Jaeger`). Ein Hinweis im Cockpit: `ns.CockpitRow(fn)`. Module holen sich den Kern über die globale Tabelle `CBAS` (`local ns = _G.CBAS`) und stehen mit `## Dependencies: CBAS` in ihrer toc. Befehle für ausgeschaltete Module sagen, welches Addon fehlt (`/crap module`).
+Neue Klasse/Spec: eigenes Addon mit `## Dependencies: CBAS, CBAS_Klassen`, Rolle in `TK.ROLES[rolle]`, Liste in `TK.BIS_ROLE[rolle]`, Skillung in `TK.CLASS_SPECS[KLASSE]`, Verzauberungen in `TK.ENCH_REC[rolle]` und Consumables in `TK.Cons.LIST[rolle]` anmelden (`TK = CBAS.Klassen`; `CBAS_Klassen` selbst kennt keine Klasse), Ausrüstung über `TK.UI.NewGear(rolle)` + `TK.UI.GEARS`, Dashboard über `TK.Dash:BuildCommon` (Vorbild: `CBAS_Jaeger`). Ein Hinweis im Cockpit: `ns.CockpitRow(fn)`, eine Karte unter Cockpit › Features: `ns.Feature({ id, group, name, icon, desc, get, set, more })`. Module holen sich den Kern über die globale Tabelle `CBAS` (`local ns = _G.CBAS`) und stehen mit `## Dependencies: CBAS` in ihrer toc. Befehle für ausgeschaltete Module sagen, welches Addon fehlt (`/crap module`).
 
 ## Download & Installation
 1. **[⬇ CBAS.zip herunterladen](https://github.com/Gastpilot/CBAS/releases/latest/download/CBAS.zip)** (immer die neueste Version).

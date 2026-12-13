@@ -3,7 +3,7 @@
 ## Notes: Grundlage für die Klassen-Module (Warri, Jäger): Werte, Skillung, BiS-Mechanik, Ausrüstungs- und Dashboard-Bausteine, Consumables, Verzauberungen. Zeigt allein nichts an.
 ## Notes-deDE: Grundlage für die Klassen-Module (Warri, Jäger): Werte, Skillung, BiS-Mechanik, Ausrüstungs- und Dashboard-Bausteine, Consumables, Verzauberungen. Zeigt allein nichts an.
 ## Author: Craphunt
-## Version: 2.65.1
+## Version: 2.66.0
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
