@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.67.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.67.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -25,8 +25,9 @@ lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
                                      einer Seite, als Karten mit Schalter:
                                      Gilde, Chat, Tooltips, Alarm, Oberfläche.
                                      Siehe FEATURES weiter unten.
-                    Module melden ihre Hinweise selbst an (Gruppe, AH, Gilden,
-                    PvP ...). Klassen-Themen (Warri, Jäger, Mage) stehen nicht
+                    Module melden ihre Hinweise selbst an (Gruppe, AH, PvP ...).
+                    Die GScout-Zeile ("5497 Gilden · x rekrutieren") ist seit
+                    2.67.1 raus - Gilden gibt es im GScout-Fenster. Klassen-Themen (Warri, Jäger, Mage) stehen nicht
                     mehr im Cockpit, sondern in ihren Fenstern.
   CBAS_GScout       Gilden-Datenbank, Spieler/Gildenlose, Leistungskurve
   CBAS_Geierwacht   Loot-Kontrolle und Can I have it
