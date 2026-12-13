@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.67.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.67.2 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -853,12 +853,11 @@ LÄNDERFLAGGEN IM CHAT
   (Den Länder-Austausch zwischen CBAS-Nutzern gibt es seit 2.39.3 nicht mehr.)
   3. Sprache der eigenen Chatnachrichten (Deutsch -> DE, Französisch -> FR,
      Spanisch, Italienisch, Portugiesisch, Polnisch, Niederländisch, Russisch)
-  3b. Gruppensuche (LFGForever bzw. Blizzard-Gruppensuche): Suchst du nach
-     genau EINER Sprache, haben alle Treffer diese Client-Sprache - CBAS
-     merkt sich das für alle Gruppenmitglieder. Ohne Sprachfilter zählt das
-     als deine eigene Sprache (seit 2.44.0). Bei gemischter Suche zählt
-     die Sprache des Anzeigentextes (nur Anführer).
-     Tipp: in LFGForever ab und zu nur "Deutsch" bzw. nur "Englisch" suchen.
+  3b. Gruppensuche: nur noch die Sprache des Anzeigentextes (Anführer).
+     Seit 2.67.2 setzt der Sprachfilter der Suche KEIN Land mehr: der Server
+     mischt andere Sprachen bei, fast alle Flaggen (3385 von 3640, alle DE,
+     auch russische Namen) kamen fälschlich daher. Die Altdaten löscht CBAS
+     beim Einloggen.
   4. Sprache der Gilde aus GScout (Notnagel)
   Englisch: wie alle anderen eine kleine Flagge (britisch, seit 2.39.5).
   Unklar = gar keine Kennzeichnung. Deutsch schreibende Österreicher/Schweizer bekommen
@@ -869,6 +868,13 @@ LÄNDERFLAGGEN IM CHAT
   WoW-Clients - genau das, was DBM auch den anderen meldet (seit 2.39.5).
   Einstellungen > Chat & Flaggen: Flaggen an/aus und "Quelle DBM".
   /crap land an|aus  ·  /crap land (alle Flaggen + DBM-Stand zeigen)
+  FALSCHE FLAGGE KORRIGIEREN (seit 2.67.2): von Hand schlägt alles und
+  verfällt nie.
+    /crap land Earl Blackthorne GB     Flagge setzen (Kürzel: DE AT CH GB
+                                       FR NL PL SE ... - UK geht auch)
+    /crap land Earl Blackthorne keine  nie eine Flagge zeigen
+    /crap land Earl Blackthorne auto   wieder automatisch
+    /crap land Earl Blackthorne        zeigen, welche Flagge und woher
 
 VERSION & UPDATES
 - Einstellungen > Allgemein > Version: installierte Version und der Download-Link, der immer

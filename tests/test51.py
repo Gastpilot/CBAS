@@ -12,7 +12,7 @@ local function Row(id) local r=CreateFrame("Button",nil,LIST) r.resultID=id r.Da
 F4=Row(4) F3=Row(3) F6=Row(6)
 TIMERS={}
 ''')
-# 1) Suche ohne Sprachfilter = eigene Sprache (deDE) -> alle Treffer deutsch
+# 1) Suche ohne Sprachfilter: seit 2.67.2 setzt der Suchfilter KEIN Land mehr (war falsch: 3385 DE-Flaggen)
 la.execute('RESULTS={4,6} C_LFGList.Search(2,0,0,nil) FIRE("LFG_LIST_SEARCH_RESULTS_RECEIVED")')
 for _ in range(3):
     for f in list(la.globals().TIMERS.values()): f()
@@ -21,7 +21,7 @@ print("lfgLang ohne Filter:", la.eval('CBAS.ChatFlags.lfgLang'))
 for r in ("F4","F6","F3"):
     print("  ", r, la.eval(r+'.resultID'), "Flagge:", clean(la.eval('rawget('+r+',"cbasFlag") and rawget('+r+',"cbasFlag").text._text')),
           la.eval('rawget('+r+',"cbasFlag") and rawget('+r+',"cbasFlag"):IsShown()'))
-assert "[DE]" in clean(la.eval('rawget(F6,"cbasFlag").text._text'))
+assert "[DE]" not in clean(la.eval('rawget(F6,"cbasFlag").text._text'))
 # 2) Gruppe mit gemischten Sprachen: Pierre FR (aus frFR-Suche), Klaus DE, Tom unbekannt
 la.execute('RESULTS={1} C_LFGList.Search(2,0,0,{frFR=true}) FIRE("LFG_LIST_SEARCH_RESULTS_RECEIVED")')
 for f in list(la.globals().TIMERS.values()): f()

@@ -6,8 +6,11 @@
 --      samt GetLocale() an alle (Kanal "D5", Nachricht "V"). CBAS hoert nur mit.     -> Sprache sicher, Land nicht
 --      (deDE = DE/AT/CH, englische EU-Clients melden sich als enUS)
 --  3) Sprache der eigenen Chatnachrichten (Deutsch -> DE, Franzoesisch -> FR ...)  -> wahrscheinlich
---  3b) Gruppensuche (LFGForever / Blizzard-Gruppensuche): Client-Sprache der Spieler,
---      wenn nach genau einer Sprache gesucht wurde; sonst Sprache des Anzeigentextes
+--  3b) Gruppensuche: nur noch die Sprache des Anzeigentextes (wie eine Chatnachricht).
+--      Bis 2.67.1 galt jeder Spieler in den Suchergebnissen als "Client-Sprache = Suchfilter" - das war
+--      falsch (der Server mischt andere Sprachen bei; Auswertung 13.12.: 3385 von 3640 Flaggen kamen
+--      daher, alle DE, darunter 69 kyrillische Namen). Seit 2.67.2 entfernt, Altdaten werden geloescht.
+--  0) von Hand gesetzt (/crap land <Name> <XX>, seit 2.67.2) schlaegt alles und verfaellt nie
 --  4) Sprache der Gilde (GScout)                                                   -> Notnagel
 -- Englisch bekommt wie alle eine kleine Flagge (GB, seit 2.39.5). Unklar = nichts.
 -- Das eigene Land kommt aus der eigenen Client-Sprache - genau das, was DBM auch meldet.
@@ -83,13 +86,16 @@ function CF.CountryOf(full)
     if CF.me and full == CF.me then return CF.My(), "selbst" end
     local e = ns.db.country and ns.db.country[full]
     if e then
+        if e.h then
+            if e.h == "-" then return nil, "von Hand: keine" end
+            return e.h, "von Hand"
+        end
         if e.e then return e.e == "EN" and "GB" or e.e, "eigene Angabe" end
         if e.d then
             local l = LOC2LANG[e.d]
             if e.d == "ptBR" then return "BR", "DBM" end
             if l and LANG2C[l] then return LANG2C[l], "DBM" end
         end
-        if e.c and LANG2C[e.c] then return LANG2C[e.c], "Gruppensuche" end
         if e.v then
             local best, bv, second = nil, 0, 0
             for c, v in pairs(e.v) do
@@ -268,14 +274,8 @@ function CF.OnLFGResults()
             if i > 200 then break end
             local ok2, info = pcall(C_LFGList.GetSearchResultInfo, id)
             if ok2 and type(info) == "table" then
-                if lang then
-                    local nm = Readable(info.numMembers) or 1
-                    for m = 1, math.min(40, tonumber(nm) or 1) do
-                        local ok3, mi = pcall(C_LFGList.GetSearchResultPlayerInfo, id, m)
-                        if ok3 and type(mi) == "table" then NoteLFG(mi.name, lang, "c") end
-                    end
-                    NoteLFG(info.leaderName, lang, "c")
-                elseif ns.DetectLanguage then
+                -- Suchfilter sagt NICHTS ueber die einzelnen Spieler (seit 2.67.2) - nur der Anzeigentext zaehlt
+                if ns.DetectLanguage then
                     local txt = (Readable(info.name) or "") .. " " .. (Readable(info.comment) or "")
                     if #txt > 12 then
                         local tl = ns.DetectLanguage(txt)
@@ -294,11 +294,19 @@ function CF.Cleanup()
     local db = DB()
     local limit, n = time() - 60 * 86400, 0
     for k, e in pairs(db) do
-        if (e.t or 0) < limit then db[k] = nil else n = n + 1 end
+        -- Altdaten der falschen Gruppensuche-Quelle (bis 2.67.1) entfernen
+        if e.c then e.c = nil end
+        if e.h then
+            n = n + 1                                   -- von Hand: verfaellt nie
+        elseif (e.t or 0) < limit or not (e.e or e.d or e.v) then
+            db[k] = nil
+        else
+            n = n + 1
+        end
     end
     if n > 4000 then
         local arr = {}
-        for k, e in pairs(db) do arr[#arr + 1] = { k = k, t = e.t or 0 } end
+        for k, e in pairs(db) do arr[#arr + 1] = { k = k, t = e.h and math.huge or (e.t or 0) } end
         table.sort(arr, function(a, b) return a.t > b.t end)
         for i = 4001, #arr do db[arr[i].k] = nil end
     end
@@ -414,7 +422,53 @@ function CF.UpdateSettings()
     if box.dbm then box.dbm:SetText(CF.DBMText()) end
 end
 
+-- /crap land <Name> <XX|keine|auto>  ·  /crap land <Name>  (zeigt Land und Quelle)
+function CF.SetHand(full, code)
+    local db = DB()
+    full = ns.NormFull(full)
+    local e = db[full] or {}
+    e.h = code
+    if code == nil and not (e.e or e.d or e.v) then db[full] = nil else e.t = time(); db[full] = e end
+    CF.Forget(full)
+end
+
+local function NameAndCode(arg)
+    local toks = {}
+    for w in arg:gmatch("%S+") do toks[#toks + 1] = w end
+    if #toks == 0 then return nil end
+    local last = toks[#toks]
+    local up, low = last:upper(), last:lower()
+    local code
+    if VALID[up] and up ~= "EN" then code = up
+    elseif up == "UK" or up == "EN" then code = "GB"
+    elseif low == "keine" or low == "keins" or low == "none" or low == "-" then code = "-"
+    elseif low == "auto" or low == "weg" or low == "reset" then code = false end
+    if code ~= nil then table.remove(toks) end
+    if #toks == 0 then return nil end
+    -- Schreibweise: jedes Wort gross beginnen ("earl blackthorne" -> "Earl Blackthorne")
+    for i, w in ipairs(toks) do toks[i] = w:sub(1, 1):upper() .. w:sub(2) end
+    return table.concat(toks, " "), code
+end
+CF.NameAndCode = NameAndCode
+
 function CF.Slash(arg)
+    arg = arg or ""
+    local low = arg:lower()
+    if low ~= "" and low ~= "aus" and low ~= "off" and low ~= "an" and low ~= "on" then
+        local name, code = NameAndCode(arg)
+        if not name then CF.Slash(""); return end
+        if code == nil then
+            local c, src = CF.CountryOf(name)
+            ns.Print(string.format("%s: %s", name, c and (CF.Icon(c, 12) .. " " .. (CF.NAMES[c] or c) .. " (" .. (src or "?") .. ")")
+                or ("keine Flagge" .. (src and (" (" .. src .. ")") or ""))))
+            return
+        end
+        CF.SetHand(name, code ~= false and code or nil)
+        local c, src = CF.CountryOf(name)
+        ns.Print(string.format("%s: %s", name, code == false and ("wieder automatisch – " .. (c and (CF.Icon(c, 12) .. " " .. (src or "")) or "keine Flagge"))
+            or (code == "-" and "keine Flagge (von Hand)") or (CF.Icon(code, 12) .. " " .. (CF.NAMES[code] or code) .. " (von Hand)")))
+        return
+    end
     if arg == "aus" or arg == "off" then
         ns.db.settings.chatFlags = false
         ns.Print("Länderflaggen im Chat: aus.")
@@ -424,7 +478,7 @@ function CF.Slash(arg)
     else
         local L = {}
         for _, x in ipairs(CF.CODES) do L[#L + 1] = CF.Icon(x, 12) .. x end
-        ns.Print("Benutzung: /crap land an|aus\n" .. table.concat(L, " "))
+        ns.Print("Benutzung: /crap land an|aus  ·  /crap land <Name> <Kürzel>  (z. B. /crap land Earl Blackthorne GB)  ·  <Name> keine  ·  <Name> auto  ·  <Name> = zeigen\n" .. table.concat(L, " "))
         ns.Print(CF.DBMText())
     end
     CF.UpdateSettings()
@@ -455,6 +509,7 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ns.TimeFrame(ev, "ChatFlags")
 ev:SetScript("OnEvent", function(_, event, text, author, a3, a4) if ns.Off(event) then return end
     if event == "PLAYER_LOGIN" then
+        pcall(CF.Cleanup)       -- seit 2.67.2 wirklich beim Einloggen (vorher nie aufgerufen)
         for _, e in ipairs(CHAT) do pcall(ev.RegisterEvent, ev, e) end
         HookAll()
         if hooksecurefunc and C_LFGList and C_LFGList.Search then pcall(hooksecurefunc, C_LFGList, "Search", OnLFGSearch) end
