@@ -135,8 +135,96 @@ M.STEPS = {
         },
         video = "Domdps 3:12 · Kootwigs 13:44" },
 }
+---------------------------------------------------------------------------
+-- Feinschritte: Pull fuer Pull. spell = haekelt sich selbst ab, wenn du den Zauber wirkst
+-- (n = so oft), sonst mit der Taste "Mara: naechster Schritt". stance: 1 Kampf, 2 Verteidigung, 3 Berserker
+---------------------------------------------------------------------------
+M.SUBS = {
+    prep = {
+        { t = "Taschen: Verbände, Tränke, Luffa, Zepter dabei (Bereit-Check grün)" },
+        { t = "Reparieren, Händlerkram verkaufen" },
+        { t = "Wetzstein auf die Waffe(n)" },
+        { t = "Am Zepter-Platz: Erste-Hilfe-Kasten / Lagerfeuer für Ausdauer" },
+        { t = "Zepter benutzen, ins Portal" },
+    },
+    go_giz = {
+        { t = "Frosch anvisieren > Sturmangriff (wenn keiner da: einfach laufen)", spell = "charge" },
+        { t = "Nach RECHTS hoch, um die Ecke" },
+        { t = "Über die Felskanten nach unten fallen lassen (erste Kante, dann weiter)" },
+        { t = "Vor dem letzten Sprung STOPP: Patrouille durch die Tür abwarten" },
+        { t = "Runter, Gizlock hinten in die Ecke ziehen (dort kommt die Pat nicht hin)" },
+    },
+    giz = {
+        { t = "Schlachtruf", spell = "shout" },
+        { t = "Verwunden", spell = "rend" },
+        { t = "Donnerknall", spell = "clap" },
+        { t = "Demo-Ruf", spell = "demo" },
+        { t = "5x Rüstung zerreißen", spell = "sunder", n = 5 },
+        { t = "Schmuck + Todeswunsch, dann Rache/Blutdurst/Heldenhafter Stoß", spell = "dw" },
+    },
+    go_land = {
+        { t = "Schwert/Axt + Schild anlegen, Schmuck tauschen (Taste Anlegen)" },
+        { t = "Den Weg zurück hoch: Schlangen chargen/abfangen spart Zeit", spell = "charge" },
+        { t = "RECHTS halten: durch die Mitte läuft ein Pack" },
+        { t = "Bei den Würmern LINKS vorbei" },
+        { t = "Hoch zum Steinriesen: Patrouillen im WEITEN Bogen" },
+        { t = "Mit dem Rücken in die Ecke stellen, HP voll? Dann pullen" },
+    },
+    land = {
+        { t = "Sturmangriff", spell = "charge" },
+        { t = "Schlachtruf", spell = "shout" },
+        { t = "Demo-Ruf", spell = "demo" },
+        { t = "Donnerknall", spell = "clap" },
+        { t = "5x Rüstung zerreißen (KEIN Verwunden: Elementar)", spell = "sunder", n = 5 },
+        { t = "Phase 1: alles zünden (Todeswunsch, Schmuck, Rassen-Fähigkeit)", spell = "dw" },
+        { t = "Betäubung + Adds: Demo-Ruf direkt danach, nur Boss schlagen" },
+        { t = "2. Add-Welle: unter 40 % Letztes Gefecht + Schildwall" },
+    },
+    go_prin = {
+        { t = "HP voll, Diamond Flask anlegen (Taste Anlegen)" },
+        { t = "Zwischen den Behemoths GENAU mittig durch" },
+        { t = "Adds kommen entgegen: kurz LINKS ausweichen, zurück in die Mitte" },
+        { t = "Princess ans Plattformende ziehen (weg von den Riesen)" },
+    },
+    prin = {
+        { t = "Sturmangriff", spell = "charge" },
+        { t = "Schlachtruf", spell = "shout" },
+        { t = "Demo-Ruf", spell = "demo" },
+        { t = "Donnerknall", spell = "clap" },
+        { t = "5x Rüstung zerreißen", spell = "sunder", n = 5 },
+        { t = "Todeswunsch AUFHEBEN für die erste Furcht" },
+        { t = "Schildblock + Rache auf Abklingzeit, Staubwolke nach HP" },
+    },
+    go_rot = {
+        { t = "Luffa + Fingerbreaker anlegen (Taste Anlegen)" },
+        { t = "Warten: HP voll und Schildwall bereit" },
+        { t = "Runter ins Wasser" },
+        { t = "Warten, bis Rotgrip um die Säule kommt: auf der anderen Seite abfangen" },
+        { t = "Keine Schildkröte/Hydra in der Nähe? Dann pullen" },
+    },
+    rot = {
+        { t = "Schlachtruf", spell = "shout" },
+        { t = "Demo-Ruf", spell = "demo" },
+        { t = "Donnerknall", spell = "clap" },
+        { t = "Verwunden", spell = "rend" },
+        { t = "5x Rüstung zerreißen", spell = "sunder", n = 5 },
+        { t = "Luffa bei deiner Grenze, danach Schildwall/Letztes Gefecht" },
+        { t = "Unter 20 %: Kampfhaltung + Hinrichten" },
+    },
+    reset = {
+        { t = "Plündern (volle Taschen sind ok: Lost & Found schickt den Rest per Post)" },
+        { t = "Ausloggen" },
+        { t = "Twink: Gruppenleitung abwarten (ca. 1:45), Instanzen zurücksetzen" },
+        { t = "Main einloggen: neuer Run" },
+    },
+}
+-- Bosse: keine Verwunden-Ziele (Elementare)
+M.NO_REND = { [12203] = true, [12201] = true }
+-- wann Hinrichten in Kampfhaltung lohnt (Boss-HP %) und nur wenn du selbst noch genug HP hast
+M.EXEC_AT, M.EXEC_SAFE = 20, 50
+
 M.STEP_BY_ID = {}
-for i, s in ipairs(M.STEPS) do s.n = i; M.STEP_BY_ID[s.id] = s end
+for i, s in ipairs(M.STEPS) do s.n = i; s.subs = M.SUBS[s.id]; M.STEP_BY_ID[s.id] = s end
 
 ---------------------------------------------------------------------------
 -- Gegner-Infos fuer den Tooltip (npcID). lvl: 3 = toedlich, 2 = gefaehrlich, 1 = egal, 0 = nuetzlich
@@ -193,7 +281,7 @@ M.ITEM_ORDER = { "scepter", "luffa", "bandage", "potion", "stone", "flask", "fow
 M.SPELLS = {
     sunder = 7386, clap = 6343, demo = 1160, shout = 6673, rend = 772,
     block = 2565, revenge = 6572, bt = 23881, ls = 12975, sw = 871, dw = 12328, br = 18499,
-    charge = 100, intercept = 20252, execute = 5308,
+    charge = 100, intercept = 20252, execute = 5308, slam = 23922, hs = 78, ww = 1680, howl = 12323,
 }
 M.DEBUFF_DUR = { clap = 30, demo = 30, sunder = 30, shout = 120 }
 M.BANDAGE_DEBUFF = 11196        -- "Kuerzlich bandagiert"
@@ -203,4 +291,5 @@ M.SOUND = { crit = 8959, warn = 8960 }   -- RAID_WARNING, READY_CHECK
 M.DEFAULTS = {
     hud = true, hudAuto = true, sound = true, center = true, tooltip = true, locked = false, scale = 1,
     band = 55, pot = 35, wall = 25, luffa = 7, luffaMax = 10, minHP = 5000,
+    learn = true, nextKey = true, nearby = true,
 }

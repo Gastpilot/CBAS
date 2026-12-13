@@ -67,6 +67,18 @@ function H.Create()
     f.head:SetPoint("TOPLEFT", 10, -24)
     f.head:SetWidth(W - 20)
 
+    -- naechste Taste (Bosskampf)
+    f.keyIcon = f:CreateTexture(nil, "ARTWORK")
+    f.keyIcon:SetSize(26, 26)
+    f.key = FS(f, "GameFontNormalLarge", C.ok)
+    f.keyWhy = FS(f, "GameFontDisableSmall")
+    f.keyWhy:SetWidth(W - 56)
+    -- danach / Zwischenzeit
+    f.subNext = FS(f, "GameFontDisableSmall")
+    f.subNext:SetWidth(W - 20)
+    f.split = FS(f, "GameFontHighlightSmall")
+    f.split:SetWidth(W - 20)
+
     f.alerts = {}
     for i = 1, 3 do
         local a = FS(f, i == 1 and "GameFontNormalLarge" or "GameFontNormal")
@@ -98,8 +110,8 @@ function H.Create()
         if T.Tip then T.Tip(b, text, tip) end
         return b
     end
-    f.back = btn("Zurück", 56, function() M.Move(-1); H.Update(true) end, "Einen Schritt zurück (Boss wieder offen).")
-    f.next = btn("Weiter", 56, function() M.Move(1); H.Update(true) end, "Schritt erledigt / überspringen. CBAS erkennt Bosskills auch selbst.")
+    f.back = btn("Zurück", 56, function() M.Back(); H.Update(true) end, "Einen Feinschritt zurück.")
+    f.next = btn("Weiter", 56, function() M.Next(); H.Update(true) end, "Feinschritt erledigt. Opener haken sich selbst ab, Bosskills erkennt CBAS auch selbst.")
     f.equip = btn("Anlegen", 64, function() H.Equip() end, "Gemerkte Ausrüstung für den nächsten Boss anlegen (nur außerhalb des Kampfes).")
     f.open = btn("Mehr", 44, function() ns.Suite:Toggle("mara") end, "Mara-Farm im CBAS-Fenster öffnen.")
     f.close = btn("x", 18, function() H.Hide(true) end, "Overlay schließen (in Maraudon geht es beim nächsten Betreten wieder auf).")
@@ -154,9 +166,32 @@ function H.Update(force)
     f.title:SetText(ns.T.Upper("Mara-Farm") .. " · " .. step.title)
     local lk = M.Lockout()
     f.num:SetText(step.n .. "/" .. #M.STEPS .. "  ·  " .. lk.used .. "/" .. M.LOCK_MAX .. " Runs")
-    f.head:SetText(A.head)
+    f.head:SetText((A.subN and ("|cff8f949f" .. A.subN .. "/" .. A.subMax .. "|r  ") or "") .. A.head)
 
     local y = -28 - f.head:GetStringHeight()
+    -- naechste Taste
+    if A.key then
+        local icon = M.SpellIcon(A.key.key)
+        f.keyIcon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        f.keyIcon:ClearAllPoints(); f.keyIcon:SetPoint("TOPLEFT", 10, y - 6)
+        f.key:SetText(A.key.text)
+        f.key:ClearAllPoints(); f.key:SetPoint("TOPLEFT", 42, y - 6)
+        f.keyWhy:SetText(A.key.why or "")
+        f.keyWhy:ClearAllPoints(); f.keyWhy:SetPoint("TOPLEFT", 42, y - 24)
+        f.keyIcon:Show(); f.key:Show(); f.keyWhy:Show()
+        y = y - 6 - math.max(28, 20 + f.keyWhy:GetStringHeight())
+    else
+        f.keyIcon:Hide(); f.key:Hide(); f.keyWhy:Hide()
+    end
+    -- danach
+    if A.subNext and not A.key then
+        f.subNext:SetText("danach: " .. A.subNext)
+        f.subNext:ClearAllPoints(); f.subNext:SetPoint("TOPLEFT", 10, y - 4)
+        f.subNext:Show()
+        y = y - 4 - f.subNext:GetStringHeight()
+    else
+        f.subNext:Hide()
+    end
     local crit = false
     for i, a in ipairs(f.alerts) do
         local x = A.alerts[i]
@@ -172,7 +207,7 @@ function H.Update(force)
         end
     end
     -- weniger Tipps, wenn es brennt
-    local maxLines = crit and 1 or (#A.alerts > 1 and 2 or 4)
+    local maxLines = (crit or A.key) and 0 or (#A.alerts > 1 and 1 or (A.sub and 2 or 4))
     for i, l in ipairs(f.lines) do
         local t = A.lines[i]
         if t and i <= maxLines then
@@ -186,6 +221,16 @@ function H.Update(force)
         end
     end
 
+    -- Zwischenzeit
+    local sp = M.Learn and M.Learn.SplitText(st)
+    if sp then
+        f.split:SetText(sp)
+        f.split:ClearAllPoints(); f.split:SetPoint("TOPLEFT", 10, y - 6)
+        f.split:Show()
+        y = y - 6 - f.split:GetStringHeight()
+    else
+        f.split:Hide()
+    end
     -- Leben
     y = y - 10
     f.hpBg:ClearAllPoints(); f.hpBg:SetPoint("TOPLEFT", 10, y); f.hpBg:SetWidth(W - 90)
@@ -268,7 +313,7 @@ end
 function H.Bump() if H.f and H.f:IsShown() then H.Update(true) end end
 
 -- Tasten (Bindings.xml)
-function CBAS_MaraNext() M.Move(1); H.Update(true) end
-function CBAS_MaraBack() M.Move(-1); H.Update(true) end
+function CBAS_MaraNext() M.Next(); H.Update(true) end
+function CBAS_MaraBack() M.Back(); H.Update(true) end
 function CBAS_MaraEquip() H.Equip() end
 function CBAS_MaraToggle() H.Toggle() end

@@ -116,6 +116,8 @@ function UI:Create(p)
     d.gear = FS(d, "GameFontHighlightSmall", C.dim)
     d.gearState = FS(d, "GameFontHighlightSmall")
     d.video = FS(d, "GameFontDisableSmall")
+    d.learn = FS(d, "GameFontHighlightSmall", C.ok)
+    d.learn:SetSpacing(2)
     d.save = T.Button(d, "Aktuelle Ausrüstung merken", 180, 20, "normal")
     d.save:SetScript("OnClick", function()
         local s = UI:SelStep()
@@ -214,7 +216,7 @@ function UI:Layout(w, h)
 
     local d = self.det
     local tw = w3 - 24
-    for _, f in ipairs({ d.title, d.todo, d.tips, d.gear, d.gearState, d.video }) do f:SetWidth(tw) end
+    for _, f in ipairs({ d.title, d.todo, d.tips, d.gear, d.gearState, d.video, d.learn }) do f:SetWidth(tw) end
 
     local tx = 12
     for _, cb in ipairs(self.foot.toggles) do
@@ -260,8 +262,10 @@ function UI:Refresh()
     local s = M.Session()
     local avg = M.AvgRun()
     self.hero.title:SetText("Maraudon-Farm" .. Hx.dim .. "  ·  " .. cur.n .. "/" .. #M.STEPS .. " " .. cur.title .. "|r")
-    self.hero.sub:SetText(bad > 0 and (Hx.bad .. bad .. " Pflicht-Punkt" .. (bad > 1 and "e" or "") .. " offen im Bereit-Check|r")
-        or (warn > 0 and (Hx.ok .. "Bereit|r" .. Hx.dim .. " · " .. warn .. " Hinweis" .. (warn > 1 and "e" or "") .. "|r") or (Hx.ok .. "Alles bereit|r")))
+    local lrn = M.Learn and M.Learn.db()
+    local perf = lrn and lrn.perfect > 0 and (Hx.dim .. " · |r" .. Hx.accent .. "Perfekte Runden: " .. lrn.perfect .. (lrn.streak > 1 and (" (Serie " .. lrn.streak .. ")") or "") .. "|r") or ""
+    self.hero.sub:SetText((bad > 0 and (Hx.bad .. bad .. " Pflicht-Punkt" .. (bad > 1 and "e" or "") .. " offen im Bereit-Check|r")
+        or (warn > 0 and (Hx.ok .. "Bereit|r" .. Hx.dim .. " · " .. warn .. " Hinweis" .. (warn > 1 and "e" or "") .. "|r") or (Hx.ok .. "Alles bereit|r"))) .. perf)
     self.hero.right:SetText((lk.left == 0 and (Hx.warn .. "Sperre: nächster Run in " .. M.Clock(lk.wait) .. "|r") or (lk.used .. " / " .. M.LOCK_MAX .. " Runs diese Stunde")))
     self.hero.right2:SetText(s and (M.Gold(s.gph) .. "/Std. · " .. s.runs .. " Runs · " .. M.Gold(s.gain) .. (avg and (" · Ø " .. M.Clock(avg) .. "/Run") or ""))
         or "Noch keine Sitzung · startet beim ersten Betreten")
@@ -315,6 +319,14 @@ function UI:Refresh()
     d.todo:SetText(sel.todo)
     d.tips:ClearAllPoints(); d.tips:SetPoint("TOPLEFT", d.todo, "BOTTOMLEFT", 0, -8)
     local tips = {}
+    if sel.subs then
+        local si = M.SubIndex(sel)
+        for i, sb in ipairs(sel.subs) do
+            local col = (sel.n == cur.n and i == si) and Hx.accent or ((sel.n == cur.n and i < si) and Hx.dim or "")
+            tips[#tips + 1] = col .. i .. ". " .. sb.t .. (col ~= "" and "|r" or "")
+        end
+        tips[#tips + 1] = ""
+    end
     for _, t in ipairs(sel.tips or {}) do tips[#tips + 1] = "· " .. t end
     d.tips:SetText(table.concat(tips, "\n"))
     d.gear:ClearAllPoints(); d.gear:SetPoint("TOPLEFT", d.tips, "BOTTOMLEFT", 0, -10)
@@ -330,8 +342,23 @@ function UI:Refresh()
         d.gearState:SetText("")
     end
     d.save:SetShown(hasBoss); d.equip:SetShown(hasBoss)
+    -- deine Zahlen fuer diesen Boss
+    local LT = ""
+    if hasBoss and M.Learn then
+        local st = M.Learn.Stats(sel.boss)
+        if st.n > 0 then
+            LT = "Deine Zahlen (" .. st.n .. " Kämpfe): Kampf Ø " .. (st.avg and M.Clock(st.avg) or "–") .. ", Best " .. (st.best and M.Clock(st.best) or "–")
+                .. " · Weg Ø " .. (st.avgPath and M.Clock(st.avgPath) or "–") .. " · Tode " .. st.deaths .. ", knapp " .. st.close
+                .. (st.value and (" · Beute Ø " .. M.Gold(st.value)) or "")
+            local lim = M.Learn.LimitText(sel.boss)
+            if lim then LT = LT .. "\nGelernt: " .. lim end
+            if st.bestGear and st.gears > 1 then LT = LT .. "\nBestes Set: " .. M.Learn.GearText(st.bestGear) end
+        end
+    end
+    d.learn:SetText(LT)
     d.save:ClearAllPoints(); d.save:SetPoint("TOPLEFT", d.gearState, "BOTTOMLEFT", 0, -8)
     d.equip:ClearAllPoints(); d.equip:SetPoint("LEFT", d.save, "RIGHT", 6, 0)
+    d.learn:ClearAllPoints(); d.learn:SetPoint("BOTTOMLEFT", 12, 28)
     d.video:ClearAllPoints(); d.video:SetPoint("BOTTOMLEFT", 12, 10)
     d.video:SetText(sel.video and ("Im Video: " .. sel.video) or "")
     d.here:SetShown(sel.n ~= cur.n)
@@ -343,6 +370,124 @@ function UI:Refresh()
     self.foot.limits:SetText(string.format("Grenzen: Verband unter %d %% · Trank unter %d %% · Schildwall/Letztes Gefecht unter %d %% · Luffa ab %d Stapeln · ändern: /crap mara luffa 8 (verband, trank, wall)",
         set.band, set.pot, set.wall, set.luffa))
     SetTip(self.foot, "Mara-Farm", "Tasten: Einstellungen > Tastaturbelegung > AddOns > CBAS Mara-Farm (Weiter, Zurück, Anlegen, Overlay).")
+end
+
+---------------------------------------------------------------------------
+-- Unteransicht "Auswertung": was CBAS aus deinen Runs gelernt hat
+---------------------------------------------------------------------------
+local LG = {}
+M.LogUI = LG
+local COLS = { { "Boss", 0.20 }, { "Weg Ø/Best", 0.14 }, { "Kampf Ø/Best", 0.14 }, { "Tode/knapp", 0.10 }, { "Beute Ø", 0.10 }, { "Gelernte Grenzen", 0.32 } }
+
+function LG:Create(p)
+    if self.panel then return end
+    self.panel = p
+    local T = ns.T
+    local C = T.C
+    self.top = Card(p, "Perfekte Runde")
+    self.top.big = FS(self.top, "GameFontHighlightLarge")
+    self.top.big:SetPoint("TOPLEFT", 12, -26)
+    self.top.l1 = FS(self.top, "GameFontNormal", C.accentHi)
+    self.top.l1:SetPoint("TOPLEFT", 12, -50)
+    self.top.l1:SetWordWrap(true)
+    self.top.reset = T.Button(self.top, "Gelerntes löschen", 120, 20, "quiet")
+    self.top.reset:SetPoint("TOPRIGHT", -10, -8)
+    self.top.reset:SetScript("OnClick", function(b)
+        if rawget(b, "_armed") and time() - b._armed < 5 then M.Learn.Reset(); rawset(b, "_armed", nil); b:SetText("Gelerntes löschen"); LG:Refresh()
+        else rawset(b, "_armed", time()); b:SetText("Sicher? Nochmal") end
+    end)
+    self.boss = Card(p, "Bosse")
+    self.boss.head, self.boss.rows = {}, {}
+    for i, c in ipairs(COLS) do
+        local h = FS(self.boss, "GameFontDisableSmall")
+        h:SetText(T.Upper(c[1]))
+        self.boss.head[i] = h
+    end
+    for r = 1, #M.ORDER do
+        local row = {}
+        for i = 1, #COLS do row[i] = FS(self.boss, "GameFontHighlightSmall"); row[i]:SetWordWrap(false) end
+        self.boss.rows[r] = row
+    end
+    self.runs = Card(p, "Letzte Runs")
+    self.runs.txt = FS(self.runs, "GameFontHighlightSmall")
+    self.runs.txt:SetPoint("TOPLEFT", 12, -28)
+    self.runs.txt:SetSpacing(3)
+    self.deaths = Card(p, "Tode – und was hilft")
+    self.deaths.txt = FS(self.deaths, "GameFontHighlightSmall")
+    self.deaths.txt:SetPoint("TOPLEFT", 12, -28)
+    self.deaths.txt:SetSpacing(3)
+    self:Layout(p:GetWidth(), p:GetHeight())
+end
+
+function LG:Layout(w, h)
+    if not self.panel then return end
+    if not w or w < 300 then w = 860 end
+    if not h or h < 300 then h = 545 end
+    local pad, y = 12, -30
+    local inner = w - 2 * pad
+    self.top:ClearAllPoints(); self.top:SetPoint("TOPLEFT", pad, y); self.top:SetSize(inner, 80)
+    self.top.l1:SetWidth(inner - 150)
+    y = y - 88
+    local bh = 34 + #M.ORDER * 22
+    self.boss:ClearAllPoints(); self.boss:SetPoint("TOPLEFT", pad, y); self.boss:SetSize(inner, bh)
+    local x = 12
+    for i, c in ipairs(COLS) do
+        local cw = math.floor((inner - 24) * c[2])
+        self.boss.head[i]:ClearAllPoints(); self.boss.head[i]:SetPoint("TOPLEFT", x, -28); self.boss.head[i]:SetWidth(cw - 6)
+        for r, row in ipairs(self.boss.rows) do
+            row[i]:ClearAllPoints(); row[i]:SetPoint("TOPLEFT", x, -46 - (r - 1) * 20); row[i]:SetWidth(cw - 6)
+        end
+        x = x + cw
+    end
+    self.boss:SetHeight(bh + 14)
+    y = y - bh - 22
+    local rest = h + y - 8
+    local half = math.floor((inner - 8) / 2)
+    self.runs:ClearAllPoints(); self.runs:SetPoint("TOPLEFT", pad, y); self.runs:SetSize(half, rest)
+    self.deaths:ClearAllPoints(); self.deaths:SetPoint("TOPLEFT", self.runs, "TOPRIGHT", 8, 0); self.deaths:SetSize(inner - half - 8, rest)
+    self.runs.txt:SetWidth(half - 24)
+    self.deaths.txt:SetWidth(inner - half - 32)
+    self.maxLines = math.max(3, math.floor((rest - 36) / 15))
+    self:Refresh()
+end
+
+function LG:Refresh()
+    if not self.panel or not self.panel:IsVisible() then return end
+    local Hx = ns.T.HEX
+    local Ln = M.Learn
+    local l = Ln.db()
+    local best = Ln.BestRun()
+    self.top.big:SetText(l.perfect .. " perfekte Runde" .. (l.perfect == 1 and "" or "n") .. (l.streak > 0 and ("  ·  Serie " .. l.streak) or "")
+        .. ((l.bestStreak or 0) > 1 and ("  ·  beste Serie " .. l.bestStreak) or "") .. (best and ("  ·  Bestzeit " .. M.Clock(best)) or ""))
+    self.top.l1:SetText(Ln.Focus() or "Perfekt = alle 4 Bosse, kein Tod, nie unter 15 % HP, keine Extra-Gegner, höchstens 15 % über deiner Bestzeit. Nach 3 Kämpfen je Boss siehst du hier, wo du am meisten liegen lässt.")
+    for r, id in ipairs(M.ORDER) do
+        local s = Ln.Stats(id)
+        local row = self.boss.rows[r]
+        local vals = {
+            M.BOSS[id].short .. Hx.dim .. " (" .. s.n .. ")|r",
+            s.avgPath and (M.Clock(s.avgPath) .. Hx.dim .. " / " .. M.Clock(s.bestPath) .. "|r") or "–",
+            s.avg and (M.Clock(s.avg) .. Hx.dim .. " / " .. M.Clock(s.best) .. "|r") or "–",
+            ((s.deaths > 0 and Hx.bad or "") .. s.deaths .. "|r") .. " / " .. ((s.close > 0 and Hx.warn or "") .. s.close .. "|r"),
+            s.value and M.Gold(s.value) or "–",
+            Ln.LimitText(id) or (s.n >= 3 and (Hx.dim .. "wie eingestellt|r") or (Hx.dim .. "ab 3 Kämpfen|r")),
+        }
+        for i, fs in ipairs(row) do fs:SetText(vals[i]) end
+    end
+    local lines = {}
+    for i = #l.runs, math.max(1, #l.runs - (self.maxLines or 8) + 1), -1 do
+        local r = l.runs[i]
+        lines[#lines + 1] = (r.perfect and (Hx.accent .. "★ |r") or "   ") .. date("%d.%m. %H:%M", r.w) .. "  " .. (r.d and M.Clock(r.d) or "–")
+            .. (r.deaths > 0 and (Hx.bad .. "  " .. r.deaths .. " Tod|r") or "") .. (r.close > 0 and (Hx.warn .. "  " .. r.close .. "x knapp|r") or "")
+            .. (r.adds > 0 and (Hx.warn .. "  Adds|r") or "") .. (not r.all and (Hx.dim .. "  unvollständig|r") or "")
+    end
+    self.runs.txt:SetText(#lines > 0 and table.concat(lines, "\n") or (Hx.dim .. "Noch keine abgeschlossenen Runs.|r"))
+    local dl = {}
+    for i = #l.deaths, math.max(1, #l.deaths - math.floor((self.maxLines or 8) / 2) + 1), -1 do
+        local e = l.deaths[i]
+        local where = e.boss and M.BOSS[e.boss] and M.BOSS[e.boss].short or ((M.STEP_BY_ID[e.step] or {}).title or "?")
+        dl[#dl + 1] = Hx.bad .. date("%d.%m. %H:%M", e.w) .. "  " .. where .. "|r\n   " .. (e.why or "")
+    end
+    self.deaths.txt:SetText(#dl > 0 and table.concat(dl, "\n") or (Hx.ok .. "Noch kein Tod. Weiter so.|r"))
 end
 
 -- /crap mara [hud|luffa N|verband N|trank N|wall N|fertig|neu]
@@ -363,6 +508,7 @@ function M.Slash(rest)
         M.FinishRun("von Hand"); ns.Print("Mara: Run abgeschlossen.")
     elseif cmd == "neu" then
         M.SessionStart(false); ns.Print("Mara: Sitzung neu gestartet.")
+    elseif cmd == "auswertung" or cmd == "lernen" then ns.Suite:Toggle("maralog")
     elseif cmd == "weiter" then CBAS_MaraNext()
     elseif cmd == "zurück" or cmd == "zurueck" then CBAS_MaraBack()
     else
@@ -374,11 +520,28 @@ end
 ns.Suite:RegisterModule({
     id = "mara",
     name = "Mara-Farm",
+    subName = "Farm",
     icon = "Interface\\Icons\\INV_Misc_Gem_Diamond_02",
     desc = "Maraudon solo farmen (Krieger): Route, Boss-Hilfe, Bereit-Check, Gold pro Stunde",
     create = function(p) UI:Create(p) end,
     onShow = function() UI:Refresh() end,
     onResize = function(p, w, h) UI:Layout(w, h) end,
+
+ns.Suite:RegisterModule({
+    id = "maralog",
+    parent = "mara",
+    name = "Auswertung",
+    desc = "Was CBAS aus deinen Runs gelernt hat: Zeiten, Tode, Beute, eigene Grenzen, perfekte Runden",
+    create = function(p)
+        LG:Create(p)
+        local acc = 0
+        local t = CreateFrame("Frame", nil, p)
+        ns.TimeFrame(t, "Mara-Ansicht")
+        t:SetScript("OnUpdate", function(_, dt) acc = acc + (dt or 0); if acc >= 2 then acc = 0; LG:Refresh() end end)
+    end,
+    onShow = function() LG:Refresh() end,
+    onResize = function(p, w, h) LG:Layout(w, h) end,
+})
 })
 
 

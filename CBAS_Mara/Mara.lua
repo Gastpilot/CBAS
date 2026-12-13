@@ -247,6 +247,8 @@ function M.OnEnter()
     if cur and not cur.done then cur.done = true end
     cur = { t = t, last = t, k = {} }
     d.runs[#d.runs + 1] = cur
+    M.ResetSubs()
+    if M.Learn then pcall(M.Learn.OnRunStart, cur) end
     d.cur = true
     M.SessionStart(true)
     M.manual = nil
@@ -259,6 +261,7 @@ function M.FinishRun(reason)
     cur.done = true
     cur.d = time() - cur.t
     cur.why = reason
+    if M.Learn then pcall(M.Learn.OnRunEnd, cur) end
     M.SessionUpdate()
 end
 
@@ -268,6 +271,7 @@ function M.OnBossKill(id)
     if not cur or cur.done then cur = M.OnEnter() end
     if cur.k[id] then return end
     cur.k[id] = time() - cur.t
+    if M.Learn then pcall(M.Learn.OnKill, id) end
     cur.last = time()
     M.manual = nil
     local all = true
@@ -340,6 +344,20 @@ function M.NextBoss()
 end
 
 M.fight = nil       -- npcID des Bosses im Kampf
+-- Kampf mit einem Farm-Boss beginnt / endet (einziger Weg, M.fight zu setzen)
+function M.SetFight(id)
+    if id == M.fight then return end
+    local old = M.fight
+    M.fight = id
+    if id and M.BOSS[id] then
+        M.manual = nil
+        local cur = M.Cur()
+        if M.InMara() and (not cur or cur.done) then M.OnEnter() end
+        if M.Learn then pcall(M.Learn.OnPull, id) end
+    elseif old and M.Learn then
+        pcall(M.Learn.OnFightEnd, old)
+    end
+end
 function M.Step()
     if M.fight then M.manual = nil end
     if M.manual then return M.STEPS[M.manual] end
@@ -375,6 +393,66 @@ function M.Move(dir)
     return target
 end
 function M.Auto() M.manual = nil end
+
+---------------------------------------------------------------------------
+-- Feinschritte (Pull fuer Pull). done[stepId][i] = Anzahl (bei spell-Schritten) bzw. true
+---------------------------------------------------------------------------
+M.subDone = {}
+function M.ResetSubs() M.subDone = {} end
+local function SubNeed(sub) return sub.n or 1 end
+local function SubIsDone(d, i, sub) local v = d[i]; return v == true or (type(v) == "number" and v >= SubNeed(sub)) end
+-- aktueller Feinschritt: erster nicht erledigter
+function M.SubIndex(step)
+    step = step or M.Step()
+    local subs = step.subs
+    if not subs then return nil end
+    local d = M.subDone[step.id] or {}
+    for i, sub in ipairs(subs) do if not SubIsDone(d, i, sub) then return i, sub end end
+    return #subs + 1, nil
+end
+function M.SubProgress(step, i)
+    local d = M.subDone[step.id] or {}
+    local v = d[i]
+    return type(v) == "number" and v or (v and SubNeed(step.subs[i]) or 0)
+end
+-- eigener Zauber hakt passende Feinschritte ab (Opener auch in anderer Reihenfolge)
+function M.SubCast(key, step)
+    step = step or M.Step()
+    if not step.subs then return end
+    M.subDone[step.id] = M.subDone[step.id] or {}
+    local d = M.subDone[step.id]
+    for i, sub in ipairs(step.subs) do
+        if sub.spell == key and not SubIsDone(d, i, sub) then
+            d[i] = (type(d[i]) == "number" and d[i] or 0) + 1
+            if SubIsDone(d, i, sub) and M.HUD and M.HUD.Bump then M.HUD.Bump() end
+            return true
+        end
+    end
+end
+-- Taste "naechster Schritt": erst Feinschritte, dann der naechste Abschnitt
+function M.Next()
+    local step = M.Step()
+    local i, sub = M.SubIndex(step)
+    if sub then
+        M.subDone[step.id] = M.subDone[step.id] or {}
+        M.subDone[step.id][i] = true
+        if M.HUD and M.HUD.Bump then M.HUD.Bump() end
+        return step, i + 1
+    end
+    return M.Move(1), 1
+end
+function M.Back()
+    local step = M.Step()
+    local i = M.SubIndex(step)
+    if i and i > 1 then
+        M.subDone[step.id][i - 1] = nil
+        if M.HUD and M.HUD.Bump then M.HUD.Bump() end
+        return step, i - 1
+    end
+    local prev = M.Move(-1)
+    M.subDone[prev.id] = nil
+    return prev, 1
+end
 
 ---------------------------------------------------------------------------
 -- Ausruestung je Boss
@@ -448,6 +526,11 @@ function M.OnOwnCast(spellID)
     if not key then return end
     local t = now()
     last[key] = t
+    -- Sturmangriff/Zauber auf einen Farm-Boss: Kampf beginnt schon jetzt (Opener zaehlt mit)
+    local tid = M.UnitNpc("target")
+    if tid and M.BOSS[tid] and not S(P(UnitIsDead, "target")) then M.SetFight(tid) end
+    M.SubCast(key)
+    if M.Learn then pcall(M.Learn.OnCast, key) end
     if key == "sunder" then
         local g = S(P(UnitGUID, "target"))
         if g ~= sunder.guid or t - sunder.t > 30 then sunder.n = 0; sunder.guid = g end
@@ -609,6 +692,9 @@ function M.State()
     st.dur = M.Durability()
     st.dead = S(P(UnitIsDeadOrGhost, "player")) and true or false
     st.lock = M.Lockout()
+    if st.boss and st.inCombat then st.live = M.Live() end
+    if not st.inCombat and M.Set("nearby") then st.near, st.charge = M.Nearby() end
+    if M.Learn then pcall(M.Learn.Sample, st) end
     return st
 end
 
@@ -618,10 +704,144 @@ end
 ---------------------------------------------------------------------------
 local function ready(v) return v ~= nil and v <= 0.5 end
 
+---------------------------------------------------------------------------
+-- Krieger: naechste Taste im Bosskampf (Prioritaet aus den Guides)
+---------------------------------------------------------------------------
+local function SpellNameOf(key)
+    local id = M.SPELLS[key]
+    local n = id and C_Spell and C_Spell.GetSpellName and P(C_Spell.GetSpellName, id)
+    if not n and id and GetSpellInfo then n = P(GetSpellInfo, id) end
+    return S(n)
+end
+local function Usable(key)
+    local n = SpellNameOf(key) or M.SPELLS[key]
+    if C_Spell and C_Spell.IsSpellUsable then
+        local u = P(C_Spell.IsSpellUsable, n)
+        if u ~= nil then return S(u) and true or false end
+    end
+    if IsUsableSpell then local u = P(IsUsableSpell, n); if u ~= nil then return S(u) and true or false end end
+    return nil
+end
+M.Usable = Usable
+function M.SpellIcon(key)
+    local id = M.SPELLS[key]
+    local t = id and C_Spell and C_Spell.GetSpellTexture and P(C_Spell.GetSpellTexture, id)
+    if not t and id and GetSpellTexture then t = P(GetSpellTexture, id) end
+    return S(t)
+end
+-- Goredrinker-Stapel (Buff-Name enthaelt "drinker"/"trinker"/"saeufer")
+local function GoreStacks()
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return nil end
+    for i = 1, 40 do
+        local a = P(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+        if not a then break end
+        local n = S(a.name)
+        if n == nil then return nil end
+        local l = n:lower()
+        if l:find("drinker", 1, true) or l:find("trinker", 1, true) or l:find("säufer", 1, true) then return N(a.applications) or 1 end
+    end
+    return 0
+end
+
+function M.Live()
+    local L = {}
+    L.rage = N(P(UnitPower, "player", 1))
+    L.stance = N(P(GetShapeshiftForm))
+    local th, tm = N(P(UnitHealth, "target")), N(P(UnitHealthMax, "target"))
+    L.tHP = (th and tm and tm > 0) and (th / tm * 100) or nil
+    L.gore = GoreStacks()
+    L.shield = false
+    local oh = Equipped(17)
+    if oh and C_Item and C_Item.GetItemInventoryTypeByID then
+        local t = P(C_Item.GetItemInventoryTypeByID, oh)
+        L.shield = (t == 14)     -- Enum.InventoryType.IndexShieldType
+    elseif oh and GetItemInfo then
+        local _, _, _, _, _, _, _, _, equip = P(GetItemInfo, oh)
+        L.shield = S(equip) == "INVTYPE_SHIELD"
+    end
+    for _, k in ipairs({ "revenge", "block", "bt", "execute", "hs", "dw", "br" }) do
+        L["u_" .. k] = Usable(k)
+        L["c_" .. k] = SpellCD(k)
+    end
+    L.rendLeft = (last.rend and now() - last.rend < 21) and (21 - (now() - last.rend)) or 0
+    L.fearSeen = last.fearSeen and now() - last.fearSeen < 120
+    return L
+end
+
+-- liefert { key, text, why } oder nil
+function M.NextKey(st, L)
+    local boss = st.boss
+    if not boss or not st.inCombat or st.lostControl then return nil end
+    L = L or {}
+    local rage = L.rage
+    local function ok(k) return L["u_" .. k] ~= false and ready(L["c_" .. k]) end
+    local d = st.deb or {}
+    -- Ende: Hinrichten
+    if L.tHP and L.tHP < M.EXEC_AT and (st.hp or 100) > M.EXEC_SAFE then
+        if L.stance and L.stance ~= 1 then return { key = "execute", text = "Kampfhaltung > Hinrichten", why = "Boss unter " .. M.EXEC_AT .. " %, du hast genug HP." } end
+        return { key = "execute", text = "Hinrichten", why = "Boss fast tot." }
+    end
+    if L.u_revenge and ready(L.c_revenge) then return { key = "revenge", text = "Rache", why = "Leuchtet: immer zuerst drücken." } end
+    if L.shield and L.stance == 2 and ok("block") and boss ~= 13601 and (not rage or rage >= 10) then
+        return { key = "block", text = "Schildblock", why = "Auf Abklingzeit halten: mehr Rache, weniger Schaden." }
+    end
+    if (d.sunder or 0) < 5 then return { key = "sunder", text = "Rüstung zerreißen (" .. (d.sunder or 0) .. "/5)", why = "Erst 5 Stapel, dann Schaden." } end
+    if (d.demo or 0) < 3 then return { key = "demo", text = "Demo-Ruf", why = "Weniger Schaden an dir." } end
+    if (d.clap or 0) < 3 then return { key = "clap", text = "Donnerknall", why = "Langsamere Angriffe auf dich." } end
+    if not M.NO_REND[boss] and (L.rendLeft or 0) < 2 then return { key = "rend", text = "Verwunden", why = "Blutung (nicht bei Elementaren)." } end
+    if ok("dw") and (L.tHP or 100) > 30 and not (boss == 12201 and not L.fearSeen) then
+        return { key = "dw", text = "Todeswunsch (+ Schmuck)", why = boss == 12201 and "Nach der ersten Furcht: macht furchtimmun." or "Mehr Schaden, Boss liegt schneller." }
+    end
+    if ok("bt") and (not rage or rage >= 40) and (L.gore == nil or L.gore <= 1) then
+        return { key = "bt", text = "Blutdurst", why = "Wenig Goredrinker-Stapel: Blutdurst heilt dich darüber." }
+    end
+    if rage and rage >= 60 then return { key = "hs", text = "Heldenhafter Stoß", why = "Wut über 60: nicht verfallen lassen." } end
+    return { key = "sunder", text = "Rüstung zerreißen (Füller)", why = "Wut sparen für Rache/Blutdurst." }
+end
+
+---------------------------------------------------------------------------
+-- Gegner in der Naehe (Namensplaketten, nur ausserhalb des Kampfes)
+---------------------------------------------------------------------------
+function M.Nearby()
+    if not (C_NamePlate and C_NamePlate.GetNamePlates) then return nil end
+    local plates = P(C_NamePlate.GetNamePlates)
+    if type(plates) ~= "table" then return nil end
+    local worst, charge
+    local chargeName = SpellNameOf("charge")
+    for _, pl in ipairs(plates) do
+        local u = pl.namePlateUnitToken or (pl.UnitFrame and pl.UnitFrame.unit)
+        local id = u and M.UnitNpc(u)
+        local m = id and M.MOBS[id]
+        if m and not S(P(UnitIsDead, u)) then
+            if m.lvl >= 2 and not M.BOSS[id] and (not worst or m.lvl > worst.m.lvl) then worst = { id = id, m = m, name = S(P(UnitName, u)) } end
+            if m.lvl == 0 and chargeName and C_Spell and C_Spell.IsSpellInRange then
+                local r = P(C_Spell.IsSpellInRange, chargeName, u)
+                if S(r) == true then charge = { id = id, name = S(P(UnitName, u)) } end
+            end
+        end
+    end
+    return worst, charge
+end
+
 function M.Advice(st)
-    local set = M.db().set
+    local set0 = M.db().set
     local step = st.step or M.STEPS[1]
+    local bossFor = st.boss or step.boss
+    -- Grenzen: eingestellt, ggf. aus deinen Runs gelernt (je Boss)
+    local set = setmetatable({}, { __index = function(_, k)
+        if M.Learn and M.Learn.Limit then local v = M.Learn.Limit(k, bossFor); if v then return v end end
+        return set0[k]
+    end })
     local A = { head = step.todo, lines = {}, alerts = {} }
+    local si, sub = M.SubIndex(step)
+    if sub then
+        A.sub = sub.t .. (sub.n and sub.n > 1 and (" (" .. M.SubProgress(step, si) .. "/" .. sub.n .. ")") or "")
+        A.subN, A.subMax = si, #step.subs
+        local nx = step.subs[si + 1]
+        A.subNext = nx and nx.t
+        if not st.inCombat or step.kind == "boss" then A.head = A.sub end
+    end
+    if M.Set("nextKey") then A.key = M.NextKey(st, st.live) end
     local function alert(lvl, key, text) A.alerts[#A.alerts + 1] = { lvl = lvl, key = key, text = text } end
     local function line(t) A.lines[#A.lines + 1] = t end
     local boss = st.boss or step.boss
@@ -716,11 +936,20 @@ function M.Advice(st)
     end
 
     -- Debuffs halten (nur Bosskampf)
-    if fighting then
+    if fighting and not A.key then
         local d = st.deb or {}
         if (d.demo or 0) < 3 then alert(1, "demo", "Demo-Ruf erneuern") end
         if (d.clap or 0) < 3 then alert(1, "clap", "Donnerknall erneuern") end
         if (d.sunder or 0) < 5 then alert(1, "sunder", "Rüstung zerreißen (" .. (d.sunder or 0) .. "/5)") end
+    end
+
+    -- Gegner in Sicht / Charge-Ziel
+    if not st.inCombat and st.near then
+        local m = st.near.m
+        alert(m.lvl, "near" .. st.near.id, "In Sicht: " .. (st.near.name or "Gegner") .. " · " .. m.role .. " · Abstand halten")
+    end
+    if not st.inCombat and st.charge then
+        alert(1, "charge", (st.charge.name or "Kleintier") .. " in Reichweite: anvisieren + Sturmangriff")
     end
 
     -- vor dem Pull / unterwegs
@@ -826,6 +1055,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
         M.wasIn = inMara
         M.fight = nil
         M.manual = nil
+        M.subWasIn = nil
         if M.HUD and M.HUD.Auto then M.HUD.Auto() end
         return
     end
@@ -842,20 +1072,21 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5)
     elseif event == "PLAYER_TARGET_CHANGED" or event == "UNIT_HEALTH" then
         local id = M.UnitNpc("target")
         if id and M.BOSS[id] then
-            if S(P(UnitIsDead, "target")) then M.OnBossKill(id); if M.fight == id then M.fight = nil end
-            elseif S(P(UnitAffectingCombat, "target")) then M.fight = id end
+            if S(P(UnitIsDead, "target")) then M.OnBossKill(id); if M.fight == id then M.SetFight(nil) end
+            elseif S(P(UnitAffectingCombat, "target")) then M.SetFight(id) end
         end
     elseif event == "PLAYER_REGEN_DISABLED" then
         local id = M.UnitNpc("target") or M.UnitNpc("boss1")
-        if id and M.BOSS[id] then M.fight = id end
+        if id and M.BOSS[id] then M.SetFight(id) end
     elseif event == "PLAYER_REGEN_ENABLED" then
-        M.fight = nil
+        M.SetFight(nil)
     elseif event == "ENCOUNTER_START" then
-        M.fight = M.BossByName(a2) or M.fight
+        local id = M.BossByName(a2)
+        if id then M.SetFight(id) end
     elseif event == "ENCOUNTER_END" then
         local id = M.BossByName(a2)
         if id and S(a5) == 1 then M.OnBossKill(id) end
-        if id then M.fight = nil end
+        if id and M.fight == id then M.SetFight(nil) end
     elseif event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
         M.OnCastStart(a1)
     elseif event == "UNIT_SPELLCAST_STOP" or event == "UNIT_SPELLCAST_CHANNEL_STOP" then

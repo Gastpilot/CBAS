@@ -11,5 +11,6 @@
 
 MaraData.lua
 Mara.lua
+MaraLearn.lua
 MaraHUD.lua
 MaraUI.lua
