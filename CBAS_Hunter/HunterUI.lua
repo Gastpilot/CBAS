@@ -732,5 +732,3 @@ ns.Suite:RegisterModule({
     onShow = function() HU.Gear:Refresh() end,
 })
 
--- Lage: naechster Schritt aus dem Coach
-ns.LageRow(function() return ns.Hunter.HomeRow() end)

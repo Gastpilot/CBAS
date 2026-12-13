@@ -31,7 +31,7 @@ for r in ("R1","R2","R3"):
 print("Anzahl rot R3:", la.eval('rawget(R3,"cbasBadge").count._text'))
 # Scrollen: Zeile zeigt andere Gruppe -> Waechter zeichnet neu
 la.execute('R1.resultID=3 R3.resultID=4')
-print("Waechter:", run('for _,f in ipairs(FRAMES) do local u=f._scripts and f._scripts.OnUpdate if u and f~=CBAS.Home.panel then u(f, 1) end end'))
+print("Waechter:", run('for _,f in ipairs(FRAMES) do local u=f._scripts and f._scripts.OnUpdate if u and f~=CBAS.Cockpit.panel then u(f, 1) end end'))
 print("nach Scrollen: R1", la.eval('rawget(R1,"cbasBadge") and rawget(R1,"cbasBadge"):IsShown() or false'), "R3", la.eval('rawget(R3,"cbasBadge"):IsShown()'))
 # Schalter aus -> Symbole weg
 print("aus:", run('CBAS.db.settings.lfgBadges=false CBAS.LFGInfo.RefreshRows()'), la.eval('rawget(R1,"cbasBadge"):IsShown()'), la.eval('rawget(R2,"cbasBadge"):IsShown()'))

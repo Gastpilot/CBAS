@@ -1,4 +1,4 @@
--- CBAS - Tracker (Lage > Tracker): Was ist heute und diese Woche erledigt?
+-- CBAS Cockpit - Tracker (Spalten "Heute" und "Diese Woche" in der Cockpit-Uebersicht): Was ist erledigt?
 -- Automatisch (hakt sich selbst ab):
 --   Heute: Auktionshaus besucht, GScout-Scans (Ziel einstellbar), Mage-Vorrat (nur Magier)
 --   Woche: Raid-IDs aus dem Spiel (Fortschritt "3/10", ZG/AQ20 mit eigenem 3-Tage-Reset)
@@ -298,7 +298,7 @@ function TR.Items()
             if q.period == "week" then week[#week + 1] = e else day[#day + 1] = e end
         end
     end
-    -- Heute: Ini-Tracker kompakt (Lorenhall-Reals, ab 55; Details in Lage > Inis)
+    -- Heute: Ini-Tracker kompakt (Lorenhall-Reals, ab 55; Details in Cockpit > Lorenhall Reals)
     TR.InisItems(day, level)
     -- Heute: Mage-Studieren (nur Info)
     TR.StudyItems(day)
@@ -390,7 +390,7 @@ function TR.Count(list)
 end
 
 ---------------------------------------------------------------------------
--- Lage-Zeile
+-- Cockpit-Hinweis (derzeit nicht genutzt: der Tracker steht direkt in der Uebersicht)
 ---------------------------------------------------------------------------
 function TR.HomeRow()
     local day, week, c = TR.Items()
@@ -400,7 +400,7 @@ function TR.HomeRow()
     for _, e in ipairs(day) do if not e.done and not e.sub and not e.info then open[#open + 1] = e.text end end
     for _, e in ipairs(week) do if not e.done and not e.sub and not e.info then open[#open + 1] = e.text end end
     local Hx = ns.T.HEX
-    local r = { cat = "Tracker", target = "tracker" }
+    local r = { cat = "Tracker", target = "home" }
     r.title = string.format("Heute %d/%d  ·  Woche %d/%d erledigt", dd, dn, wd, wn)
     local untilDay = (c.dayEnd or time()) - time()
     if dd == dn and wd == wn then
@@ -758,11 +758,13 @@ end)
 HookWho()
 
 ---------------------------------------------------------------------------
--- Ansicht: zwei Spalten "Heute" und "Diese Woche", unten neue Aufgabe
+-- Ansicht: zwei Spalten "Heute" und "Diese Woche", unten neue Aufgabe.
+-- Wird seit 2.65.0 in die Cockpit-Uebersicht eingebaut (UI:Create(p, top)): top = Oberkante der Spalten.
 ---------------------------------------------------------------------------
 local UI = {}
 TR.UI = UI
-local COLW, ROW_H, NROWS = 404, 22, 16
+local COLW, ROW_H, NROWS = 404, 22, 6
+UI.top = -36
 
 local function MakeRow(p, x, y)
     local T = ns.T
@@ -821,7 +823,7 @@ local function MakeRow(p, x, y)
             if s.e.questHint then GameTooltip:AddLine(s.e.questHint, C.dim[1], C.dim[2], C.dim[3], true) end
             if s.e.task and s.e.task.quest then GameTooltip:AddLine("Quest " .. s.e.task.quest .. " – hakt sich selbst ab, sobald du sie abgibst.", C.dim[1], C.dim[2], C.dim[3], true)
             elseif s.e.task then GameTooltip:AddLine("Klick: abhaken / wieder öffnen", C.dim[1], C.dim[2], C.dim[3])
-            elseif s.e.open then GameTooltip:AddLine("Hakt sich selbst ab, sobald du die Bosse gelegt hast.\nKlick: Inis öffnen (alle Bosse, von Hand abhaken).", C.dim[1], C.dim[2], C.dim[3], true)
+            elseif s.e.open then GameTooltip:AddLine("Hakt sich selbst ab, sobald du die Bosse gelegt hast.\nKlick: Lorenhall Reals öffnen (alle Bosse, von Hand abhaken).", C.dim[1], C.dim[2], C.dim[3], true)
             elseif s.e.raid then GameTooltip:AddLine("Hakt sich selbst ab, sobald alle Bosse liegen.\nKlick: aus der Liste nehmen (solange keine ID besteht).", C.dim[1], C.dim[2], C.dim[3], true)
             else GameTooltip:AddLine("Hakt sich selbst ab.", C.dim[1], C.dim[2], C.dim[3]) end
             GameTooltip:Show()
@@ -836,27 +838,28 @@ local function Column(p, x, title)
     local T = ns.T
     local col = { rows = {} }
     local h = T.Section(p, title, COLW)
-    h:SetPoint("TOPLEFT", x, -36)
+    h:SetPoint("TOPLEFT", x, UI.top)
     col.head = h
     local reset = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    reset:SetPoint("TOPLEFT", x, -54)
+    reset:SetPoint("TOPLEFT", x, UI.top - 18)
     reset:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
     col.reset = reset
     local big = p:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-    big:SetPoint("TOPRIGHT", p, "TOPLEFT", x + COLW, -50)
+    big:SetPoint("TOPRIGHT", p, "TOPLEFT", x + COLW, UI.top - 14)
     col.big = big
-    for i = 1, NROWS do col.rows[i] = MakeRow(p, x, -78 - (i - 1) * ROW_H) end
+    for i = 1, NROWS do col.rows[i] = MakeRow(p, x, UI.top - 42 - (i - 1) * ROW_H) end
     col.x = x
     local empty = p:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    empty:SetPoint("TOPLEFT", x + 8, -86)
+    empty:SetPoint("TOPLEFT", x + 8, UI.top - 50)
     empty:SetWidth(COLW - 16)
     empty:SetJustifyH("LEFT")
     col.empty = empty
     return col
 end
 
-function UI:Create(p)
+function UI:Create(p, top)
     if self.panel then return end
+    UI.top = top or UI.top
     self.panel = p
     local T = ns.T
     local C = T.C
@@ -865,7 +868,7 @@ function UI:Create(p)
     self.week.empty:SetText("Raids erscheinen, sobald du eine ID hast – oder unten Raids zum Verfolgen anklicken.")
 
     -- Raids zum Verfolgen (rechte Spalte unten)
-    local y = -78 - NROWS * ROW_H - 8
+    local y = UI.top - 42 - NROWS * ROW_H - 8
     local rl = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     rl:SetPoint("TOPLEFT", 16 + COLW + 20, y - 4)
     self.raidLbl = rl
@@ -951,22 +954,22 @@ end
 local function PlaceCol(p, col, x, w, n)
     col.x = x
     col.head:ClearAllPoints()
-    col.head:SetPoint("TOPLEFT", x, -36)
+    col.head:SetPoint("TOPLEFT", x, UI.top)
     if col.head.line then col.head.line:SetWidth(math.max(20, w - (col.head:GetStringWidth() or 60) - 10)) end
     col.reset:ClearAllPoints()
-    col.reset:SetPoint("TOPLEFT", x, -54)
+    col.reset:SetPoint("TOPLEFT", x, UI.top - 18)
     col.big:ClearAllPoints()
-    col.big:SetPoint("TOPRIGHT", p, "TOPLEFT", x + w, -50)
-    for i = #col.rows + 1, n do col.rows[i] = MakeRow(p, x, -78 - (i - 1) * ROW_H) end
+    col.big:SetPoint("TOPRIGHT", p, "TOPLEFT", x + w, UI.top - 14)
+    for i = #col.rows + 1, n do col.rows[i] = MakeRow(p, x, UI.top - 42 - (i - 1) * ROW_H) end
     for i, r in ipairs(col.rows) do
         r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", x, -78 - (i - 1) * ROW_H)
+        r:SetPoint("TOPLEFT", x, UI.top - 42 - (i - 1) * ROW_H)
         r:SetWidth(w)
         if i > n then r:Hide() end
     end
     col.n = n
     col.empty:ClearAllPoints()
-    col.empty:SetPoint("TOPLEFT", x + 8, -86)
+    col.empty:SetPoint("TOPLEFT", x + 8, UI.top - 50)
     col.empty:SetWidth(w - 16)
 end
 
@@ -974,10 +977,10 @@ function UI:Layout(w, h)
     if not self.panel then return end
     w, h = w or 860, h or 545
     local colw = math.floor((w - 32 - 20) / 2)
-    local n = math.max(NROWS, math.floor((h - 78 - 104) / ROW_H))
+    local n = math.max(NROWS, math.floor((h + UI.top - 42 - 104) / ROW_H))
     PlaceCol(self.panel, self.day, 16, colw, n)
     PlaceCol(self.panel, self.week, 16 + colw + 20, colw, n)
-    local y = -78 - n * ROW_H - 8
+    local y = UI.top - 42 - n * ROW_H - 8
     self.raidLbl:ClearAllPoints()
     self.raidLbl:SetPoint("TOPLEFT", 16 + colw + 20, y - 4)
     local rx = 16 + colw + 20 + 92
@@ -1040,12 +1043,5 @@ function UI:Refresh()
     for _, b in ipairs(self.raidBtns) do ns.T.SetActive(b, (c.raids[b.key] or lock[b.key]) and true or false) end
 end
 
-ns.Suite:RegisterModule({
-    id = "tracker",
-    name = "Tracker",
-    parent = "home",
-    desc = "Heute und diese Woche: was ist erledigt, was fehlt noch?",
-    create = function(p) UI:Create(p) end,
-    onShow = function() TR.DirtyRaids() if RequestRaidInfo then pcall(RequestRaidInfo) end UI:Refresh() end,
-    onResize = function(p, w, h) UI:Layout(w, h) end,
-})
+-- keine eigene Ansicht mehr: Teil der Cockpit-Uebersicht (CBAS_Cockpit/Cockpit.lua)
+function UI.OnShow() TR.DirtyRaids() if RequestRaidInfo then pcall(RequestRaidInfo) end UI:Refresh() end

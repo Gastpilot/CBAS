@@ -16,20 +16,20 @@ needs("Mage", { "mage", "magier" })
 needs("Warri", { "warri", "krieger", "tank", "tanken", "fury", "furor", "hud", "overlay" })
 needs("Hunter", { "jäger", "jaeger", "hunter", "jager" })
 needs("PvP", { "pvp", "rang", "ehre", "hkf" })
-needs("Home", { "lage", "home", "start" })
-needs("Tracker", { "tracker", "todo" })
+needs("Cockpit", { "cockpit", "lage", "home", "start", "uebersicht", "übersicht" })
+needs("Tracker", { "tracker", "todo" })   -- Tracker steckt seit 2.65.0 in der Cockpit-Übersicht
 needs("Inis", { "inis", "ini", "reals" })
-needs("Chars", { "chars", "restedxp", "rested", "erholt" })
+needs("Chars", { "chars", "restedxp", "rested", "erholt", "erholtbonus" })
 needs("Perf", { "leistung", "fps" })
 
 local MODNAME = { Flip = "CBAS_Flipper", UI = "CBAS_GScout", GuildChart = "CBAS_GScout", Geier = "CBAS_Geierwacht",
     CanIHave = "CBAS_Geierwacht", ChatFlags = "CBAS_Chat", Mage = "CBAS_Mage", Warri = "CBAS_Warri", Klassen = "CBAS_Klassen", Hunter = "CBAS_Hunter", PvP = "CBAS_PvP",
-    Home = "CBAS_Lage", Tracker = "CBAS_Lage", Inis = "CBAS_Lage", Chars = "CBAS_Lage", Perf = "CBAS_Leistung" }
+    Cockpit = "CBAS_Cockpit", Tracker = "CBAS_Cockpit", Inis = "CBAS_Cockpit", Chars = "CBAS_Cockpit", Perf = "CBAS_Leistung" }
 ns.MODNAME = MODNAME
 
 -- Welche Module sind geladen?
 ns.MODULES = {
-    { "CBAS_Lage", "Home", "Lage", "Startseite, Tracker, Twinks, Inis (Reals)" },
+    { "CBAS_Cockpit", "Cockpit", "Cockpit", "Übersicht, Erholtbonus, Lorenhall Reals" },
     { "CBAS_GScout", "UI", "GScout", "Gilden-Datenbank, Spieler" },
     { "CBAS_Geierwacht", "Geier", "Geierwacht", "Geierwacht + Can I have it" },
     { "CBAS_Chat", "ChatFlags", "Chat", "Chat-Flaggen + Gruppensuche" },
@@ -108,7 +108,7 @@ SlashCmdList["CBAS"] = function(msg)
     elseif cmd == "reset" then
         ns.Suite:Create()
         ns.Suite:ResetPosition()
-    elseif cmd == "lage" or cmd == "home" or cmd == "start" then
+    elseif cmd == "cockpit" or cmd == "lage" or cmd == "home" or cmd == "start" or cmd == "uebersicht" or cmd == "übersicht" then
         ns.Suite:Toggle("home")
     elseif cmd == "settings" or cmd == "einstellungen" or cmd == "optionen" then
         ns.Suite:Toggle("settings")
@@ -226,7 +226,7 @@ SlashCmdList["CBAS"] = function(msg)
         ns.Suite:Toggle("gscout")
         UI:ListScanStep()
     elseif cmd == "tracker" or cmd == "todo" then
-        ns.Suite:Toggle("tracker")
+        ns.Suite:Toggle("home")
     elseif cmd == "gewinn" or cmd == "profit" then
         ns.Suite:Toggle("gewinn")
     elseif cmd == "wache" or cmd == "preiswache" or cmd == "snipe" then
@@ -235,7 +235,7 @@ SlashCmdList["CBAS"] = function(msg)
         ns.Suite:Toggle("kisten")
     elseif cmd == "inis" or cmd == "ini" or cmd == "reals" then
         ns.Suite:Toggle("inis")
-    elseif cmd == "chars" or cmd == "restedxp" or cmd == "rested" or cmd == "erholt" then
+    elseif cmd == "chars" or cmd == "restedxp" or cmd == "rested" or cmd == "erholt" or cmd == "erholtbonus" then
         ns.Suite:Toggle("chars")
     elseif cmd == "mage" or cmd == "magier" then
         ns.Suite:Toggle("mage")

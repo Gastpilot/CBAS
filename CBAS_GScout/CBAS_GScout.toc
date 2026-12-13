@@ -3,7 +3,7 @@
 ## Notes: Gilden-Datenbank: Gilden finden, vergleichen, notieren · Spieler ohne Gilde · Leistungskurve
 ## Notes-deDE: Gilden-Datenbank: Gilden finden, vergleichen, notieren · Spieler ohne Gilde · Leistungskurve
 ## Author: Craphunt
-## Version: 2.64.0
+## Version: 2.65.0
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
@@ -11,4 +11,4 @@
 GScoutUI.lua
 GuildChart.lua
 Unguilded.lua
-GScoutLage.lua
+GScoutCockpit.lua

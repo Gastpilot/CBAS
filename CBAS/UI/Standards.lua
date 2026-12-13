@@ -56,7 +56,7 @@ function STD.ShowMenu(owner)
     end
     MenuUtil.CreateContextMenu(owner, function(_, root)
         root:CreateTitle("CBAS " .. (ns.VERSION or ""))
-        if ns.Home then root:CreateButton("Lage", function() S:Toggle("home") end) end
+        if ns.Cockpit then root:CreateButton("Cockpit", function() S:Toggle("home") end) end
         if ns.UI then root:CreateButton("GScout", function() S:Toggle("gscout") end) end
         if ns.Geier then root:CreateButton("Geierwacht", function() S:Toggle("geier") end) end
         if ns.CanIHave then root:CreateButton("Can I have it", function() S:Toggle("cihi") end) end

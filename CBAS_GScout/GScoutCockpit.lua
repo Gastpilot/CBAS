@@ -1,4 +1,4 @@
--- CBAS GScout: Zeile(n) fuer die Lage (CBAS_Lage). Ohne Lage-Modul passiert nichts.
+-- CBAS GScout: Zeile(n) fuer das Cockpit (CBAS_Cockpit). Ohne Cockpit passiert nichts.
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
 local function Hx(k) return ns.T.HEX[k] end
@@ -30,4 +30,4 @@ local function GScoutRow()
     }
 end
 
-ns.LageRow(GScoutRow)
+ns.CockpitRow(GScoutRow)

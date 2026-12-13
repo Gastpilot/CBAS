@@ -36,7 +36,7 @@ print("nach Wochen-Reset:", [x for x in items()[1] if x[0]=="Ony-Kopf abgeben"])
 la.execute('local _,c='+TR+'.db() c.dayEnd=time()+1800')
 print("kurz vor Reset:", ev(TR+'.HomeRow().state'), ev(TR+'.HomeRow().prio'), "|", ev(TR+'.HomeRow().detail'))
 # Ansicht
-print("Ansicht:", run('CBAS.Suite:Toggle("tracker")'), ev('CBAS.Suite.titleText:GetText()'))
+print("Ansicht:", run('CBAS.Suite:Toggle("home")'), ev('CBAS.Suite.titleText:GetText()'))
 print("Spalten:", ev(TR+'.UI.day.big:GetText()'), ev(TR+'.UI.week.big:GetText()'), "|", ev(TR+'.UI.day.reset:GetText()'))
 print("Zeile 1:", ev(TR+'.UI.day.rows[1].name:GetText()'), "|", ev(TR+'.UI.day.rows[1].det:GetText()'))
 print("Klick abhaken:", run('local r for _,x in ipairs('+TR+'.UI.day.rows) do if x.e and x.e.task then r=x end end r._scripts.OnClick()'), items()[0][-1])
@@ -44,7 +44,7 @@ print("Hinzufügen per Feld:", run('local u='+TR+'.UI u.perBtn._scripts.OnClick(
 print("Löschen:", run('local r for _,x in ipairs('+TR+'.UI.week.rows) do if x.e and x.e.task and x.e.text=="Ruf farmen" then r=x end end r.x._scripts.OnClick()'), [x[0] for x in items()[1]])
 print("Scan-Ziel +:", run('for _,f in ipairs(FRAMES) do end'), ev(TR+'.db().scanGoal'))
 print("Seitenleiste Lage:", [ev('CBAS.Suite.subBtns.home[%d].label:GetText()'%i) for i in (1,2)])
-print("Lage:", run('CBAS.Suite:Select("home")'), [ev('CBAS.Home.rows[%d].r and CBAS.Home.rows[%d].r.cat'%(i,i)) for i in range(1,8)])
+print("Lage:", run('CBAS.Suite:Select("home")'), [ev('CBAS.Cockpit.rows[%d].r and CBAS.Cockpit.rows[%d].r.cat'%(i,i)) for i in range(1,4)])
 print("Grenze 20:", run('for i=1,30 do '+TR+'.AddTask("t"..i,"day") end'), ev('#'+TR+'.db().tasks'))
 # 2.28.1: Quests (Beutebucht-Weekly, angenommene Daily/Weekly, Quest-ID im Feld), neue Forever-Raids
 la.execute('''

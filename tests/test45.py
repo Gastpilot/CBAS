@@ -61,7 +61,7 @@ print("Gespeichert:", ev('CBAS.db.country["Jean Dupont"].d'), "| Zähler:", ev(C
 print("Kaputt:", run(CF+'.OnDBM("murks","A-B") '+CF+'.OnDBM(nil,nil) '+CF+'.OnDBM(string.rep("x",400),"A-B")'))
 # feste Kompositionen zoomen
 print("Warri groß:", run('CBAS.Suite:SetFrameSize(1500,900) CBAS.Suite:Select("warri")'), round(ev('CBAS.Suite.panels.warri._fit'),2), "| Mage:", run('CBAS.Suite:Select("mage")'), ev('#CBAS.Mage.UI.rows') if ev('CBAS.Mage.UI') else None)
-for m in ["home","tracker","chars","gildenlos","geier","cihi","flipper","tank","tankgear","fury","furygear","settings"]:
+for m in ["home","chars","gildenlos","geier","cihi","flipper","tank","tankgear","fury","furygear","settings"]:
     print("  Ansicht", m, run('CBAS.Suite:Select("%s")'%m), ev('CBAS.Suite.panels["%s"]._lw'%m))
 print("Zurück klein:", run('CBAS.Suite:SetFrameSize(1036,577) CBAS.Suite:Layout() CBAS.Suite:Select("warri")'), ev('CBAS.Suite.panels.warri._fit'))
 # 2.38.1: Geierwacht/CIHI im Battleground aus, auch mit bgActive

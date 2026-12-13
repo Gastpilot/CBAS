@@ -1,4 +1,6 @@
--- CBAS - Lage > RestedXP (frueher "Chars", Modul-ID bleibt "chars"): Erholungsbonus (Rested XP) aller eigenen Charaktere
+-- CBAS Cockpit - Erholtbonus (frueher "RestedXP"/"Chars", Modul-ID bleibt "chars"): Erholungsbonus aller eigenen Chars.
+-- Chars auf Hoechststufe (60) erscheinen nicht. Bankchars u. a. lassen sich per Name ausblenden
+-- (CBASDB.restHidden, gilt fuer den ganzen Account; "Name" passt auf jeden Server, "Name-Server" genau).
 -- In der Charakterauswahl laufen keine Addons. Deshalb merkt sich CBAS bei jedem Char
 -- Stufe, XP, Erholung und "ausgeruht?" (Gasthaus/Stadt) - beim Ausloggen und bei Aenderungen -
 -- und rechnet ab dem Ausloggen hoch:
@@ -115,6 +117,50 @@ function RC.List()
     return out
 end
 
+-- ausgeblendete Chars (Bankchars): Schluessel = Name klein, ohne oder mit Server
+function RC.Hidden()
+    ns.db.restHidden = ns.db.restHidden or {}
+    return ns.db.restHidden
+end
+local function lower(x) return (string.lower and x:lower()) or x end
+function RC.IsHidden(key)
+    local h = RC.Hidden()
+    local k = lower(key or "")
+    return h[k] or h[(k:match("^([^%-]+)")) or k] or false
+end
+-- Name (oder Name-Server) ausblenden; liefert den gespeicherten Schluessel oder nil + Fehler
+function RC.Hide(name)
+    name = (name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if name == "" then return nil, "Bitte einen Namen eingeben." end
+    local k = lower(name)
+    RC.Hidden()[k] = true
+    if RC.UI and RC.UI.panel then RC.UI:Refresh() end
+    return k
+end
+function RC.Unhide(key)
+    local h, k = RC.Hidden(), lower(key or "")
+    h[k] = nil
+    h[(k:match("^([^%-]+)")) or k] = nil
+    if RC.UI and RC.UI.panel then RC.UI:Refresh() end
+end
+function RC.IsMax(c) return c.max or (c.level or 0) >= ns.MaxLevel() end
+
+-- sichtbare Chars: ohne Hoechststufe, ohne ausgeblendete (hidden = true: nur die ausgeblendeten)
+function RC.Visible(hidden)
+    local out = {}
+    for _, e in ipairs(RC.List()) do
+        if not RC.IsMax(e.c) and (RC.IsHidden(e.key) and true or false) == (hidden and true or false) then out[#out + 1] = e end
+    end
+    return out
+end
+-- ausgeblendete Namen, auch solche ohne gespeicherten Char (fuer die Liste)
+function RC.HiddenNames()
+    local t = {}
+    for k in pairs(RC.Hidden()) do t[#t + 1] = k end
+    table.sort(t)
+    return t
+end
+
 function RC.Forget(key) RC.db()[key] = nil; if RC.UI and RC.UI.panel then RC.UI:Refresh() end end
 
 -- Dauer kurz: "14 Std.", "2 T. 3 Std.", "35 Min."
@@ -134,13 +180,13 @@ function RC.Ago(t)
     return "vor " .. RC.Dur(s)
 end
 
--- Lage-Zeile: andere Chars mit voller oder fast voller Erholung
+-- Cockpit-Hinweis: andere Chars mit voller oder fast voller Erholung
 function RC.HomeRow()
     if not ns.db then return nil end
     local me = RC.Key()
     local full, best, n = {}, nil, 0
-    for _, e in ipairs(RC.List()) do
-        if e.key ~= me and not e.c.max and RC.HasData(e.c) then
+    for _, e in ipairs(RC.Visible()) do
+        if e.key ~= me and RC.HasData(e.c) then
             n = n + 1
             if e.p.full then full[#full + 1] = e end
             if not best then best = e end
@@ -148,7 +194,7 @@ function RC.HomeRow()
     end
     if n == 0 then return nil end
     local Hx = ns.T.HEX
-    local r = { cat = "RestedXP", target = "chars" }
+    local r = { cat = "Erholtbonus", target = "chars" }
     if #full > 0 then
         r.prio, r.state = 45, "ok"
         r.title = #full == 1 and (full[1].key .. " ist voll erholt") or (#full .. " Chars voll erholt")
@@ -188,7 +234,7 @@ function UI:Create(p)
     hero:SetSize(828, 52)
     local cap = FS(hero, "GameFontNormalSmall", C.accentHi)
     cap:SetPoint("TOPLEFT", 14, -9)
-    cap:SetText(T.Upper("Erholungsbonus deiner Chars"))
+    cap:SetText(T.Upper("Erholtbonus deiner Chars"))
     self.sum = FS(hero, "GameFontHighlightLarge")
     self.sum:SetPoint("TOPLEFT", 14, -25)
     self.note = FS(hero, "GameFontDisableSmall")
@@ -201,7 +247,38 @@ function UI:Create(p)
     self.rows = {}
     for i = 1, ROWS do self:MakeRow(i) end
     self.more = FS(p, "GameFontDisableSmall")
-    self.more:SetPoint("BOTTOMLEFT", 18, 10)
+    self.more:SetPoint("BOTTOMRIGHT", -18, 18)
+    self.more:SetJustifyH("RIGHT")
+
+    -- unten: Bankchars per Name ausblenden, Ausgeblendete zeigen
+    local e = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
+    e:SetSize(200, 22)
+    e:SetPoint("BOTTOMLEFT", 24, 14)
+    e:SetAutoFocus(false)
+    e:SetMaxLetters(40)
+    self.edit = e
+    local hint = FS(e, "GameFontDisable")
+    hint:SetPoint("LEFT", 2, 0)
+    hint:SetText("Name, z. B. Bankchar")
+    e:SetScript("OnTextChanged", function(s) hint:SetShown((s:GetText() or "") == "" and not s:HasFocus()) end)
+    e:SetScript("OnEditFocusGained", function() hint:Hide() end)
+    e:SetScript("OnEditFocusLost", function(s) hint:SetShown((s:GetText() or "") == "") end)
+    local add = T.Button(p, "Ausblenden", 110, 22)
+    add:SetPoint("LEFT", e, "RIGHT", 8, 0)
+    local function Add()
+        local k, err = RC.Hide(e:GetText())
+        if k then e:SetText(""); e:ClearFocus(); ns.Print("Erholtbonus: " .. k .. " ausgeblendet.") elseif err then ns.Print(err) end
+    end
+    add:SetScript("OnClick", Add)
+    e:SetScript("OnEnterPressed", Add)
+    e:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
+    T.Tip(add, "Bankchar ausblenden", "Name ohne Server blendet den Char auf allen Servern aus, Name-Server nur dort. Gilt für alle Chars des Accounts.")
+    self.addBtn = add
+    local sh = T.Button(p, "Ausgeblendete (0)", 150, 22, "quiet")
+    sh:SetPoint("LEFT", add, "RIGHT", 8, 0)
+    sh:SetScript("OnClick", function() UI.showHidden = not UI.showHidden; UI:Refresh() end)
+    T.Tip(sh, "Ausgeblendete Chars", "Zeigt die ausgeblendeten Chars (Bankchars). Dort kannst du sie wieder einblenden.")
+    self.hidBtn = sh
     self.empty = FS(p, "GameFontDisable")
     self.empty:SetPoint("TOP", 0, -140)
     self.empty:SetText("Noch keine Chars gespeichert.\nJeder Char erscheint hier, sobald er sich einmal mit dieser CBAS-Version ein- und ausgeloggt hat.")
@@ -279,8 +356,11 @@ function UI:MakeRow(i)
         r.seen:SetWidth(130)
         r.del = T.Button(r, "x", 20, 20, "quiet")
         r.del:SetPoint("RIGHT", -8, 0)
-        T.Tip(r.del, "Vergessen", "Char aus der Liste nehmen (z. B. gelöscht). Kommt beim nächsten Einloggen wieder.")
-        r.del:SetScript("OnClick", function() if r.key then RC.Forget(r.key) end end)
+        T.Tip(r.del, "Ausblenden / einblenden", "Bankchar: aus der Liste nehmen (bleibt ausgeblendet, auch nach dem Einloggen). In der Liste der Ausgeblendeten: wieder einblenden.")
+        r.del:SetScript("OnClick", function()
+            if not r.key then return end
+            if UI.showHidden then RC.Unhide(r.key) else RC.Hide(r.key) end
+        end)
         r:Hide()
         self.rows[i] = r
         if self.W then self:SizeRow(r) end
@@ -303,7 +383,7 @@ function UI:Layout(w, h)
     self.W = math.max(828, (w or 860) - 32)
     self.barW = BAR_W + (self.W - 828)
     self.hero:SetWidth(self.W)
-    self.nRows = math.max(ROWS, math.floor(((h or 545) - 98 - 26) / (ROW_H + 4)))
+    self.nRows = math.max(ROWS - 1, math.floor(((h or 545) - 98 - 48) / (ROW_H + 4)))
     for i = #self.rows + 1, self.nRows do self:MakeRow(i) end
     for _, r in ipairs(self.rows) do self:SizeRow(r) end
     self:Refresh()
@@ -314,13 +394,28 @@ function UI:Refresh()
     pcall(RC.Save)
     local T = ns.T
     local C, Hx = T.C, T.HEX
-    local list = RC.List()
-    local lvlChars, full = 0, 0
-    for _, e in ipairs(list) do
-        if not e.c.max then lvlChars = lvlChars + 1; if e.p.full and RC.HasData(e.c) then full = full + 1 end end
+    local list = RC.Visible(UI.showHidden)
+    local nHidden = #RC.HiddenNames()
+    -- ausgeblendete Namen ohne gespeicherten Char trotzdem zeigen (zum Wieder-Einblenden)
+    if UI.showHidden then
+        local have = {}
+        for _, e in ipairs(list) do have[e.key:lower()] = true; have[(e.key:lower():match("^([^%-]+)")) or ""] = true end
+        for _, k in ipairs(RC.HiddenNames()) do
+            if not have[k] then list[#list + 1] = { key = k, c = { level = "?", xpMax = 0 }, p = { rested = 0, pct = 0 }, ghost = true } end
+        end
     end
-    self.sum:SetText(#list .. (#list == 1 and " Char" or " Chars") .. Hx.dim .. "  ·  |r" .. lvlChars .. " am Leveln" .. Hx.dim .. "  ·  |r"
-        .. (full > 0 and (Hx.ok .. full .. " voll erholt|r") or (Hx.dim .. "keiner voll erholt|r")))
+    local full = 0
+    for _, e in ipairs(list) do if e.p.full and RC.HasData(e.c) then full = full + 1 end end
+    if UI.showHidden then
+        self.sum:SetText(Hx.warn .. #list .. " ausgeblendet|r" .. Hx.dim .. "  ·  + = wieder einblenden|r")
+    else
+        self.sum:SetText(#list .. (#list == 1 and " Char am Leveln" or " Chars am Leveln") .. Hx.dim .. "  ·  |r"
+            .. (full > 0 and (Hx.ok .. full .. " voll erholt|r") or (Hx.dim .. "keiner voll erholt|r"))
+            .. Hx.dim .. "  ·  Stufe 60 und Bankchars ausgeblendet|r")
+    end
+    self.hidBtn:SetText(UI.showHidden and "Zurück zur Liste" or ("Ausgeblendete (" .. nHidden .. ")"))
+    ns.T.SetActive(self.hidBtn, UI.showHidden and true or false)
+    self.empty:SetText(UI.showHidden and "Keine ausgeblendeten Chars." or "Keine Chars am Leveln.\nChars auf Stufe 60 und Bankchars erscheinen hier nicht. Jeder andere Char kommt dazu, sobald er sich einmal eingeloggt hat.")
     self.empty:SetShown(#list == 0)
     local me = RC.Key()
     local BAR_W = self.barW or BAR_W
@@ -339,7 +434,12 @@ function UI:Refresh()
             r.name:SetText(nm .. (e.key == me and (Hx.accent .. "  · du|r") or ""))
             r.sub:SetText("Stufe " .. (c.level or "?") .. ((c.server and c.server ~= "") and (Hx.dim .. " · " .. c.server .. "|r") or ""))
             local w = (c.xpMax or 0) > 0 and math.min(1, (c.xp or 0) / c.xpMax) or 0
-            if c.max then
+            if e.ghost then
+                r.xp:Hide(); r.rest:Hide(); r.mark:Hide()
+                r.barTxt:SetText(Hx.dim .. "Noch nie mit CBAS eingeloggt|r")
+                r.pct:SetText(Hx.dim .. "–|r")
+                r.pctSub:SetText("")
+            elseif c.max then
                 r.xp:SetWidth(0.01); r.xp:Hide()
                 r.rest:Hide(); r.mark:Hide()
                 r.barTxt:SetText(Hx.dim .. "Höchststufe – kein XP mehr|r")
@@ -365,20 +465,21 @@ function UI:Refresh()
                 r.pctSub:SetText(p.full and (Hx.ok .. "voll|r") or ("voll in " .. RC.Dur(p.untilFull)))
             end
             r.where:SetText(not RC.HasData(c) and (Hx.dim .. "–|r") or c.resting and (Hx.ok .. "Gasthaus/Stadt|r") or (Hx.warn .. "draußen|r"))
-            r.seen:SetText(e.key == me and "jetzt eingeloggt" or ("aus " .. RC.Ago(c.t)))
+            r.seen:SetText(e.ghost and "" or e.key == me and "jetzt eingeloggt" or ("aus " .. RC.Ago(c.t)))
+            r.del:SetText(UI.showHidden and "+" or "x")
             T.Tip(r, e.key, (c.zone and ("Zuletzt in " .. c.zone .. ". ") or "")
                 .. (c.resting and "Stand ausgeruht – volle Geschwindigkeit." or "Stand draußen – Erholung nur ein Viertel so schnell. Nächstes Mal im Gasthaus ausloggen."))
             r:Show()
         end
     end
-    self.more:SetText(#list > nRows and ("+ " .. (#list - nRows) .. " weitere (geringere Erholung) – Fenster höher ziehen zeigt mehr") or "")
+    self.more:SetText(#list > nRows and ("+ " .. (#list - nRows) .. " weitere – Fenster höher ziehen zeigt mehr") or "")
 end
 
 ns.Suite:RegisterModule({
     id = "chars",
-    name = "RestedXP",
+    name = "Erholtbonus",
     parent = "home",
-    desc = "Erholungsbonus (Rested XP) aller deiner Chars – hochgerechnet seit dem Ausloggen",
+    desc = "Erholungsbonus deiner Twinks (ohne Stufe 60 und Bankchars) – hochgerechnet seit dem Ausloggen",
     create = function(p) UI:Create(p) end,
     onShow = function() UI:Refresh() end,
     onResize = function(p, w, h) UI:Layout(w, h) end,

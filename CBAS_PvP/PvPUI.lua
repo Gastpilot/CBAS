@@ -592,5 +592,5 @@ ns.Suite:RegisterModule({
     onResize = function(p, w, h) UI:Layout(w, h) end,
 })
 
--- Lage: Rangpunkte bis zur Wochengrenze
-ns.LageRow(function() return ns.PvP.HomeRow() end)
+-- Cockpit: Rangpunkte bis zur Wochengrenze
+ns.CockpitRow(function() return ns.PvP.HomeRow() end)

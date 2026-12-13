@@ -1,4 +1,4 @@
--- CBAS - Ini-Tracker (Lage > Inis): Welche Dungeon-Bosse habe ich HEUTE schon gelegt?
+-- CBAS Cockpit - Lorenhall Reals (frueher "Inis", Modul-ID bleibt "inis"): Welche Dungeon-Bosse habe ich HEUTE schon gelegt?
 -- Hintergrund (WoW Forever): Jeder Dungeon-Boss ab Stufe 55 (ausser Rare-Bossen) gibt einmal pro Tag
 -- "Angelaufene Lorenhall-Reals" (Tarnished Undermine Real), Cap 165. Wer jeden Boss einmal am Tag legt,
 -- sammelt am schnellsten. Mengen je Boss: Method.gg (WoW Forever, Stand Dez. 2026).
@@ -208,7 +208,7 @@ function IN.Learn(b, n)
     local old = IN.Value(b)
     t.reals[b.k] = { n = n, how = "gelernt", t = time() }
     if old ~= n then
-        ns.Print(string.format("Inis: %s gibt %s (selbst gesehen, vorher stand %s). Korrigiert.",
+        ns.Print(string.format("Lorenhall Reals: %s gibt %s (selbst gesehen, vorher stand %s). Korrigiert.",
             IN.Name(b), n == 0 and "keine Reals" or (n .. " Real" .. (n == 1 and "" or "s")), old and tostring(old) or "?"))
     end
     IN.Changed()
@@ -405,7 +405,7 @@ function IN.HomeRow()
     if type(lvl) ~= "number" or lvl < 55 then return nil end
     local Hx = ns.T.HEX
     local s = IN.Summary()
-    local r = { cat = "Inis", target = "inis" }
+    local r = { cat = "Reals", target = "inis" }
     local have = IN.Reals()
     local here = IN.HereZone()
     if have and have >= IN.CAP then
@@ -697,7 +697,7 @@ end
 
 ns.Suite:RegisterModule({
     id = "inis",
-    name = "Inis",
+    name = "Lorenhall Reals",
     parent = "home",
     desc = "Welche Dungeon-Bosse hast du heute schon gelegt? Jeder gibt einmal am Tag Lorenhall-Reals.",
     create = function(p) UI:Create(p) end,

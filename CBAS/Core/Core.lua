@@ -2,12 +2,12 @@
 local ADDON, ns = ...
 _G.CBAS = ns
 
-ns.VERSION = "2.64.0"
+ns.VERSION = "2.65.0"
 local PREFIX = "|cff33ccffCBAS|r: "
 
--- Lage (CBAS_Lage): jedes Modul meldet seine Zeilen hier an; fn() liefert { prio, state, cat, title, detail, target } oder nil
-ns.LAGE_ROWS = {}
-function ns.LageRow(fn) ns.LAGE_ROWS[#ns.LAGE_ROWS + 1] = fn end
+-- Cockpit (CBAS_Cockpit): Module melden hier ihre Hinweise an; fn() liefert { prio, state, cat, title, detail, target } oder nil
+ns.COCKPIT_ROWS = {}
+function ns.CockpitRow(fn) ns.COCKPIT_ROWS[#ns.COCKPIT_ROWS + 1] = fn end
 
 function ns.Print(...)
     print(PREFIX .. string.join(" ", tostringall(...)))

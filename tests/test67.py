@@ -23,7 +23,7 @@ def check(name, mods, cls='WARRIOR'):
     r("Fenster", 'UIParent._w=1920 UIParent._h=1080 SlashCmdList["CBAS"]("")')
     r("alle Ansichten", 'for _,m in ipairs(CBAS.Suite.modules) do CBAS.Suite:Select(m.id) end')
     r("Jaeger-Ansichten", 'for _,id in ipairs({"jaeger","jaegerlvl","jaegerguide","jaegergear","warri","tank","tankgear","fury","furygear"}) do if CBAS.Suite.byId and CBAS.Suite.byId[id] then CBAS.Suite:Select(id) end end')
-    r("Lage", 'CBAS.Suite:Select("home") if CBAS.Home and CBAS.Home.Refresh then CBAS.Home:Refresh() end')
+    r("Lage", 'CBAS.Suite:Select("home") if CBAS.Cockpit and CBAS.Cockpit.Refresh then CBAS.Cockpit:Refresh() end')
     for c in CMDS: r("/crap "+c, 'SlashCmdList["CBAS"](%r)'%c)
     r("Minimap-Menue", 'if CBAS.Standards and CBAS.Standards.ShowMenu then CBAS.Standards.ShowMenu(UIParent) end')
     r("Kompartment", 'CBAS_OnCompartmentClick(nil,"LeftButton") if CBAS_OnCompartmentEnter then CBAS_OnCompartmentEnter(nil, UIParent) end')
@@ -43,8 +43,8 @@ check("Jaeger ohne Warri", [m for m in MODULES if m!="CBAS_Warri"], "HUNTER")
 lua=check("alles", MODULES)
 print("Module:", lua.eval('(function() local t={} for _,m in ipairs(CBAS.MODULES) do t[#t+1]=m[1]..(CBAS[m[2]] and "+" or "-") end return table.concat(t," ") end)()'))
 # 2.63.0: Lage-Zeilen kommen von den Modulen, Minimap-Tooltip zeigt die Module, Skillung je Klasse
-n=lua.eval('#CBAS.LAGE_ROWS'); rows=lua.eval('(function() local t={} for _,r in ipairs(CBAS.Home.Collect()) do t[#t+1]=r.cat end return table.concat(t,",") end)()')
-print("Lage-Zeilen von Modulen:", n, "|", rows); assert n>=8, n
+n=lua.eval('#CBAS.COCKPIT_ROWS'); rows=lua.eval('(function() local t={} for _,r in ipairs(CBAS.Cockpit.Collect()) do t[#t+1]=r.cat end return table.concat(t,",") end)()')
+print("Lage-Zeilen von Modulen:", n, "|", rows); assert n>=5, n
 CMDS.extend(["leistung"])
 tip=lua.eval('(function() local t={} GameTooltip.AddLine=function(_,a) t[#t+1]=tostring(a) end GameTooltip.AddDoubleLine=function(_,a,b) t[#t+1]=tostring(a).."="..tostring(b) end CBAS_OnCompartmentEnter(nil, UIParent) return table.concat(t,"|") end)()')
 assert "Module (11 von 11 an)" in tip, tip

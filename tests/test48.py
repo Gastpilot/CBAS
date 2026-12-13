@@ -82,7 +82,7 @@ print("Lehrer gemerkt:", ev(HU+'.db().trained["Craphunt"]'))
 la.execute(HU+'.Dirty()')
 r=ev(HU+'.HomeRow()')
 print("Lage:", r.title, "|", r.detail, r.prio)
-print("Lage gesamt:", run('CBAS.Suite:Toggle("home")'), [x.cat for x in ev('CBAS.Home and CBAS.Home.Collect and CBAS.Home.Collect() or {}').values()] if ev('CBAS.Home') else "")
+print("Lage gesamt:", run('CBAS.Suite:Toggle("home")'), [x.cat for x in ev('CBAS.Cockpit and CBAS.Cockpit.Collect and CBAS.Cockpit.Collect() or {}').values()] if ev('CBAS.Cockpit') else "")
 # Uebersicht
 print("Ansicht:", run('CBAS.Suite:Toggle("jaeger")'), ev('CBAS.Suite.titleText:GetText()'))
 D=HU+'.Dash'

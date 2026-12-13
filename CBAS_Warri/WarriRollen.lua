@@ -153,5 +153,3 @@ TK.OnChanged(function()
     if TK.Dash and TK.Dash.panel and TK.Dash.panel:IsVisible() then TK.Dash:Refresh() end
 end)
 
--- Lage: Tank-Zeile (Verteidigung, Schmetterschlaege, Verzauberungen) oder Fury-Zeile
-ns.LageRow(function() return TK.HomeRow() or (TK.FuryHomeRow and TK.FuryHomeRow()) end)

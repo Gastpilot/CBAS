@@ -3,7 +3,7 @@
 ## Notes: Länderflaggen im Chat und CBAS-Infos in der Gruppensuche
 ## Notes-deDE: Länderflaggen im Chat und CBAS-Infos in der Gruppensuche
 ## Author: Craphunt
-## Version: 2.64.0
+## Version: 2.65.0
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## OptionalDeps: LFGForever

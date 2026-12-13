@@ -77,9 +77,9 @@ print("Art umschalten:", run('CBAS.Mage.UI.kindBtn._scripts.OnClick()'), ev(c+'.
 print("Preis ändern:", run('local e=CBAS.Mage.UI.edits[1] e:SetText("2,5") e._scripts.OnEnterPressed(e)'), ev(MG+'.db().portalPrice'))
 print("Seitenleiste:", sorted(la.eval('CBAS.Suite.tabs').keys()))
 # Lage
-print("Lage:", run('CBAS.Suite:Select("home") CBAS.Home:Refresh()'))
+print("Lage:", run('CBAS.Suite:Select("home") CBAS.Cockpit:Refresh()'))
 for i in range(1,8):
-    r=ev('CBAS.Home.rows[%d].r'%i)
+    r=ev('(CBAS.Cockpit.rows[%d] or {}).r'%i)
     if r: print("  ", r.prio, r.state, r.cat, "|", r.title)
 # Einstellungen
 print("Einstellungen Mage:", run('CBAS.Suite:Select("settings") CBAS.Settings.SelectCat("mage")'), ev('CBAS.Settings.panel.cat'))

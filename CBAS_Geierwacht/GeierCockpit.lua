@@ -1,4 +1,4 @@
--- CBAS Geierwacht: Zeile(n) fuer die Lage (CBAS_Lage). Ohne Lage-Modul passiert nichts.
+-- CBAS Geierwacht: Zeile(n) fuer das Cockpit (CBAS_Cockpit). Ohne Cockpit passiert nichts.
 local ADDON = ...
 local ns = _G.CBAS            -- Kern (CBAS) muss geladen sein: ## Dependencies
 local function Hx(k) return ns.T.HEX[k] end
@@ -76,5 +76,5 @@ local function CIHIRow()
     }
 end
 
-ns.LageRow(GroupRow)
-ns.LageRow(CIHIRow)
+ns.CockpitRow(GroupRow)
+ns.CockpitRow(CIHIRow)
