@@ -3,7 +3,7 @@ import sys; sys.path.insert(0,'tests')
 from lupa import LuaRuntime
 from toc import files, MODULES
 stub=open('/tmp/stub.lua').read(); mock=open('/tmp/uimock.lua').read()
-CMDS=["","lage","settings","gscout","flip","gewinn","wache","kisten","geier","cihi","check Krieger x","land","mage","warri","warri check","tank","fury","hud","jaeger","pvp","kurve","spieler","mini","export","inis","tracker","chars","module","layer","version","mem","hilfe"]
+CMDS=["","lage","settings","gscout","flip","gewinn","wache","kisten","geier","cihi","check Krieger x","land","mage","warri","warri check","tank","fury","hud","jaeger","pvp","mara","mara hud","mara luffa 8","mara weiter","mara fertig","kurve","spieler","mini","export","inis","tracker","chars","module","layer","version","mem","hilfe"]
 def boot(mods, cls='WARRIOR'):
     lua=LuaRuntime(unpack_returned_tuples=True)
     lua.execute('PNAME="Anna"'); lua.execute(stub); lua.execute(mock); lua.execute('CLS="%s"'%cls)

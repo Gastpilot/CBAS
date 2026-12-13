@@ -1,0 +1,14 @@
+<Bindings>
+    <Binding name="CBASMARA_NEXT" header="CBASMARA" category="ADDONS">
+        if CBAS_MaraNext then CBAS_MaraNext() end
+    </Binding>
+    <Binding name="CBASMARA_BACK" category="ADDONS">
+        if CBAS_MaraBack then CBAS_MaraBack() end
+    </Binding>
+    <Binding name="CBASMARA_EQUIP" category="ADDONS">
+        if CBAS_MaraEquip then CBAS_MaraEquip() end
+    </Binding>
+    <Binding name="CBASMARA_TOGGLE" category="ADDONS">
+        if CBAS_MaraToggle then CBAS_MaraToggle() end
+    </Binding>
+</Bindings>
