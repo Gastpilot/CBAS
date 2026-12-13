@@ -49,7 +49,7 @@ Ausführliche Anleitung: [CBAS/LIESMICH.txt](CBAS/LIESMICH.txt) · Alle Versione
 | Ordner | Inhalt |
 |---|---|
 | `CBAS/Core/` | Datenbank, Parser, Leistungswert, Austausch, Inspizieren, Layer, Version |
-| `CBAS/UI/` | Theme (Farben, Knöpfe, Schalter), Hauptfenster mit Seitenleiste, Einstellungen, Minimap-Knopf |
+| `CBAS/UI/` | Theme (Farben, Knöpfe, Schalter), Fenster je Modul (Reiter für Unteransichten, Modulliste am Minimap-Knopf), Einstellungen, Minimap-Knopf |
 | `CBAS/Core/Slash.lua` | alle `/crap`-Befehle, prüft, ob das Modul an ist |
 | `CBAS_*/` | die Module, je ein eigenes Addon mit eigener toc |
 | `CBAS/Flags/`, `CBAS/Media/` | Bilder (erzeugt mit `tools/make_flags.py`, `tools/make_unicorn.py`) |

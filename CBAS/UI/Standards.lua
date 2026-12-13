@@ -26,7 +26,7 @@ local function Tooltip(owner, anchor)
         end
     end
     GameTooltip:AddLine(" ")
-    GameTooltip:AddDoubleLine("Linksklick", "Fenster öffnen/schließen", 1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Linksklick", "Modulliste (Fenster öffnen)", 1, 0.82, 0, 1, 1, 1)
     GameTooltip:AddDoubleLine("Rechtsklick", "Optionen-Menü", 1, 0.82, 0, 1, 1, 1)
     GameTooltip:AddDoubleLine("Umschalt+Klick", "Flipper", 1, 0.82, 0, 1, 1, 1)
     if owner == STD.button then GameTooltip:AddDoubleLine("Ziehen", "Knopf verschieben", 1, 0.82, 0, 1, 1, 1) end
@@ -102,7 +102,7 @@ local function OnClick(button, owner)
     if IsShiftKeyDown() then S:Toggle("flipper")
     elseif button == "RightButton" then
         if owner then STD.ShowMenu(owner) else S:Toggle("settings") end
-    else S:Toggle() end
+    else S:Toggle(nil, owner) end
 end
 
 ---------------------------------------------------------------------------

@@ -3,7 +3,7 @@
 ## Notes: Startseite: was jetzt zählt (Gruppe, AH, Kunden, Klasse, PvP ...), dazu Tracker, Twinks und Inis (Lorenhall-Reals)
 ## Notes-deDE: Startseite: was jetzt zählt (Gruppe, AH, Kunden, Klasse, PvP ...), dazu Tracker, Twinks und Inis (Lorenhall-Reals)
 ## Author: Craphunt
-## Version: 2.63.0
+## Version: 2.64.0
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn

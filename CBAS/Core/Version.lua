@@ -44,16 +44,21 @@ end
 
 function V.UpdateBadge()
     local S = ns.Suite
-    if not (S and S.gear) then return end
-    if not S.gearBadge then
-        local b = S.gear:CreateTexture(nil, "OVERLAY")
-        b:SetSize(7, 7)
-        b:SetPoint("RIGHT", -12, 0)
-        b:SetColorTexture(0.33, 0.86, 0.47, 1)
-        S.gearBadge = b
+    if not (S and S.windows) then return end
+    -- gruener Punkt am Zahnrad jedes Fensters, wenn es eine neue Version gibt
+    for _, W in ipairs(S.windows) do
+        local g = W.gear
+        if g then
+            if not g.badge then
+                local b = g:CreateTexture(nil, "OVERLAY")
+                b:SetTexture("Interface\\COMMON\\Indicator-Green")
+                b:SetSize(10, 10)
+                b:SetPoint("TOPRIGHT", 3, 3)
+                g.badge = b
+            end
+            g.badge:SetShown(V.Latest() and true or false)
+        end
     end
-    S.gearBadge:SetShown(V.Latest() and true or false)
-    if ns.Standards then pcall(ns.Standards.UpdateMinimap) end
 end
 
 function V.Announce(force)
@@ -72,7 +77,7 @@ function V.Note(ver, from)
     s.newestVersion, s.newestFrom, s.newestT = ver, from, time()
     announced = false
     V.Announce()
-    if ns.Suite and ns.Suite.current == "settings" and V.UpdateSettings then V.UpdateSettings() end
+    if ns.Suite and ns.Suite.IsOpen and ns.Suite:IsOpen("settings") and V.UpdateSettings then V.UpdateSettings() end
 end
 
 local function CanSend()

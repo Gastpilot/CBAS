@@ -194,14 +194,14 @@ function Settings.WindowBlock(page, y)
     lbl:SetText("Zoom")
     local minus = T.Button(page, "–", 26, 22)
     minus:SetPoint("TOPLEFT", 120, y)
-    minus:SetScript("OnClick", function() Suite:SetFrameScale((Suite.frame:GetScale() or 1) - 0.1) end)
+    minus:SetScript("OnClick", function() Suite:SetFrameScale((ns.db.settings.frameScale or 1) - 0.1) end)
     local size = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     size:SetPoint("LEFT", minus, "RIGHT", 8, 0)
     size:SetWidth(46)
     p.sizeLbl = size
     local plus = T.Button(page, "+", 26, 22)
     plus:SetPoint("LEFT", size, "RIGHT", 8, 0)
-    plus:SetScript("OnClick", function() Suite:SetFrameScale((Suite.frame:GetScale() or 1) + 0.1) end)
+    plus:SetScript("OnClick", function() Suite:SetFrameScale((ns.db.settings.frameScale or 1) + 0.1) end)
     local reset = T.Button(page, "Position & Größe zurücksetzen", 210, 22, "quiet")
     reset:SetPoint("LEFT", plus, "RIGHT", 16, 0)
     reset:SetScript("OnClick", function() Suite:ResetPosition() end)
@@ -458,7 +458,7 @@ end
 
 local function UpdateSizeLabel(p)
     if p and rawget(p, "sizeLbl") and ns.Suite.frame then
-        rawget(p, "sizeLbl"):SetText(string.format("%d %%", math.floor((ns.Suite.frame:GetScale() or 1) * 100 + 0.5)))
+        rawget(p, "sizeLbl"):SetText(string.format("%d %%", math.floor((ns.db.settings.frameScale or 1) * 100 + 0.5)))
     end
     if p and rawget(p, "whLbl") and ns.Suite.frame then
         local f = ns.Suite.frame

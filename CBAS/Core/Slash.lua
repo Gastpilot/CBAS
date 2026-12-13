@@ -87,7 +87,7 @@ SlashCmdList["CBAS"] = function(msg)
         ns.Suite:Create()
         if pct then
             ns.Suite:SetFrameScale(pct / 100)
-            ns.Print(string.format("Fenstergröße: %d%%", math.floor(ns.Suite.frame:GetScale() * 100 + 0.5)))
+            ns.Print(string.format("Fenstergröße: %d%%", math.floor((ns.db.settings.frameScale or 1) * 100 + 0.5)))
         else
             ns.Print("Benutzung: /crap groesse 120  (60 bis 200 Prozent)")
         end

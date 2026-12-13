@@ -802,7 +802,7 @@ function UI:Create(parent)
     status:SetSpacing(2)
     self.status = status
 
-    self:Layout(ns.Suite:ContentSize())
+    self:Layout(ns.Suite:ContentSize("gscout"))
     f:Hide()
 end
 

@@ -30,5 +30,5 @@ cb:SetChecked(false) cb._scripts.OnClick(cb) assert(CBAS.db.settings.cihi.popup=
 print("Partner mit Leerzeichen:", run('local e=CBAS.Settings.panel.partnerEdit e:SetText("Fdtd Wächter, Bob Stein") e._scripts.OnEnterPressed(e)'), [x for x in la.eval('CBAS.Layer.Partners()').values()])
 print("Statistik:", la.eval('CBAS.Settings.panel.stats:GetText()'))
 print("Update-Zeile:", run('CBAS.db.settings.newestVersion="9.9.9" CBAS.db.settings.newestT=time() CBAS.Suite:Select("home")'), [la.eval('CBAS.Home.rows[%d].r and CBAS.Home.rows[%d].r.title'%(i,i)) for i in range(1,7)])
-print("Skin läuft:", run('CBAS.T.Skin(CBASFrame)'), run('local b=CBAS.T.Button(UIParent,"x",50,20,"primary") b:LockHighlight() b:UnlockHighlight() b:Disable()'))
+print("Skin läuft:", run('CBAS.T.Skin(CBAS.Suite.frame)'), run('local b=CBAS.T.Button(UIParent,"x",50,20,"primary") b:LockHighlight() b:UnlockHighlight() b:Disable()'))
 print("Zahnrad:", run('CBAS.Suite.gear:GetScript("OnClick")()'), la.eval('CBAS.Suite.current'))

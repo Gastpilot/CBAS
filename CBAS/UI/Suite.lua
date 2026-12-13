@@ -1,120 +1,158 @@
--- CBAS (Craphunts Blacklisted Addon Suite) - Hauptfenster
--- Aufbau: links Seitenleiste (Module + Unteransichten), oben Kopfzeile (Titel, Layer, Schliessen),
--- rechts der Inhaltsbereich des gewaehlten Moduls.
+-- CBAS (Craphunts Blacklisted Addon Suite) - Fenster
+-- Seit 2.64.0 hat jedes Modul sein eigenes Fenster (Lage, GScout, Geierwacht, Flipper, Mage, Warri, Jaeger,
+-- PvP, Leistung, Einstellungen). Oben die Kopfzeile (Symbol, Titel, Layer, Einstellungen, Schliessen),
+-- darunter die Unteransichten des Moduls als Reiter. Mehrere Fenster koennen gleichzeitig offen sein;
+-- jedes merkt sich Position und Groesse. Linksklick auf den Minimap-Knopf zeigt die Modulliste.
 -- Jedes Modul meldet sich mit ns.Suite:RegisterModule({ id, name, icon, desc, parent, create, onShow }) an.
 local ADDON, ns = ...
 
-local Suite = { modules = {}, panels = {}, tabs = {} }
+local Suite = { modules = {}, panels = {}, tabs = {}, win = {}, windows = {} }
 ns.Suite = Suite
 
 local WIDTH, HEIGHT = 860, 545   -- Inhaltsbereich je Modul (Module bauen ab y = -30)
-local SIDE = 176                 -- Breite der Seitenleiste
-local HEAD = 52                  -- Hoehe der Kopfzeile
-local PTOP = 32                  -- Oberkante der Inhaltsbereiche; ihr oberer Streifen (30 px) liegt unter der Kopfzeile
+local SIDE = 176                 -- Breite der Kategorie-Leiste in den Einstellungen (NavItem)
+local HEAD = 46                  -- Hoehe der Kopfzeile
+local TABH = 28                  -- Hoehe der Reiterzeile (nur bei Modulen mit Unteransichten)
 local unpack = unpack or table.unpack
 Suite.SIDE, Suite.HEAD = SIDE, HEAD
+local MIN_SCALE, MAX_SCALE = 0.6, 2.0
 
--- Ziehen an einer beliebigen Flaeche bewegt das ganze Suite-Fenster
-function Suite:MakeDraggable(region)
+-- Oberkante des Inhaltsbereichs: sein oberer Streifen (30 px) liegt unter Kopf/Reitern
+local function PTop(W) return (W.hasTabs and (HEAD + TABH) or HEAD) - 28 end
+function Suite:MinSize(W)
+    W = W or self.active
+    return WIDTH, (W and PTop(W) or 18) + HEIGHT
+end
+Suite.MINW, Suite.MINH = WIDTH, 18 + HEIGHT
+
+-- Fenster, zu dem eine Ansicht / ein Rahmen gehoert
+local function RootOf(id)
+    local m = Suite.byId and Suite.byId[id]
+    local n = 0
+    while m and m.parent and Suite.byId[m.parent] and n < 5 do m = Suite.byId[m.parent]; n = n + 1 end
+    return m and m.id or id
+end
+Suite.RootOf = RootOf
+local function WinOf(x)
+    if type(x) == "table" and x.frame then return x end
+    if type(x) == "string" then return Suite.win[RootOf(x)] end
+    return Suite.active
+end
+
+local function Cfg() return ns.db and ns.db.settings end
+
+---------------------------------------------------------------------------
+-- Verschieben, Position, Groesse, Zoom (je Fenster; Zoom gilt fuer alle)
+---------------------------------------------------------------------------
+-- Ziehen an einer Flaeche bewegt ihr Fenster
+function Suite:MakeDraggable(region, frame)
     region:EnableMouse(true)
     region:RegisterForDrag("LeftButton")
     region:SetScript("OnDragStart", function()
-        if Suite.frame then Suite.frame:StartMoving() end
+        local f = frame or rawget(region, "cbasWinFrame")
+        if f then f:StartMoving() end
     end)
     region:SetScript("OnDragStop", function()
-        if not Suite.frame then return end
-        Suite.frame:StopMovingOrSizing()
-        Suite:SavePosition()
+        local f = frame or rawget(region, "cbasWinFrame")
+        if not f then return end
+        f:StopMovingOrSizing()
+        Suite:SavePosition(rawget(f, "cbasW"))
     end)
 end
 
-function Suite:SavePosition()
-    if not ns.db or not self.frame then return end
-    local point, _, relPoint, x, y = self.frame:GetPoint(1)
-    if point then ns.db.settings.framePos = { point, relPoint, x, y } end
+function Suite:SavePosition(W)
+    W = WinOf(W)
+    local c = Cfg()
+    if not (c and W) then return end
+    local point, _, relPoint, x, y = W.frame:GetPoint(1)
+    c.winPos = c.winPos or {}
+    if point then c.winPos[W.root] = { point, relPoint, x, y } end
 end
 
-function Suite:RestorePosition()
-    local f = self.frame
-    if not f then return end
+function Suite:RestorePosition(W)
+    W = WinOf(W)
+    if not W then return end
+    local f = W.frame
     f:ClearAllPoints()
-    local p = ns.db and ns.db.settings.framePos
+    local c = Cfg()
+    local p = c and c.winPos and c.winPos[W.root]
     if p and p[1] then
         f:SetPoint(p[1], UIParent, p[2], p[3], p[4])
     else
-        f:SetPoint("CENTER")
+        -- leicht versetzt, damit neue Fenster nicht genau uebereinander liegen
+        local k = (W.index or 1) - 1
+        f:SetPoint("CENTER", UIParent, "CENTER", (k % 5) * 28 - 56, -(k % 5) * 24 + 48)
     end
 end
 
 function Suite:ResetPosition()
-    if ns.db then
-        ns.db.settings.framePos = nil
-        ns.db.settings.frameScale = nil
-        ns.db.settings.frameSize = nil
+    local c = Cfg()
+    if c then c.winPos, c.winSize, c.frameScale, c.framePos, c.frameSize = nil, nil, nil, nil, nil end
+    for _, W in ipairs(self.windows) do
+        W.frame:SetScale(1)
+        self:SetFrameSize(nil, nil, true, W)
+        self:RestorePosition(W)
     end
-    if self.frame then self.frame:SetScale(1); self:SetFrameSize(self.MINW, self.MINH) end
-    self:RestorePosition()
-    ns.Print("Fensterposition und -größe zurückgesetzt.")
+    self:Layout(true)
+    ns.Print("Position und Größe aller Fenster zurückgesetzt.")
 end
 
----------------------------------------------------------------------------
--- Fenstergroesse: das ganze Fenster wird skaliert (Schrift, Listen, Knoepfe wachsen mit)
----------------------------------------------------------------------------
-local MIN_SCALE, MAX_SCALE = 0.6, 2.0
-
--- Neue Groesse setzen, linke obere Ecke bleibt dabei stehen
+-- Zoom (Schrift, Knoepfe): gilt fuer alle Fenster, linke obere Ecke bleibt jeweils stehen
 function Suite:SetFrameScale(scale)
-    local f = self.frame
-    if not f then return end
     scale = math.max(MIN_SCALE, math.min(MAX_SCALE, scale))
-    local left, top = f:GetLeft(), f:GetTop()
-    local oldEff = f:GetEffectiveScale()
-    f:SetScale(scale)
-    if left and top and oldEff then
-        local newEff = f:GetEffectiveScale()
-        f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * oldEff / newEff, top * oldEff / newEff)
+    for _, W in ipairs(self.windows) do
+        local f = W.frame
+        local left, top = f:GetLeft(), f:GetTop()
+        local oldEff = f:GetEffectiveScale()
+        f:SetScale(scale)
+        if left and top and oldEff then
+            local newEff = f:GetEffectiveScale()
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * oldEff / newEff, top * oldEff / newEff)
+            self:SavePosition(W)
+        end
     end
-    if ns.db then ns.db.settings.frameScale = scale end
-    self:SavePosition()
+    local c = Cfg()
+    if c then c.frameScale = scale end
     if self.OnScaleChanged then self:OnScaleChanged(scale) end
 end
 
----------------------------------------------------------------------------
--- Freie Fenstergroesse (seit 2.38.0): Ziehen am Griff = mehr Platz (Breite/Hoehe),
--- die Inhaltsbereiche wachsen mit, jedes Modul bekommt onResize(panel, w, h).
--- Der Zoom (SetFrameScale) bleibt fuer Schrift/Gesamtgroesse in den Einstellungen.
----------------------------------------------------------------------------
-Suite.MINW, Suite.MINH = SIDE + WIDTH, PTOP + HEIGHT
-
-function Suite:MaxSize()
+function Suite:MaxSize(W)
+    W = WinOf(W)
     local sw = (UIParent and UIParent:GetWidth()) or 1920
     local sh = (UIParent and UIParent:GetHeight()) or 1080
-    local sc = (self.frame and self.frame:GetScale()) or 1
+    local sc = (W and W.frame:GetScale()) or 1
     if sc <= 0 then sc = 1 end
-    return math.max(self.MINW, math.floor(sw / sc - 20)), math.max(self.MINH, math.floor(sh / sc - 20))
+    local mw, mh = self:MinSize(W)
+    return math.max(mw, math.floor(sw / sc - 20)), math.max(mh, math.floor(sh / sc - 20))
 end
 
--- nutzbare Groesse eines Inhaltsbereichs (ohne Seitenleiste, ab Oberkante des Bereichs)
-function Suite:ContentSize()
-    local f = self.frame
-    if not f then return WIDTH, HEIGHT end
-    local fw = rawget(f, "_cbasW") or f:GetWidth() or self.MINW
-    local fh = rawget(f, "_cbasH") or f:GetHeight() or self.MINH
-    return math.max(WIDTH, fw - SIDE), math.max(HEIGHT, fh - PTOP)
+-- nutzbare Groesse des Inhaltsbereichs eines Fensters (ab Oberkante des Bereichs)
+function Suite:ContentSize(W)
+    W = WinOf(W)
+    if not W then return WIDTH, HEIGHT end
+    local f = W.frame
+    local mw, mh = self:MinSize(W)
+    local fw = rawget(f, "_cbasW") or mw
+    local fh = rawget(f, "_cbasH") or mh
+    return math.max(WIDTH, fw), math.max(HEIGHT, fh - PTop(W))
 end
 
-function Suite:SetFrameSize(w, h, quiet)
-    local f = self.frame
-    if not f then return end
-    local mw, mh = self:MaxSize()
-    w = math.floor(math.max(self.MINW, math.min(mw, w or self.MINW)) + 0.5)
-    h = math.floor(math.max(self.MINH, math.min(mh, h or self.MINH)) + 0.5)
+function Suite:SetFrameSize(w, h, quiet, W)
+    W = WinOf(W)
+    if not W then return end
+    local f = W.frame
+    local minw, minh = self:MinSize(W)
+    local mw, mh = self:MaxSize(W)
+    w = math.floor(math.max(minw, math.min(mw, w or minw)) + 0.5)
+    h = math.floor(math.max(minh, math.min(mh, h or minh)) + 0.5)
     rawset(f, "_cbasW", w)
     rawset(f, "_cbasH", h)
     f:SetSize(w, h)
-    if ns.db then
-        if w == self.MINW and h == self.MINH then ns.db.settings.frameSize = nil else ns.db.settings.frameSize = { w, h } end
+    local c = Cfg()
+    if c then
+        c.winSize = c.winSize or {}
+        if w == minw and h == minh then c.winSize[W.root] = nil else c.winSize[W.root] = { w, h } end
     end
     if not quiet then self:QueueLayout() end
 end
@@ -127,12 +165,14 @@ function Suite:QueueLayout()
     if C_Timer and C_Timer.After then ns.After("Suite", 0.05, go) else go() end
 end
 
--- aktuelle Ansicht an die Groesse anpassen (nur wenn sich etwas geaendert hat)
-function Suite:Layout(force)
-    if not self.frame then return end
-    local w, h = self:ContentSize()
-    self:LayoutNav()
-    local id = self.current
+-- Ansicht eines Fensters an seine Groesse anpassen (ohne W: alle offenen Fenster)
+function Suite:Layout(force, W)
+    if not W then
+        for _, w in ipairs(self.windows) do if w.frame:IsShown() then self:Layout(force, w) end end
+        return
+    end
+    local w, h = self:ContentSize(W)
+    local id = W.current
     local p = id and self.panels[id]
     local mod = self.byId and self.byId[id]
     if p and mod and (force or rawget(p, "_lw") ~= w or rawget(p, "_lh") ~= h) then
@@ -143,26 +183,28 @@ function Suite:Layout(force)
             if not ok and ns.debug then ns.Print("Layout " .. tostring(id) .. ": " .. tostring(err)) end
         else
             -- feste Kompositionen (Dashboards, eine Zeile je Ausruestungsplatz): auf den Platz zoomen, mittig
-            self:FitPanel(p, w, h)
+            self:FitPanel(p, w, h, W)
         end
     end
-    if self.OnSizeChanged then pcall(self.OnSizeChanged, self, w, h) end
+    if W == self.active and self.OnSizeChanged then pcall(self.OnSizeChanged, self, w, h) end
 end
 
 Suite.FIT_MAX = 1.6
-function Suite:FitPanel(p, w, h)
-    local f = self.frame
+function Suite:FitPanel(p, w, h, W)
+    W = W or WinOf(rawget(p, "cbasRoot"))
+    if not W then return end
     local k = math.min(w / WIDTH, h / HEIGHT, self.FIT_MAX)
     if k < 1 then k = 1 end
-    local x = SIDE + math.floor((w - WIDTH * k) / 2)
+    local x = math.floor((w - WIDTH * k) / 2)
     p:ClearAllPoints()
     p:SetScale(k)
     p:SetSize(WIDTH, HEIGHT)
-    p:SetPoint("TOPLEFT", f, "TOPLEFT", x / k, -PTOP / k)
+    p:SetPoint("TOPLEFT", W.frame, "TOPLEFT", x / k, -PTop(W) / k)
     rawset(p, "_fit", k)
 end
 
-function Suite:CreateResizeGrip(f)
+function Suite:CreateResizeGrip(W)
+    local f = W.frame
     local grip = CreateFrame("Button", nil, f)
     grip:SetSize(18, 18)
     grip:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -173,13 +215,13 @@ function Suite:CreateResizeGrip(f)
     grip:SetScript("OnEnter", function(b)
         GameTooltip:SetOwner(b, "ANCHOR_TOPLEFT")
         GameTooltip:SetText("Ziehen: Fenster breiter/höher – Listen und Bereiche wachsen mit", 1, 1, 1, 1, true)
-        GameTooltip:AddLine("Umschalt+Ziehen: alles zoomen (Schrift, Knöpfe)", 0.7, 0.7, 0.7, true)
+        GameTooltip:AddLine("Umschalt+Ziehen: alles zoomen (Schrift, Knöpfe, alle Fenster)", 0.7, 0.7, 0.7, true)
         GameTooltip:AddLine("Rechtsklick: Standardgröße", 0.7, 0.7, 0.7, true)
         GameTooltip:Show()
     end)
     grip:SetScript("OnLeave", GameTooltip_Hide)
     grip:RegisterForClicks("RightButtonUp")
-    grip:SetScript("OnClick", function() Suite:SetFrameSize(Suite.MINW, Suite.MINH) end)
+    grip:SetScript("OnClick", function() Suite:SetFrameSize(nil, nil, false, W) end)
     grip:SetScript("OnMouseDown", function(b, button)
         if button ~= "LeftButton" then return end
         local cx, cy = GetCursorPosition()
@@ -193,7 +235,6 @@ function Suite:CreateResizeGrip(f)
             if not d then return end
             local x, y = GetCursorPosition()
             if d.zoom then
-                -- altes Verhalten: Mittelwert aus Breite und Hoehe = Zoomfaktor
                 local fw = (d.w * d.eff + (x - d.cx)) / (d.w * d.eff)
                 local fh = (d.h * d.eff + (d.cy - y)) / (d.h * d.eff)
                 local ns2 = d.scale * (fw + fh) / 2
@@ -211,7 +252,7 @@ function Suite:CreateResizeGrip(f)
                             f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
                         end
                     end
-                    Suite:SetFrameSize(nw, nh)
+                    Suite:SetFrameSize(nw, nh, false, W)
                 end
             end
         end)
@@ -219,10 +260,11 @@ function Suite:CreateResizeGrip(f)
     grip:SetScript("OnMouseUp", function(b)
         b.drag = nil
         b:SetScript("OnUpdate", nil)
-        Suite:SavePosition()
-        Suite:Layout()
+        Suite:SavePosition(W)
+        Suite:Layout(false, W)
     end)
-    self.grip = grip
+    W.grip = grip
+    self.grip = self.grip or grip
 end
 
 -- hoechste Frame-Ebene unterhalb von f (damit Reiter sicher oben liegen)
@@ -264,6 +306,9 @@ local ICONS = {
 
 ---------------------------------------------------------------------------
 -- Seitenleiste
+
+---------------------------------------------------------------------------
+-- Listen-Eintraege (Einstellungen-Kategorien, Modulliste)
 ---------------------------------------------------------------------------
 local function NavPaint(b)
     local T = ns.T
@@ -328,176 +373,101 @@ end
 
 Suite.NavItem = NavItem
 
--- Klick auf einen Hauptpunkt (Aufklappmenue):
---   zu  -> aufklappen und die zuletzt benutzte Ansicht des Bereichs oeffnen
---   offen (man ist gerade in diesem Bereich) -> nur zuklappen, Ansicht bleibt
-function Suite:NavClick(id, hasSubs)
-    local mod = self.byId and self.byId[self.current]
-    local curGroup = (mod and mod.parent) or self.current
-    if hasSubs and self.navOpen == id and curGroup == id then
-        self.navOpen = false
-        self:LayoutNav(true)
-        return
-    end
-    self.navOpen = id
-    self:Select(self.lastSub and self.lastSub[id] or id)
-end
-
--- Seitenleiste nach verfuegbarer Hoehe setzen: bei wenig Platz kompakter, bei viel Platz luftiger
-function Suite:LayoutNav(force)
-    if not self.navSeq or not self.frame then return end
-    local h = rawget(self.frame, "_cbasH") or (PTOP + HEIGHT)
-    local open = self.navOpen
-    if not force and self.navH == h and self.navLaidOpen == open then return end
-    self.navH, self.navLaidOpen = h, open
-    -- Aufklappmenue (seit 2.38.2): Hauptpunkte stehen fest, Unterpunkte nur beim offenen Bereich
-    local nMain, nSub, nGap = 0, 0, 0
-    for _, e in ipairs(self.navSeq) do
-        local vis = e.kind == "main" or e.group == open
-        if e.kind == "main" then nMain = nMain + 1 elseif not vis then -- zugeklappt
-        elseif e.kind == "sub" then nSub = nSub + 1 else nGap = nGap + 1 end
-    end
-    local avail = h - 64 - 70
-    local MAINH, SUBH, GAP = 31, 24, 6
-    if nMain * MAINH + nSub * SUBH + nGap * GAP > avail then MAINH, SUBH, GAP = 28, 20, 3 end
-    self.navCompact = MAINH < 31
-    local y = -64
-    for _, e in ipairs(self.navSeq) do
-        local vis = e.kind == "main" or e.group == open
-        if e.b then e.b:SetShown(vis) end
-        if e.kind == "main" and e.b.chev then
-            e.b.chev:SetText(e.b.hasSubs and (e.group == open and "–" or "+") or "")
-        end
-        if not vis then
-            -- zugeklappt: nichts
-        elseif e.kind == "gap" then
-            y = y - GAP
-        else
-            local hh = e.kind == "main" and MAINH or SUBH
-            e.b:ClearAllPoints()
-            e.b:SetPoint("TOPLEFT", 8, y)
-            e.b:SetHeight(e.kind == "main" and math.min(30, MAINH - 1) or SUBH)
-            y = y - hh
-        end
-    end
-end
-
-function Suite:BuildSidebar(f)
+---------------------------------------------------------------------------
+-- Reiter (Unteransichten) oben im Fenster
+---------------------------------------------------------------------------
+local function TabPaint(b)
     local T = ns.T
-    local side = CreateFrame("Frame", nil, f)
-    side:SetPoint("TOPLEFT", 0, 0)
-    side:SetPoint("BOTTOMLEFT", 0, 0)
-    side:SetWidth(SIDE)
-    self:MakeDraggable(side)
-    self.side = side
-    local bg = side:CreateTexture(nil, "BACKGROUND", nil, -5)
+    local on, hover = b.active, b.hover
+    b.line:SetShown(on and true or false)
+    b.bg:SetVertexColor(1, 1, 1, on and 0.07 or (hover and 0.04 or 0))
+    local c = (on or hover) and T.C.text or T.C.dim
+    b.label:SetTextColor(c[1], c[2], c[3])
+end
+local function TabButton(parent, text)
+    local T = ns.T
+    local b = CreateFrame("Button", nil, parent)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture(T.WHITE)
     bg:SetAllPoints()
-    bg:SetVertexColor(unpack(T.C.side))
-    local sep = side:CreateTexture(nil, "BORDER")
-    sep:SetTexture(T.WHITE)
-    sep:SetVertexColor(unpack(T.C.line))
-    sep:SetWidth(1)
-    sep:SetPoint("TOPRIGHT")
-    sep:SetPoint("BOTTOMRIGHT")
-
-    -- Marke: Einhorn + CBAS + Version
-    local logo = side:CreateTexture(nil, "ARTWORK")
-    logo:SetSize(30, 30)
-    logo:SetPoint("TOPLEFT", 14, -11)
-    logo:SetTexture("Interface\\AddOns\\" .. ADDON .. "\\Media\\Unicorn")
-    local name = side:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    name:SetPoint("TOPLEFT", logo, "TOPRIGHT", 9, -1)
-    name:SetText("CBAS")
-    name:SetTextColor(1, 1, 1)
-    local ver = side:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    ver:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -2)
-    ver:SetText("Version " .. (ns.VERSION or ""))
-    ver:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
-    local brand = CreateFrame("Frame", nil, side)
-    brand:SetPoint("TOPLEFT", 6, -6)
-    brand:SetSize(SIDE - 12, 40)
-    self:MakeDraggable(brand)
-    brand:HookScript("OnEnter", function(b)
-        GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Craphunts Blacklisted Addon Suite", 1, 1, 1)
-        GameTooltip:AddLine("Ziehen: Fenster verschieben  ·  Esc: schließen", T.C.dim[1], T.C.dim[2], T.C.dim[3])
-        GameTooltip:Show()
-    end)
-    brand:HookScript("OnLeave", GameTooltip_Hide)
-
-    -- Module mit eingerueckten Unteransichten
-    local subsOf = {}
-    for _, mod in ipairs(self.modules) do
-        if mod.parent and self.byId[mod.parent] then
-            subsOf[mod.parent] = subsOf[mod.parent] or {}
-            table.insert(subsOf[mod.parent], mod)
-        end
-    end
-    self.subBtns = {}
-    self.navSeq = {}
-    for _, mod in ipairs(self.modules) do
-        if not mod.parent and mod.id ~= "settings" then
-            local b = NavItem(side, mod.name, mod.icon or ICONS[mod.id])
-            b:SetScript("OnClick", function() Suite:NavClick(mod.id, b.hasSubs) end)
-            b.id = mod.id
-            self.tabs[mod.id] = b
-            table.insert(self.navSeq, { b = b, kind = "main", group = mod.id })
-            local subs = subsOf[mod.id]
-            if subs then
-                -- Zeichen rechts: + = aufklappbar, – = offen
-                local chev = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-                chev:SetPoint("RIGHT", -10, 0)
-                b.chev, b.hasSubs = chev, true
-                b.label:SetPoint("RIGHT", -24, 0)
-                local list = {}
-                self.subBtns[mod.id] = list
-                local b0 = NavItem(side, mod.subName or mod.name, nil, true)
-                b0:SetScript("OnClick", function() Suite:Select(mod.id) end)
-                b0.id = mod.id
-                list[1] = b0
-                table.insert(self.navSeq, { b = b0, kind = "sub", group = mod.id })
-                for _, sm in ipairs(subs) do
-                    local sb = NavItem(side, sm.name, nil, true)
-                    sb:SetScript("OnClick", function() Suite:Select(sm.id) end)
-                    sb.id = sm.id
-                    list[#list + 1] = sb
-                    table.insert(self.navSeq, { b = sb, kind = "sub", group = mod.id })
-                end
-                table.insert(self.navSeq, { kind = "gap", group = mod.id })
-            end
-        end
-    end
-    self.navH = nil
-    self:LayoutNav()
-
-    -- unten: Einstellungen (+ gruener Punkt bei neuer Version)
-    local gear = NavItem(side, "Einstellungen", ICONS.settings)
-    gear:SetPoint("BOTTOMLEFT", 8, 12)
-    gear:SetScript("OnClick", function()
-        if Suite.current == "settings" then Suite:Select(Suite.beforeSettings) else Suite:Select("settings") end
-    end)
-    gear.id = "settings"
-    self.gear = gear
-    local hint = side:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("BOTTOMLEFT", gear, "TOPLEFT", 12, 8)
-    hint:SetPoint("RIGHT", side, "RIGHT", -10, 0)
-    hint:SetJustifyH("LEFT")
-    hint:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3], 0.7)
-    hint:SetText("/crap help · alle Befehle")
+    b.bg = bg
+    local line = b:CreateTexture(nil, "ARTWORK")
+    line:SetTexture(T.WHITE)
+    line:SetVertexColor(T.C.accent[1], T.C.accent[2], T.C.accent[3], 1)
+    line:SetHeight(2)
+    line:SetPoint("BOTTOMLEFT", 0, 0)
+    line:SetPoint("BOTTOMRIGHT", 0, 0)
+    b.line = line
+    local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetPoint("CENTER", 0, 1)
+    fs:SetText(text)
+    b.label = fs
+    local tw = fs.GetStringWidth and fs:GetStringWidth() or 0
+    if type(tw) ~= "number" or tw <= 0 then tw = #text * 6 end
+    b:SetSize(math.max(64, math.floor(tw + 24)), TABH - 2)
+    b.SetText = function(s, t) s.label:SetText(t) end
+    b.GetText = function(s) return s.label:GetText() end
+    b:SetScript("OnEnter", function(s) s.hover = true; TabPaint(s) end)
+    b:SetScript("OnLeave", function(s) s.hover = false; TabPaint(s) end)
+    b.LockHighlight = function(s) s.active = true; TabPaint(s) end
+    b.UnlockHighlight = function(s) s.active = false; TabPaint(s) end
+    TabPaint(b)
+    return b
 end
 
 ---------------------------------------------------------------------------
--- Kopfzeile: Titel + Beschreibung, Layer-Anzeige, Schliessen
+-- Kopfzeile eines Fensters: Symbol, Titel + Beschreibung, Layer, Einstellungen, Schliessen
 ---------------------------------------------------------------------------
-function Suite:BuildHeader(f)
+local function LayerTip(b)
+    GameTooltip:SetOwner(b, "ANCHOR_BOTTOMLEFT")
+    GameTooltip:AddLine("Layer & Welt", 1, 0.82, 0)
+    local L = ns.Layer
+    GameTooltip:AddLine("Welt: " .. L.World(), 1, 1, 1)
+    if L.cur then
+        GameTooltip:AddLine(string.format("Layer %s in %s (ID %s)", (L.Label(L.cur)), L.cur.zone, L.cur.key), 1, 1, 1)
+    else
+        GameTooltip:AddLine("Layer erscheint, sobald du einen NPC anvisierst oder mit der Maus berührst.", 0.8, 0.8, 0.8, true)
+    end
+    GameTooltip:AddLine("/who und Scans sehen nur Spieler auf deinem Layer.", 0.6, 0.6, 0.6, true)
+    local lines = L:PeerLines()
+    GameTooltip:AddLine(" ")
+    if #lines > 0 then
+        GameTooltip:AddLine("Layer-Partner", 1, 0.82, 0)
+        for _, x in ipairs(lines) do GameTooltip:AddLine(x, 1, 1, 1, true) end
+    else
+        GameTooltip:AddLine("Layer-Partner eintragen: Einstellungen > Layer oder /crap partner add <Name>", 0.6, 0.6, 0.6, true)
+    end
+    GameTooltip:Show()
+end
+
+local function IconButton(parent, tex, tip, onClick)
     local T = ns.T
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(22, 22)
+    local t = b:CreateTexture(nil, "ARTWORK")
+    t:SetTexture(tex)
+    t:SetAllPoints()
+    t:SetVertexColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
+    b.tex = t
+    b:SetScript("OnEnter", function(s)
+        t:SetVertexColor(1, 1, 1)
+        if tip then GameTooltip:SetOwner(s, "ANCHOR_BOTTOM"); GameTooltip:SetText(tip, 1, 1, 1); GameTooltip:Show() end
+    end)
+    b:SetScript("OnLeave", function() t:SetVertexColor(T.C.dim[1], T.C.dim[2], T.C.dim[3]); GameTooltip_Hide() end)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+function Suite:BuildHeader(W)
+    local T = ns.T
+    local f = W.frame
+    local mod = W.mod
     local head = CreateFrame("Frame", nil, f)
-    head:SetPoint("TOPLEFT", SIDE, 0)
+    head:SetPoint("TOPLEFT", 0, 0)
     head:SetPoint("TOPRIGHT", 0, 0)
-    head:SetHeight(HEAD)
-    self:MakeDraggable(head)
-    self.head = head
+    head:SetHeight(HEAD + (W.hasTabs and TABH or 0))
+    self:MakeDraggable(head, f)
+    W.head = head
     local bg = head:CreateTexture(nil, "BACKGROUND", nil, -5)
     bg:SetTexture(T.WHITE)
     bg:SetAllPoints()
@@ -509,78 +479,84 @@ function Suite:BuildHeader(f)
     line:SetPoint("BOTTOMLEFT")
     line:SetPoint("BOTTOMRIGHT")
 
+    local icon = head:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(26, 26)
+    icon:SetPoint("TOPLEFT", 12, -10)
+    icon:SetTexture(mod.icon or ICONS[mod.id] or ("Interface\\AddOns\\" .. ADDON .. "\\Media\\Unicorn"))
+    if mod.icon or ICONS[mod.id] then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     local title = head:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 20, -10)
+    title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, 1)
     title:SetTextColor(1, 1, 1)
-    self.titleText = title
+    W.title = title
     local desc = head:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     desc:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
     desc:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
-    self.descText = desc
+    W.desc = desc
 
-    local close = CreateFrame("Button", nil, head)
-    close:SetSize(24, 24)
-    close:SetPoint("TOPRIGHT", -12, -13)
-    local ct = close:CreateTexture(nil, "ARTWORK")
-    ct:SetTexture("Interface\\Buttons\\UI-StopButton")
-    ct:SetAllPoints()
-    ct:SetVertexColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
-    close:SetScript("OnEnter", function() ct:SetVertexColor(1, 1, 1) end)
-    close:SetScript("OnLeave", function() ct:SetVertexColor(T.C.dim[1], T.C.dim[2], T.C.dim[3]) end)
-    close:SetScript("OnClick", function() f:Hide() end)
-    self.closeBtn = close
+    local close = IconButton(head, "Interface\\Buttons\\UI-StopButton", nil, function() f:Hide() end)
+    close:SetPoint("TOPRIGHT", -12, -12)
+    W.closeBtn = close
+    local gear
+    if mod.id ~= "settings" then
+        gear = IconButton(head, "Interface\\Icons\\INV_Misc_Gear_01", "Einstellungen", function()
+            local sw = Suite.win.settings
+            if sw and sw.frame:IsShown() then sw.frame:Hide() else Suite:Select("settings") end
+        end)
+        gear.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        gear:SetPoint("RIGHT", close, "LEFT", -8, 0)
+        W.gear = gear
+    end
 
-    -- Layer-Anzeige (in allen Ansichten sichtbar)
+    -- Layer-Anzeige
     local lh = CreateFrame("Frame", nil, head)
-    lh:SetPoint("RIGHT", close, "LEFT", -14, 0)
-    lh:SetSize(360, 22)
+    lh:SetPoint("RIGHT", gear or close, "LEFT", -12, 0)
+    lh:SetSize(340, 22)
     lh:EnableMouse(true)
     local lt = lh:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     lt:SetAllPoints()
     lt:SetJustifyH("RIGHT")
-    self.layerText = lt
-    lh:SetScript("OnEnter", function(b)
-        GameTooltip:SetOwner(b, "ANCHOR_BOTTOMLEFT")
-        GameTooltip:AddLine("Layer & Welt", 1, 0.82, 0)
-        local L = ns.Layer
-        GameTooltip:AddLine("Welt: " .. L.World(), 1, 1, 1)
-        if L.cur then
-            GameTooltip:AddLine(string.format("Layer %s in %s (ID %s)", (L.Label(L.cur)), L.cur.zone, L.cur.key), 1, 1, 1)
-        else
-            GameTooltip:AddLine("Layer erscheint, sobald du einen NPC anvisierst oder mit der Maus berührst.", 0.8, 0.8, 0.8, true)
-        end
-        GameTooltip:AddLine("/who und Scans sehen nur Spieler auf deinem Layer.", 0.6, 0.6, 0.6, true)
-        local lines = L:PeerLines()
-        if #lines > 0 then
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Layer-Partner", 1, 0.82, 0)
-            for _, x in ipairs(lines) do GameTooltip:AddLine(x, 1, 1, 1, true) end
-        else
-            GameTooltip:AddLine(" ")
-            GameTooltip:AddLine("Layer-Partner eintragen: Einstellungen > Layer oder /crap partner add <Name>", 0.6, 0.6, 0.6, true)
-        end
-        GameTooltip:Show()
-    end)
+    W.layerText = lt
+    lh:SetScript("OnEnter", LayerTip)
     lh:SetScript("OnLeave", GameTooltip_Hide)
+
+    -- Reiter der Unteransichten
+    W.tabBtns = {}
+    if W.hasTabs then
+        local x = 12
+        for _, m in ipairs(W.views) do
+            local b = TabButton(head, (m == mod) and (m.subName or m.name) or m.name)
+            b:SetPoint("BOTTOMLEFT", x, 1)
+            b:SetScript("OnClick", function() Suite:Select(m.id) end)
+            b.id = m.id
+            x = x + b:GetWidth() + 2
+            W.tabBtns[#W.tabBtns + 1] = b
+        end
+    end
 end
 
-function Suite:Create()
-    if self.frame then return end
+---------------------------------------------------------------------------
+-- Fenster anlegen
+---------------------------------------------------------------------------
+function Suite:BuildWindow(mod, views, index)
     local T = ns.T
-    local f = CreateFrame("Frame", "CBASFrame", UIParent)
-    self.frame = f
-    f:SetSize(SIDE + WIDTH, PTOP + HEIGHT)
+    local W = { root = mod.id, mod = mod, views = views, index = index, hasTabs = #views > 1 }
+    local name = "CBASWin_" .. mod.id
+    local f = CreateFrame("Frame", name, UIParent)
+    W.frame = f
+    f.cbasW = W
     if f.SetResizable then pcall(f.SetResizable, f, true) end
     f:SetFrameStrata("HIGH")
+    if f.SetToplevel then f:SetToplevel(true) end
     f:SetMovable(true)
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
-    self:MakeDraggable(f)
-    f:SetScale(math.max(MIN_SCALE, math.min(MAX_SCALE, (ns.db and ns.db.settings.frameScale) or 1)))
-    local fs = ns.db and ns.db.settings.frameSize
-    self:SetFrameSize(fs and fs[1] or self.MINW, fs and fs[2] or self.MINH, true)
-    self:RestorePosition()
-    tinsert(UISpecialFrames, "CBASFrame")
+    self:MakeDraggable(f, f)
+    local c = Cfg()
+    f:SetScale(math.max(MIN_SCALE, math.min(MAX_SCALE, (c and c.frameScale) or 1)))
+    local ws = c and c.winSize and c.winSize[mod.id]
+    self:SetFrameSize(ws and ws[1], ws and ws[2], true, W)
+    self:RestorePosition(W)
+    tinsert(UISpecialFrames, name)
     -- Flaeche, feiner Rand, weicher Schatten
     T.Box(f, T.C.bg, { 1, 1, 1, 0.10 })
     local sh = f:CreateTexture(nil, "BACKGROUND", nil, -8)
@@ -594,12 +570,61 @@ function Suite:Create()
     sh2:SetPoint("TOPLEFT", -9, 9)
     sh2:SetPoint("BOTTOMRIGHT", 9, -9)
 
+    -- Inhaltsbereiche: oberer Streifen ragt unter die Kopfzeile und bleibt klickfrei
+    for _, m in ipairs(views) do
+        local p = CreateFrame("Frame", nil, f)
+        p:SetPoint("TOPLEFT", 0, -PTop(W))
+        p:SetPoint("BOTTOMRIGHT", 0, 0)
+        p.cbasRoot = mod.id
+        self:MakeDraggable(p, f)
+        if p.SetHitRectInsets then p:SetHitRectInsets(0, 0, 30, 0) end
+        p:Hide()
+        self.panels[m.id] = p
+        -- Laufendes (OnUpdate) und Ereignisse jeder Ansicht messen (seit 2.49.0)
+        ns.TimeFrame(p, "Ansicht " .. (m.name or m.id))
+        m.create(p)
+        if T.Skin then pcall(T.Skin, p) end
+        local old = p:GetScript("OnShow")
+        p:SetScript("OnShow", function(s, ...)
+            if old then old(s, ...) end
+            pcall(T.Skin, s)
+        end)
+    end
+
+    self:BuildHeader(W)
+    self:CreateResizeGrip(W)
+    -- Kopf ueber die Inhaltsbereiche legen
+    local top = self:HighestLevel(f) + 5
+    W.head:SetFrameLevel(top)
+    local function raise(fr, lv)
+        for _, ch in ipairs({ fr:GetChildren() }) do ch:SetFrameLevel(lv); raise(ch, lv + 1) end
+    end
+    raise(W.head, top + 1)
+    W.grip:SetFrameLevel(top + 4)
+
+    f:HookScript("OnSizeChanged", function() Suite:QueueLayout() end)
+    f:HookScript("OnShow", function() Suite.active = W; Suite.frame = f; pcall(Suite.UpdateHeader, Suite) end)
+    f:HookScript("OnHide", function()
+        W.revealed = nil
+        if Suite.reveal and Suite.reveal.W == W then pcall(Suite.RevealStop, Suite) end
+        if Suite.ListRefresh then pcall(Suite.ListRefresh, Suite) end
+    end)
+    if f.HookScript then f:HookScript("OnMouseDown", function() Suite.active = W; Suite.frame = f end) end
+    f:Hide()
+    self.win[mod.id] = W
+    self.windows[#self.windows + 1] = W
+    return W
+end
+
+function Suite:Create()
+    if self.created then return end
+    self.created = true
     -- Einstellungen immer zuletzt
     if not self.settingsAdded then
         self.settingsAdded = true
         self:RegisterSettings()
     end
-    -- feste Reihenfolge der Hauptreiter (seit 2.61.0 melden sich Module aus eigenen Addons an)
+    -- feste Reihenfolge der Fenster (Module melden sich aus eigenen Addons an)
     local RANK = { home = 1, gscout = 2, geier = 3, flipper = 4, mage = 5, warri = 6, jaeger = 7, pvp = 8, perf = 9, settings = 99 }
     local idx, byId0 = {}, {}
     for i, m in ipairs(self.modules) do idx[m] = i; byId0[m.id] = m end
@@ -611,127 +636,94 @@ function Suite:Create()
     end)
     self.byId = {}
     for _, mod in ipairs(self.modules) do self.byId[mod.id] = mod end
-
-    -- Inhaltsbereiche: oberer Streifen ragt in die Kopfzeile und bleibt klickfrei
+    -- ein Fenster je Hauptmodul, die Unteransichten (auch tiefere) als Reiter
+    local views = {}
     for _, mod in ipairs(self.modules) do
-        local p = CreateFrame("Frame", nil, f)
-        -- Bereich fuellt den Platz rechts der Seitenleiste; waechst mit dem Fenster
-        p:SetPoint("TOPLEFT", SIDE, -PTOP)
-        p:SetPoint("BOTTOMRIGHT", 0, 0)
-        self:MakeDraggable(p)
-        if p.SetHitRectInsets then p:SetHitRectInsets(0, 0, 30, 0) end
-        p:Hide()
-        self.panels[mod.id] = p
-        -- Laufendes (OnUpdate) und Ereignisse jeder Ansicht messen (seit 2.49.0)
-        ns.TimeFrame(p, "Ansicht " .. (mod.name or mod.id))
-        mod.create(p)
-        if T.Skin then pcall(T.Skin, p) end
-        -- spaeter erzeugte Elemente (Listenzeilen, Menues) beim Anzeigen nachziehen
-        local old = p:GetScript("OnShow")
-        p:SetScript("OnShow", function(s, ...)
-            if old then old(s, ...) end
-            pcall(T.Skin, s)
-        end)
+        local r = root(mod)
+        views[r.id] = views[r.id] or {}
+        if mod ~= r then table.insert(views[r.id], mod) end
     end
-
-    self:BuildSidebar(f)
-    self:BuildHeader(f)
-    self:CreateResizeGrip(f)
+    local n = 0
+    for _, mod in ipairs(self.modules) do
+        if root(mod) == mod then
+            n = n + 1
+            local list = { mod }
+            for _, v in ipairs(views[mod.id] or {}) do list[#list + 1] = v end
+            self:BuildWindow(mod, list, n)
+            local Wn = self.win[mod.id]
+            -- Hauptpunkt (Modulliste) und Unteransichten (Reiter) wie frueher abrufbar
+            self.tabs[mod.id] = Wn.listBtn or { id = mod.id, GetScript = function() return function() Suite:ToggleWindow(mod.id) end end }
+            if #Wn.tabBtns > 0 then self.subBtns = self.subBtns or {}; self.subBtns[mod.id] = Wn.tabBtns end
+        end
+    end
     if ns.Version then ns.Version.UpdateBadge() end
-
-    -- Seitenleiste und Kopf ueber die Inhaltsbereiche legen
-    local top = self:HighestLevel(f) + 5
-    self.side:SetFrameLevel(top)
-    self.head:SetFrameLevel(top)
-    local function raise(fr, lv)
-        for _, c in ipairs({ fr:GetChildren() }) do c:SetFrameLevel(lv); raise(c, lv + 1) end
-    end
-    raise(self.side, top + 1)
-    raise(self.head, top + 1)
-    if self.grip then self.grip:SetFrameLevel(top + 4) end
-
     self:UpdateHeader()
     if C_Timer.NewTicker then ns.NewTicker("Suite", 3, function() if ns.off then return end pcall(Suite.UpdateHeader, Suite) end) end
-    f:HookScript("OnSizeChanged", function() Suite:QueueLayout() end)
-    -- beim Oeffnen die Seitenleiste immer frisch setzen (nichts vom alten Zustand stehen lassen)
-    f:HookScript("OnShow", function() pcall(Suite.LayoutNav, Suite, true) end)
-    f:HookScript("OnHide", function() Suite.revealedOpen = nil; pcall(Suite.RevealStop, Suite) end)
-
-    local last = ns.db and ns.db.settings.lastTab
-    self:Select((last and self.panels[last]) and last or "home")
-    f:Hide()
 end
 
 function Suite:UpdateHeader()
-    if not self.layerText or not ns.Layer then return end
-    if self.frame and not self.frame:IsShown() then return end
-    self.layerText:SetText(ns.Layer:HeaderText() .. "  |cff8f949f· " .. ns.Layer.World() .. "|r")
+    if not ns.Layer then return end
+    local txt
+    for _, W in ipairs(self.windows) do
+        if W.layerText and W.frame:IsShown() then
+            txt = txt or (ns.Layer:HeaderText() .. "  |cff8f949f· " .. ns.Layer.World() .. "|r")
+            W.layerText:SetText(txt)
+        end
+    end
 end
 
 local function FirstModule(self)
     for _, m in ipairs(self.modules) do if m.id ~= "settings" then return m.id end end
 end
 
+-- Ansicht waehlen: oeffnet ihr Fenster und zeigt die Ansicht darin
 function Suite:Select(id)
+    self:Create()
     if not self.panels[id] then id = (self.panels.home and "home") or FirstModule(self) end
     if not id then return end
+    local W = WinOf(id)
+    if not W then return end
     if id ~= "settings" then self.beforeSettings = id end
+    local wasShown = W.frame:IsShown()
+    W.frame:Show()
+    if W.frame.Raise then W.frame:Raise() end
+    self.active, self.frame = W, W.frame
     self.current = id
-    if ns.db then ns.db.settings.lastTab = id end
-    local mod = self.byId and self.byId[id]
-    local tabId = (mod and mod.parent) or id
-    self.lastSub = self.lastSub or {}
-    if self.subBtns and self.subBtns[tabId] then self.lastSub[tabId] = id end
-    for mid, p in pairs(self.panels) do p:SetShown(mid == id) end
-    -- Seitenleiste: Gruppe markiert, wenn sie keine Unteransichten hat; sonst die Unteransicht
-    for mid, b in pairs(self.tabs) do
-        local hasSubs = self.subBtns and self.subBtns[mid]
-        if mid == tabId and not hasSubs then b:LockHighlight() else b:UnlockHighlight() end
-        if b.label and mid == tabId and hasSubs then b.label:SetTextColor(1, 1, 1) end
-    end
-    for pid, list in pairs(self.subBtns or {}) do
-        for _, b in ipairs(list) do
-            if b.id == id then b:LockHighlight() else b:UnlockHighlight() end
-        end
-    end
-    -- Aufklappmenue: Bereich der gewaehlten Ansicht oeffnen, alle anderen zu
-    if id ~= "settings" then self.navOpen = tabId end
-    self:LayoutNav()
-    if self.gear then
-        if id == "settings" then self.gear:LockHighlight() else self.gear:UnlockHighlight() end
-    end
+    W.current = id
+    local c = Cfg()
+    if c then c.lastTab = id; c.lastSub = c.lastSub or {}; c.lastSub[W.root] = id end
+    local mod = self.byId[id]
+    for _, m in ipairs(W.views) do self.panels[m.id]:SetShown(m.id == id) end
+    for _, b in ipairs(W.tabBtns) do if b.id == id then b:LockHighlight() else b:UnlockHighlight() end end
     -- Kopfzeile
-    if self.titleText then
-        local parent = mod and mod.parent and self.byId[mod.parent]
-        local name = mod and mod.name or id
-        if parent then
-            self.titleText:SetText(parent.name .. "  |cff8f949f›|r  " .. name)
-        elseif self.subBtns and self.subBtns[id] then
-            self.titleText:SetText(name .. "  |cff8f949f›|r  " .. (mod.subName or name))
-        else
-            self.titleText:SetText(name)
-        end
-        self.descText:SetText((mod and mod.desc) or DESC[id] or "")
+    local name = mod and mod.name or id
+    -- Kurzwege auf das aktive Fenster (Einstellungen, Version, Tests)
+    self.titleText, self.descText, self.layerText, self.gear, self.grip = W.title, W.desc, W.layerText, W.gear or self.gear, W.grip
+    if mod and mod.parent then
+        W.title:SetText(W.mod.name .. "  |cff8f949f›|r  " .. name)
+    else
+        W.title:SetText(name)
     end
+    W.desc:SetText((mod and mod.desc) or DESC[id] or "")
+    self:UpdateHeader()
     -- erst an die aktuelle Groesse anpassen, dann Inhalte zeichnen
-    self:Layout()
-    for _, m in ipairs(self.modules) do
-        if m.id == id and m.onShow then
-            local t0 = debugprofilestop and debugprofilestop()
-            m.onShow(self.panels[id])
-            if t0 and ns.PerfRecord then ns.PerfRecord("Ansicht " .. (m.name or m.id), "Öffnen", debugprofilestop() - t0) end
-        end
+    self:Layout(false, W)
+    if mod and mod.onShow then
+        local t0 = debugprofilestop and debugprofilestop()
+        mod.onShow(self.panels[id])
+        if t0 and ns.PerfRecord then ns.PerfRecord("Ansicht " .. (mod.name or mod.id), "Öffnen", debugprofilestop() - t0) end
     end
     -- neue Ansicht (oder Fenster frisch geoeffnet): gestaffelt einblenden
-    local fresh = self.frame and self.frame:IsShown() and (self.revealedId ~= id or not self.revealedOpen)
+    local fresh = (W.revealed ~= id) or not wasShown
     self:RevealStop()
     if fresh then
-        self.revealedId, self.revealedOpen = id, true
+        W.revealed = id
         pcall(self.Reveal, self, self.panels[id])
+        if self.reveal then self.reveal.W = W end
     end
+    if self.ListRefresh then pcall(self.ListRefresh, self) end
 end
 
----------------------------------------------------------------------------
 -- Gestaffeltes Einblenden (seit 2.46.0) wie in der Lage: beim Oeffnen einer Ansicht
 -- erscheinen die Bloecke von oben nach unten, jeder blendet auf und gleitet ein Stueck
 -- von rechts herein. Nur Optik: Anker werden nie angefasst (Verschieben per Animation).
@@ -832,7 +824,7 @@ function Suite:Reveal(p)
     self.reveal = { t0 = GetTime(), items = items, step = step }
     local drv = self.revealDrv
     if not drv then
-        drv = CreateFrame("Frame", nil, self.frame)
+        drv = CreateFrame("Frame", nil, UIParent)
         ns.TimeFrame(drv, "Einblenden")
         self.revealDrv = drv
         drv:SetScript("OnUpdate", function() Suite:RevealTick() end)
@@ -869,25 +861,125 @@ function Suite:RevealStop()
     if self.revealDrv then self.revealDrv:Hide() end
 end
 
--- Fenster oeffnen/schliessen; mit id direkt eine Ansicht oeffnen
-function Suite:Toggle(id)
+
+---------------------------------------------------------------------------
+-- Oeffnen/Schliessen
+---------------------------------------------------------------------------
+function Suite:IsOpen(id)
+    local W = self.created and WinOf(id)
+    return W and W.frame:IsShown() or false
+end
+
+function Suite:HideAll()
+    for _, W in ipairs(self.windows) do pcall(W.frame.Hide, W.frame) end
+    if self.list then self.list:Hide() end
+end
+
+-- mit id: diese Ansicht oeffnen. Ohne id: Modulliste (am Minimap-Knopf bzw. Bildschirmmitte)
+function Suite:Toggle(id, owner)
     if ns.off then
         ns.Print("Im Battleground ist CBAS aus. Einschalten: Einstellungen > Allgemein > \"Auch im Battleground aktiv\".")
-        if self.frame then self.frame:Hide() end
+        self:HideAll()
         return
     end
     self:Create()
     if id then
-        self.frame:Show()
         self:Select(id)
         return
     end
-    if self.frame:IsShown() then
-        self.frame:Hide()
+    self:ToggleList(owner)
+end
+
+-- ein Modulfenster auf/zu (Klick in der Modulliste)
+function Suite:ToggleWindow(root)
+    self:Create()
+    local W = self.win[root]
+    if not W then return end
+    if W.frame:IsShown() then W.frame:Hide()
     else
-        self.frame:Show()
-        self:Select(self.current)
+        local c = Cfg()
+        local last = c and c.lastSub and c.lastSub[root]
+        self:Select((last and self.panels[last] and RootOf(last) == root) and last or root)
     end
+    if self.ListRefresh then pcall(self.ListRefresh, self) end
+end
+
+---------------------------------------------------------------------------
+-- Modulliste (Linksklick auf den Minimap-Knopf): ein Klick oeffnet/schliesst das Fenster
+---------------------------------------------------------------------------
+function Suite:BuildList()
+    if self.list then return self.list end
+    local T = ns.T
+    local l = CreateFrame("Frame", "CBASModuleList", UIParent)
+    l:SetFrameStrata("DIALOG")
+    l:SetClampedToScreen(true)
+    l:EnableMouse(true)
+    T.Box(l, T.C.bg, { 1, 1, 1, 0.12 })
+    tinsert(UISpecialFrames, "CBASModuleList")
+    local cap = l:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    cap:SetPoint("TOPLEFT", 12, -10)
+    cap:SetText("CBAS " .. (ns.VERSION or ""))
+    cap:SetTextColor(T.C.accentHi[1], T.C.accentHi[2], T.C.accentHi[3])
+    l.items = {}
+    local y = -28
+    for _, W in ipairs(self.windows) do
+        local m = W.mod
+        local b = NavItem(l, m.name, m.icon or ICONS[m.id] or "Interface\\Icons\\INV_Misc_QuestionMark")
+        b:SetWidth(196)
+        b:SetPoint("TOPLEFT", 6, y)
+        b.root = m.id
+        b:SetScript("OnClick", function() Suite:ToggleWindow(m.id) end)
+        local st = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        st:SetPoint("RIGHT", -8, 0)
+        b.state = st
+        b.label:SetPoint("RIGHT", -44, 0)
+        l.items[#l.items + 1] = b
+        y = y - 30
+        if m.id == "perf" then y = y - 4 end
+    end
+    local hint = l:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    hint:SetPoint("TOPLEFT", 14, y - 6)
+    hint:SetText("Klick: Fenster öffnen / schließen")
+    hint:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
+    l:SetSize(208, -y + 26)
+    -- schliesst sich, wenn die Maus 1,5 s weg ist
+    l:SetScript("OnUpdate", function(s, el)
+        if s.IsMouseOver and s:IsMouseOver() then s.away = 0 return end
+        s.away = (s.away or 0) + (el or 0)
+        if s.away > 1.5 then s:Hide() end
+    end)
+    l:Hide()
+    self.list = l
+    return l
+end
+
+function Suite:ListRefresh()
+    local l = self.list
+    if not (l and l:IsShown()) then return end
+    for _, b in ipairs(l.items) do
+        local open = self.win[b.root] and self.win[b.root].frame:IsShown()
+        if open then b:LockHighlight() else b:UnlockHighlight() end
+        b.state:SetText(open and "|cff40ff40offen|r" or "")
+    end
+end
+
+function Suite:ToggleList(owner)
+    local l = self:BuildList()
+    if l:IsShown() then l:Hide() return end
+    l:ClearAllPoints()
+    if owner and owner.GetCenter and owner ~= UIParent then
+        local x, y = owner:GetCenter()
+        local sw, sh = UIParent:GetWidth() or 1920, UIParent:GetHeight() or 1080
+        local h = (x or 0) > sw / 2 and "RIGHT" or "LEFT"
+        local v = (y or 0) > sh / 2 and "TOP" or "BOTTOM"
+        local o = v == "TOP" and "BOTTOM" or "TOP"
+        l:SetPoint(v .. h, owner, o .. h, 0, v == "TOP" and -4 or 4)
+    else
+        l:SetPoint("CENTER")
+    end
+    l.away = 0
+    l:Show()
+    self:ListRefresh()
 end
 
 -- Einstellungen kommen aus UI/Settings.lua

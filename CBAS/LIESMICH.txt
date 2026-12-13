@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.63.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.64.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -34,9 +34,22 @@ ein Modul aus ist. /crap module zeigt, welche Module an sind, ebenso der
 Tooltip des Minimap-Knopfs (grüner Haken = an). Ein Befehl für
 ein ausgeschaltetes Modul sagt dir, welches Addon du einschalten musst.
 
-AUFBAU DER SUITE (neu seit 2.25.0)
-- /crap öffnet das CBAS-Fenster. Links steht die Seitenleiste mit allen Modulen,
-  Unteransichten sind darunter eingerückt und immer sichtbar:
+EIGENE FENSTER (seit 2.64.0)
+- Jedes Modul hat sein eigenes Fenster: Lage, GScout, Geierwacht, Flipper,
+  Mage, Warri, Jäger, PvP, Leistung und Einstellungen. Mehrere Fenster können
+  gleichzeitig offen sein; jedes merkt sich Position und Größe. Die große
+  Seitenleiste gibt es nicht mehr.
+- Linksklick auf den Minimap-Knopf (oder /crap) zeigt die Modulliste: ein Klick
+  öffnet bzw. schließt das Fenster ("offen" steht dahinter). Das Fenster geht
+  mit der zuletzt benutzten Ansicht auf.
+- Unteransichten (z. B. Flipper › Preiswache, Gewinn, Kisten) sind Reiter oben
+  im Fenster. Das Zahnrad oben rechts öffnet das Einstellungen-Fenster,
+  Esc schließt das Fenster. Der Zoom (Einstellungen > Allgemein oder Umschalt+
+  Ziehen an der Ecke) gilt für alle Fenster, die Größe je Fenster.
+- /crap flipper, /crap lage usw. öffnen weiter direkt das passende Fenster.
+
+AUFBAU DER SUITE (neu seit 2.25.0, bis 2.63.0 in einem Fenster)
+- Die Module und ihre Unteransichten:
   * Lage          - Startseite: eine Tafel wie am Bahnhof. Oben steht, wo du
                     gerade bist (Gruppe, Auktionshaus, unterwegs), darunter die
                     Zeilen, die jetzt zählen - nach Wichtigkeit sortiert:

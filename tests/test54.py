@@ -37,7 +37,7 @@ assert a0==0 and 0<a1<1 and ev('CBAS.Suite.reveal==nil')
 print("gleiche Ansicht erneut:", run('CBAS.Suite:Select("flipper")'), ev('CBAS.Suite.reveal==nil'))
 assert ev('CBAS.Suite.reveal==nil'), "Refresh derselben Ansicht blendet nicht neu ein"
 print("Lage eigenes:", run('CBAS.Suite:Select("home")'), ev('CBAS.Suite.reveal==nil'))
-print("Fenster zu/auf:", run('CBASFrame:Hide() if CBASFrame._scripts.OnHide then CBASFrame._scripts.OnHide(CBASFrame) end CBAS.Suite:Toggle("geier")'), ev('CBAS.Suite.reveal~=nil'))
+print("Fenster zu/auf:", run('CBAS.Suite.frame:Hide() if CBAS.Suite.frame._scripts.OnHide then CBAS.Suite.frame._scripts.OnHide(CBAS.Suite.frame) end CBAS.Suite:Toggle("geier")'), ev('CBAS.Suite.reveal~=nil'))
 la.execute('CBAS.db.settings.noAnim=true')
 print("abgeschaltet:", run('CBAS.Suite:Select("mage")'), ev('CBAS.Suite.reveal==nil'))
 assert ev('CBAS.Suite.reveal==nil')

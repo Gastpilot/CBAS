@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.CBAS = ns
 
-ns.VERSION = "2.63.0"
+ns.VERSION = "2.64.0"
 local PREFIX = "|cff33ccffCBAS|r: "
 
 -- Lage (CBAS_Lage): jedes Modul meldet seine Zeilen hier an; fn() liefert { prio, state, cat, title, detail, target } oder nil
@@ -190,7 +190,8 @@ function ns.UpdateBG()
     ns.inBGCached = ns.InBG()
     ns.off = (bgOff and ns.inBGCached) and true or false
     if ns.off and not was then
-        for _, name in ipairs({ "CBASFrame", "CBASTankHUD" }) do
+        if ns.Suite and ns.Suite.HideAll then pcall(ns.Suite.HideAll, ns.Suite) end
+        for _, name in ipairs({ "CBASTankHUD" }) do
             local f = _G[name]
             if f and f.Hide then pcall(f.Hide, f) end
         end
