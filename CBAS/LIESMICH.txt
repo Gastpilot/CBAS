@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.68.2 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.69.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -1176,12 +1176,29 @@ COCKPIT › FEATURES (seit 2.66.0, /crap features)
   Oberfläche. "Einstellungen ›" springt zu den Feinheiten.
   Gilde       Gildenfenster erweitert (NEU), eigene Berufe teilen (NEU)
   Welt        Schilder über NPCs: Zeppelin-Ziele, eigene Schilder (NEU)
+  Kampf       Reichweitenring für Jäger: grün schießen, rot Totzone (NEU)
   Chat        Länderflaggen, Infos/Flaggen/Warn-Symbole in der Gruppensuche
   Tooltips    Gildeninfo am Spieler, Ruf am Mob, Flip-Info am Gegenstand
   Alarm       BG-Alarm, BG-Alarm aufs Handy, Layerwechsel melden
   Oberfläche  Kaufhilfe am AH, Can-I-have-it-Popup, Animationen,
               Minimap-Knopf, Minimap-Knöpfe ohne goldene Ringe
 - Ist das Modul einer Funktion aus (z. B. CBAS_Chat), sagt die Karte das.
+
+REICHWEITENRING FÜR JÄGER (seit 2.69.0, Cockpit › Features › Kampf, an)
+- Echte Kreise auf dem Boden kann kein Addon zeichnen. CBAS legt deshalb
+  einen flachen Ring unter deinen Char, sobald du als Jäger ein Ziel hast,
+  das du angreifen kannst. Die Farbe sagt, wo du stehst:
+    grün   Schussreichweite - Auto-Schuss trifft
+    rot    TOTZONE - zu nah zum Schießen, zu weit für Nahkampf (pulsiert)
+    gelb   Nahkampf - Raptorstoß / Zurechtstutzen erreichbar
+    grau   zu weit weg
+- Darunter steht es auch als Text.
+- /crap ring verschieben   Ring mit der Maus genau unter deine Füße ziehen,
+                           nochmal eingeben = festmachen
+  /crap ring groesse 140   Größe 50-250 %
+  /crap ring zurueck       Mitte, 100 %
+  /crap ring ton           Warnton beim Betreten der Totzone an/aus
+  /crap ring an|aus
 
 SCHILDER ÜBER NPCS (seit 2.68.0, Schalter in Cockpit › Features › Welt, an)
 - Über den Zeppelinmeistern steht in Gold, wohin ihr Zeppelin fliegt (nur
@@ -1232,6 +1249,7 @@ BEFEHLE
 /crap gildenfenster   Gildenfenster mit CBAS-Gildenliste öffnen
 /crap beruf <Name> <Beruf> [Stufe]   Beruf eines Gildenmitglieds eintragen
 /crap schild <Text>   dem anvisierten NPC ein Schild geben (weg · liste)
+/crap ring            Jäger-Reichweitenring (an|aus · verschieben · groesse N)
 /crap scan            Weiter scannen (nächste sinnvolle /who-Abfrage)
 /crap liste           Liste scannen (nächste Gilde der Liste per /who)
 /crap mage            Mage-Dienste öffnen
