@@ -261,25 +261,41 @@ local function NoteLFG(name, lang, field)
     CF.Forget(full)
 end
 
-local lfgBusy = false
+-- Anzeigentexte der Gruppensuche auf ihre Sprache pruefen.
+-- 2.68.2 (Spieler: "laggt wie sau"): LFGForever sucht staendig neu; jede Anzeige wird jetzt nur EINMAL
+-- untersucht (gemerkt je Gruppe + Text), hoechstens LFG_PER_PASS neue je Durchgang, nie im Kampf,
+-- und hoechstens alle 5 s. Vorher (2.67.2) lief die Spracherkennung bei jeder Suche ueber bis zu 200 Anzeigen.
+local lfgBusy, lfgLast = false, -100
+local lfgDone, lfgDoneN = {}, 0
+local LFG_PER_PASS = 40
+CF.lfgDone = lfgDone
 function CF.OnLFGResults()
     if lfgBusy or not (C_LFGList and C_LFGList.GetSearchResults) then return end
-    lfgBusy = true
+    if InCombatLockdown and InCombatLockdown() then return end
+    local now = GetTime()
+    if now - lfgLast < 5 then return end
+    lfgBusy, lfgLast = true, now
     ns.After("ChatFlags", 0.5, function()
         lfgBusy = false
         local ok, _, results = pcall(C_LFGList.GetSearchResults)
         if not ok or type(results) ~= "table" then return end
-        local lang = CF.lfgLang
+        local done = 0
         for i, id in ipairs(results) do
-            if i > 200 then break end
+            if i > 200 or done >= LFG_PER_PASS then break end
             local ok2, info = pcall(C_LFGList.GetSearchResultInfo, id)
-            if ok2 and type(info) == "table" then
+            if ok2 and type(info) == "table" and ns.DetectLanguage then
                 -- Suchfilter sagt NICHTS ueber die einzelnen Spieler (seit 2.67.2) - nur der Anzeigentext zaehlt
-                if ns.DetectLanguage then
-                    local txt = (Readable(info.name) or "") .. " " .. (Readable(info.comment) or "")
+                local leader = Readable(info.leaderName)
+                local txt = (Readable(info.name) or "") .. " " .. (Readable(info.comment) or "")
+                local key = tostring(id) .. "\1" .. tostring(leader) .. "\1" .. txt
+                if not lfgDone[key] then
+                    lfgDone[key] = true
+                    lfgDoneN = lfgDoneN + 1
+                    if lfgDoneN > 3000 then wipe(lfgDone); lfgDoneN = 0 end
+                    done = done + 1
                     if #txt > 12 then
                         local tl = ns.DetectLanguage(txt)
-                        if tl then NoteLFG(info.leaderName, tl, "v") end
+                        if tl then NoteLFG(leader, tl, "v") end
                     end
                 end
             end

@@ -367,19 +367,43 @@ LI.rows = rows
 
 local function Remember(row) if type(row) == "table" then rows[row] = true end end
 
--- Zeilen in fremden Listen finden: einmal je Suche alle sichtbaren Frames mit resultID merken
-local lastScan = -100
-function LI.ScanRows()
-    if not EnumerateFrames or GetTime() - lastScan < 2 then return end
-    lastScan = GetTime()
+-- Zeilen in fremden Listen (LFGForever) finden.
+-- 2.68.2 (Spieler: "laggt wie sau"): frueher nach JEDER Suche alle Frames des Spiels (bis 20.000)
+-- durchsucht. Jetzt: die Eltern-Frames gefundener Zeilen merken und danach nur deren Kinder ansehen;
+-- die volle Suche hoechstens alle 30 s, nie im Kampf.
+local lastFull = -100
+local parents = setmetatable({}, { __mode = "k" })
+LI.parents = parents
+local function Take(f)
+    local id = rawget(f, "resultID")
+    if type(id) == "number" and f.IsVisible and f:IsVisible() then
+        Remember(f)
+        local p = f.GetParent and f:GetParent()
+        if p then parents[p] = true end
+        return true
+    end
+end
+function LI.ScanRows(newSearch)
+    if InCombatLockdown and InCombatLockdown() then return end
+    local now = GetTime()
+    -- schnell: nur in den bekannten Listen nachsehen (billig, ohne Drossel)
+    local found = false
+    for p in pairs(parents) do
+        if p.GetChildren then
+            for _, c in ipairs({ p:GetChildren() }) do
+                if Take(c) then found = true end
+            end
+        end
+    end
+    if found or not EnumerateFrames then return end
+    -- selten: alles durchsuchen. Neue Suche ohne bekannte Liste: sofort; sonst hoechstens alle 30 s
+    if not (newSearch and not next(parents)) and now - lastFull < 30 then return end
+    lastFull = now
     local f = EnumerateFrames()
     local guard = 0
     while f and guard < 20000 do
         guard = guard + 1
-        local id = rawget(f, "resultID")
-        if type(id) == "number" and f.IsVisible and f:IsVisible() then
-            Remember(f)
-        end
+        Take(f)
         f = EnumerateFrames(f)
     end
 end
@@ -420,7 +444,7 @@ end)
 function LI.OnResults(id)
     if not AnyOn() then return end
     if type(id) == "number" then evalList[id] = nil; langList[id] = nil else LI.ClearCache() end
-    pcall(LI.ScanRows)
+    pcall(LI.ScanRows, id == nil)
     pcall(LI.RefreshRows)
     watcher:Show()
 end
