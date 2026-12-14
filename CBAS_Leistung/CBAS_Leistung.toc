@@ -3,7 +3,7 @@
 ## Notes: Welche Addons das Spiel bremsen: Rechenzeit, Ruckler, Speicher, Bildrate
 ## Notes-deDE: Welche Addons das Spiel bremsen: Rechenzeit, Ruckler, Speicher, Bildrate
 ## Author: Craphunt
-## Version: 2.73.0
+## Version: 2.73.1
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn

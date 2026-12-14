@@ -541,8 +541,11 @@ GP.SPECICON = {
 GP.ROLEATLAS = { Tank = "roleicon-tiny-tank", Heiler = "roleicon-tiny-healer", DD = "roleicon-tiny-dps" }
 
 -- Zeile in Blizzards Mitgliederliste ergaenzen (2.73.0, Spielerwunsch: "kein eigener Reiter - smart in die
--- Mitgliederliste einfuegen, Bestehendes mit Icons erweitern"). Von rechts nach links vor der Notiz-Spalte:
--- Beruf 2, Beruf 1, Spec-Symbol (Mainspec aus der Notiz), Itemlevel klein und grau. Details im Tooltip.
+-- Mitgliederliste einfuegen, Bestehendes mit Icons erweitern"). Vor der Notiz-Spalte drei feste "Spalten"
+-- ohne Ueberschrift (2.73.1: "die Symbole sollen geordnet untereinander stehen"): iLvl | Spec | Beruf 1 Beruf 2.
+-- Jeder Platz hat einen festen Abstand vom rechten Rand - leere Plaetze bleiben leer, nichts rueckt nach.
+GP.SLOT = { p2 = -4, p1 = -20, spec = -40, il = -58 }   -- rechte Kante je Platz, von der Notiz-Spalte aus
+local IL_W = 26
 local function Icon(entry)
     local t = entry:CreateTexture(nil, "OVERLAY")
     t:SetSize(14, 14)
@@ -559,22 +562,22 @@ function GP.DecorateEntry(entry)
     local name = GP.Key(mi.name)
     if not ic then
         ic = { p1 = Icon(entry), p2 = Icon(entry), spec = Icon(entry), il = entry:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall") }
+        ic.il:SetWidth(IL_W)
+        if ic.il.SetJustifyH then ic.il:SetJustifyH("RIGHT") end
         ic.all = { ic.p1, ic.p2, ic.spec, ic.il }
         icons[entry] = ic
     end
     local gi = entry.GuildInfo
     if type(gi) ~= "table" or type(gi.IsShown) ~= "function" then gi = nil end
     local right = (gi and gi:IsShown()) and gi or nil
-    -- Kette von rechts aufbauen: jedes sichtbare Teil haengt links am vorigen
-    local anchor, first = right, true
-    local function Put(t)
+    -- fester Platz je Teil, gemessen von der Notiz-Spalte (sonst vom rechten Zeilenrand)
+    local function Put(t, slot)
         t:ClearAllPoints()
-        if anchor then t:SetPoint("RIGHT", anchor, "LEFT", first and -4 or -2, 0)
-        else t:SetPoint("RIGHT", entry, "RIGHT", -6, 0) end
+        if right then t:SetPoint("RIGHT", right, "LEFT", GP.SLOT[slot], 0)
+        else t:SetPoint("RIGHT", entry, "RIGHT", GP.SLOT[slot] - 2, 0) end
         t:Show()
-        anchor, first = t, false
     end
-    -- Berufe: Hauptberufe zuerst, hoechstens zwei (Beruf 1 steht links)
+    -- Berufe: Hauptberufe zuerst, hoechstens zwei (Beruf 1 links, Beruf 2 rechts)
     local profs = GP.Profs(name)
     local show = {}
     for _, x in ipairs(profs) do if #show < 2 and not x.p.second then show[#show + 1] = x end end
@@ -584,7 +587,7 @@ function GP.DecorateEntry(entry)
         local t = k == 1 and ic.p1 or ic.p2
         t:SetTexture(show[k].p.tex)
         if t.SetTexCoord then t:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
-        Put(t)
+        Put(t, k == 1 and "p1" or "p2")
     end
     -- Spec
     local sm, so = GP.Spec(name)
@@ -594,17 +597,17 @@ function GP.DecorateEntry(entry)
         ic.spec:SetTexture(GP.SPECICON[sp])
         if ic.spec.SetTexCoord then ic.spec:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
         if ic.spec.SetDesaturated then ic.spec:SetDesaturated(sm == nil) end   -- nur Offspec bekannt: blass
-        Put(ic.spec)
+        Put(ic.spec, "spec")
     elseif sp and GP.ROLEATLAS[sp] and ic.spec.SetAtlas then
         if ic.spec.SetTexCoord then ic.spec:SetTexCoord(0, 1, 0, 1) end
         ic.spec:SetAtlas(GP.ROLEATLAS[sp])
         if ic.spec.SetDesaturated then ic.spec:SetDesaturated(false) end
-        Put(ic.spec)
+        Put(ic.spec, "spec")
     end
     -- Itemlevel
     local il = GP.Ilvl(name)
     ic.il:Hide()
-    if il then ic.il:SetText(tostring(il)); Put(ic.il) end
+    if il then ic.il:SetText(tostring(il)); Put(ic.il, "il") end
 end
 
 local function Ago(hours)

@@ -163,6 +163,12 @@ run(GP+'.DecorateEntry(NEWC)')
 shown=ev('(function() local t={} for _,r in ipairs(NEWC._regions or {}) do if r._shown and r._tex then t[#t+1]=r._tex end end return table.concat(t,",") end)()')
 print("Cleo-Zeile Symbole:", shown)
 assert "InnerRage" in shown and "Alchemy" in shown
+# 2.73.1: feste Plaetze - Spec steht immer an derselben Stelle, egal wie viele Berufe
+lua.execute('GI=CreateFrame("Frame") GI:Show() NEWC.GuildInfo=GI '+GP+'.DecorateEntry(NEWC)')
+ofs=lambda: ev('(function() local sp=CBAS.GuildPlus.SPECICON.Furor for _,r in ipairs(NEWC._regions) do if r._shown and r._tex==sp then local p=r._points and r._points[1] return p and p[4] end end end)()')
+o1=ofs(); print("Spec-Platz (1 Beruf):", o1)
+run('CBAS.GuildPlus.SetHand(CLEO,"herb",true) '+GP+'.DecorateEntry(NEWC)'); o2=ofs(); print("Spec-Platz (2 Berufe):", o2)
+assert o1 is not None and o1==o2==ev(GP+'.SLOT.spec')
 # Rechtsklick-Menue (Menu.ModifyMenu)
 lua.execute('''
 MODS={} Menu={ModifyMenu=function(tag,fn) MODS[tag]=fn end}
