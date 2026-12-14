@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.CBAS = ns
 
-ns.VERSION = "2.71.2"
+ns.VERSION = "2.71.3"
 local PREFIX = "|cff33ccffCBAS|r: "
 
 -- Cockpit (CBAS_Cockpit): Module melden hier ihre Hinweise an; fn() liefert { prio, state, cat, title, detail, target } oder nil

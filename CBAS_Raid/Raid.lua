@@ -453,7 +453,7 @@ R.ELIXIR_IDS = { [17538] = true, [11405] = true, [11348] = true, [11349] = true,
     [3593] = true, [17537] = true, [24361] = true, [24363] = true, [11474] = true, [26276] = true, [21920] = true,
     [17539] = true, [17535] = true }
 R.CAT_WORDS = {
-    { "flask", { "flask", "fläschchen", "distilled wisdom", "destillierte weisheit", "supreme power", "höchste macht",
+    { "flask", { "flask", "fläschchen", "distilled wisdom", "destillierte weisheit", "supreme power", "höchste macht", "oberste macht", "obersten macht",
         "chromatic resistance", "chromatischer widerstand", "petrification", "versteinerung" } },
     { "elixir", { "elixir", "elixier", "mungo", "mongoose", "riesen", "giants", "trollblut", "troll's blood", "mageblood", "magierblut",
         "arkanelixier", "feuermacht", "firepower", "frostmacht", "frost power", "schattenmacht", "shadow power", "grizzly", "wildheit", "ferocity",

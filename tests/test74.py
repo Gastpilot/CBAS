@@ -130,12 +130,12 @@ print(run('SlashCmdList["CBAS"]("raid ony an")'))
 print(run('SlashCmdList["CBAS"]("raid ony")'))
 print("Feature-Karte:", ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()'))
 assert ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()')=="Alarm"
-print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION')=="2.71.2"
+print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION')=="2.71.3"
 print("Lua-Falle im Code: keine")
 
 # 2.71.1: Fläschchen ohne "Fläschchen" im Buff-Namen, Arkane Brillanz kein Elixier, alle Elixiere sichtbar
 C='CBAS.Raid.Classify'
-for name,sid,want in [("Destillierte Weisheit",17627,"flask"),("Höchste Macht",None,"flask"),("Chromatischer Widerstand",17629,"flask"),
+for name,sid,want in [("Destillierte Weisheit",17627,"flask"),("Höchste Macht",None,"flask"),("Oberste Macht",None,"flask"),("Fläschchen der obersten Macht",None,"flask"),("Chromatischer Widerstand",17629,"flask"),
     ("Fläschchen der natürlichen Aggression",None,"flask"),("Fläschchen der Titanen",17626,"flask"),
     ("Arkane Brillanz",23028,None),("Arkane Intelligenz",10157,None),("Großes Arkanelixier",17539,"elixir"),
     ("Greater Armor",11348,"elixir"),("Große Rüstung",None,"elixir"),("Elixier des Wals",None,"elixir"),("Satt",None,"food")]:
