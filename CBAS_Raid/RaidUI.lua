@@ -333,7 +333,7 @@ end
 ---------------------------------------------------------------------------
 local CV = {}
 R.ConsUI = CV
-local CCOLS = { { "Spieler", 0.20 }, { "Fläschchen", 0.20 }, { "Elixiere", 0.24 }, { "Essen", 0.14 }, { "Weltbuffs", 0.14 }, { "Quote", 0.08 } }
+local CCOLS = { { "Spieler", 0.17 }, { "Fläschchen", 0.15 }, { "Elixiere", 0.36 }, { "Essen", 0.08 }, { "Weltbuffs", 0.16 }, { "Quote", 0.08 } }
 function CV:Create(p)
     self.panel = p
     local T = ns.T
@@ -367,6 +367,25 @@ function CV:Row(i)
     if r then return r end
     r = {}
     for c = 1, #CCOLS do r[c] = FS(self.tab, "GameFontHighlightSmall"); r[c]:SetWordWrap(false) end
+    -- unsichtbare Flaeche ueber der Zeile: Tooltip mit der vollstaendigen Liste
+    local hit = CreateFrame("Frame", nil, self.tab)
+    hit:EnableMouse(true)
+    hit:SetScript("OnEnter", function(b)
+        local c = b.cons
+        if not c then return end
+        local l = c.last or {}
+        GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(c.name or "?", 1, 1, 1)
+        for _, k in ipairs({ "flask", "elixir", "food", "world", "other" }) do
+            local t = l[k] or {}
+            GameTooltip:AddLine(R.CAT_NAME[k] .. " (" .. #t .. ")", 1, 0.82, 0)
+            if #t == 0 then GameTooltip:AddLine("  –", 0.6, 0.6, 0.6) end
+            for _, nm in ipairs(t) do GameTooltip:AddLine("  " .. nm, 0.9, 0.9, 0.9) end
+        end
+        GameTooltip:Show()
+    end)
+    hit:SetScript("OnLeave", GameTooltip_Hide)
+    r.hit = hit
     self.tab.rows[i] = r
     return r
 end
@@ -395,7 +414,13 @@ function CV:Layout(w, h)
     self.tab.more:ClearAllPoints(); self.tab.more:SetPoint("BOTTOMLEFT", 12, 8); self.tab.more:SetWidth(inner - 24)
     self:Refresh()
 end
-local function Join(t, Hx) if not t or #t == 0 then return Hx.bad .. "fehlt|r" end return table.concat(t, ", ") end
+local function Join(t, Hx, short)
+    if not t or #t == 0 then return Hx.bad .. "fehlt|r" end
+    if not short then return table.concat(t, ", ") end
+    local o = {}
+    for i, n in ipairs(t) do o[i] = R.Short(n) end
+    return (#t > 1 and (Hx.dim .. #t .. ":|r ") or "") .. table.concat(o, ", ")
+end
 function CV:Refresh()
     if not self.panel or not self.panel:IsVisible() then return end
     local Hx = ns.T.HEX
@@ -411,6 +436,13 @@ function CV:Refresh()
         local e = i <= self.maxRows and rows[i]
         local r = e and self:Row(i) or self.tab.rows[i]
         if r then
+            if r.hit then
+                r.hit.cons = e and e.c or nil
+                if e then
+                    r.hit:ClearAllPoints(); r.hit:SetPoint("TOPLEFT", self.colX[1], -44 - (i - 1) * 18)
+                    r.hit:SetSize(self.tab:GetWidth() - 24, 18); r.hit:Show()
+                else r.hit:Hide() end
+            end
             for c, fs in ipairs(r) do
                 if e then
                     fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", self.colX[c], -46 - (i - 1) * 18); fs:SetWidth(self.colW[c]); fs:Show()
@@ -421,7 +453,7 @@ function CV:Refresh()
                 local q = math.floor(e.score * 100 + 0.5)
                 local vals = {
                     ClassColor(c.class, c.name or e.key),
-                    Join(l.flask, Hx), Join(l.elixir, Hx), Join(l.food, Hx),
+                    Join(l.flask, Hx, true), Join(l.elixir, Hx, true), Join(l.food, Hx),
                     (#(l.world or {}) > 0 and table.concat(l.world, ", ") or (Hx.dim .. "–|r")),
                     ((q >= 80 and Hx.ok) or (q >= 50 and Hx.warn) or Hx.bad) .. q .. " %|r",
                 }
@@ -432,7 +464,7 @@ function CV:Refresh()
     local lowN = 0
     for _, e in ipairs(rows) do if e.miss >= 2 then lowN = lowN + 1 end end
     self.tab.more:SetText((#rows > self.maxRows and ("+" .. (#rows - self.maxRows) .. " weitere (Fenster größer ziehen)  ·  ") or "")
-        .. (#rows == 0 and "Noch keine Daten. „Jetzt prüfen“ im Raid oder Bereitschaftscheck starten." or (lowN .. " Spieler ohne mindestens zwei von Fläschchen/Elixier/Essen  ·  Quote = Anteil der Checks mit Fläschchen, Elixier und Essen")))
+        .. (#rows == 0 and "Noch keine Daten. „Jetzt prüfen“ im Raid oder Bereitschaftscheck starten." or (lowN .. " Spieler ohne mindestens zwei von Fläschchen/Elixier/Essen  ·  Quote = Anteil der Checks mit Fläschchen, Elixier und Essen  ·  Maus auf eine Zeile: alle Buffs")))
 end
 
 ---------------------------------------------------------------------------

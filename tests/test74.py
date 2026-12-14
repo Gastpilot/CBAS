@@ -130,5 +130,43 @@ print(run('SlashCmdList["CBAS"]("raid ony an")'))
 print(run('SlashCmdList["CBAS"]("raid ony")'))
 print("Feature-Karte:", ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()'))
 assert ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()')=="Alarm"
-print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION')=="2.71.0"
+print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION')=="2.71.1"
 print("Lua-Falle im Code: keine")
+
+# 2.71.1: Fläschchen ohne "Fläschchen" im Buff-Namen, Arkane Brillanz kein Elixier, alle Elixiere sichtbar
+C='CBAS.Raid.Classify'
+for name,sid,want in [("Destillierte Weisheit",17627,"flask"),("Höchste Macht",None,"flask"),("Chromatischer Widerstand",17629,"flask"),
+    ("Fläschchen der natürlichen Aggression",None,"flask"),("Fläschchen der Titanen",17626,"flask"),
+    ("Arkane Brillanz",23028,None),("Arkane Intelligenz",10157,None),("Großes Arkanelixier",17539,"elixir"),
+    ("Greater Armor",11348,"elixir"),("Große Rüstung",None,"elixir"),("Elixier des Wals",None,"elixir"),("Satt",None,"food")]:
+    got=lua.eval('function(n,i) return CBAS.Raid.Classify(n,i) end')(name,sid)
+    print(f"  {name}: {got}"); assert got==want, (name,got,want)
+print("Kurz:", [ev('CBAS.Raid.Short("%s")'%n) for n in ["Großes Arkanelixier","Elixier des Mungos","Großes Magierblutelixier","Fläschchen der natürlichen Aggression","Elixier der Phalanx","Destillierte Weisheit"]])
+assert ev('CBAS.Raid.Short("Großes Arkanelixier")')=="Gr. Arkan" and ev('CBAS.Raid.Short("Elixier des Mungos")')=="Mungo"
+# Ansicht: sechs Elixiere -> Anzahl + Kurznamen, Tooltip-Flaeche
+lua.execute('''
+local d = CBAS.Raid.db()
+d.raids[#d.raids + 1] = { t = time(), zone = "Onyxias Hort", sess = {}, loot = {}, checks = 1, cons = {
+  ["snezu indica"] = { name="Snezu Indica", class="MAGE", n=1, flask=0, elixir=1, food=1, world=0,
+  last = { t=time(), flask={}, elixir={"Feuermacht","Elixier der Phalanx","Elixier des Wals","Großes Arkanelixier","Großes Magierblutelixier","Schattenmacht"}, food={"Satt"}, world={}, other={} } } } }
+''')
+print(run('CBAS.Suite:Select("raidcons")'))
+cell=ev('(function() local p=CBAS.Suite.panels.raidcons for _,f in ipairs(FRAMES) do end return nil end)()')
+el=ev('(function() for k,v in pairs(CBAS.Raid) do end local t={} return t end)()')
+# Zellen ueber die Zeilen-Objekte der Ansicht
+txt=lua.eval('''function()
+  for _, f in ipairs(FRAMES) do
+    local rows = rawget(f, "rows")
+    if type(rows) == "table" and rows[1] and rows[1][3] then return rows[1][3]:GetText(), rows[1].hit and rows[1].hit.cons and rows[1].hit.cons.name end
+  end
+end''')()
+print("Elixier-Zelle:", txt)
+assert txt[0].count(",")==5 and "6:" in txt[0] and "Gr. Arkan" in txt[0] and txt[1]=="Snezu Indica"
+lua.eval('''function()
+  for _, f in ipairs(FRAMES) do
+    local rows = rawget(f, "rows")
+    if type(rows) == "table" and rows[1] and rows[1].hit then rows[1].hit._scripts.OnEnter(rows[1].hit) return end
+  end
+end''')()
+print("Tooltip ok")
+print("Lua-Falle Ansicht: keine")

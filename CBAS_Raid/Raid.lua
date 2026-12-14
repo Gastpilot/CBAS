@@ -443,10 +443,22 @@ end
 R.WORLD_IDS = { [22888] = "Ony/Nef", [16609] = "Häuptling", [15366] = "Songflower", [22817] = "DM Fengus",
     [22818] = "DM Mol'dar", [22820] = "DM Slip'kik", [24425] = "Zandalar", [23768] = "DMF", [23766] = "DMF",
     [23738] = "DMF", [23737] = "DMF", [23735] = "DMF", [23736] = "DMF", [23767] = "DMF", [23769] = "DMF" }
+-- Fläschchen-Buffs (Classic-Zauber-IDs): Titanen, Destillierte Weisheit, Höchste Macht, Chromatischer Widerstand,
+-- Versteinerung. Die Buffs heissen oft OHNE "Fläschchen" (2.71.1: Caster-Fläschchen wurden nicht erkannt).
+R.FLASK_IDS = { [17626] = true, [17627] = true, [17628] = true, [17629] = true, [17624] = true }
+-- Elixier-Buffs, deren Name anders lautet als der Trank (Classic-Zauber-IDs): Mungo, Riesen, Überragende/Große
+-- Verteidigung, Große Beweglichkeit, Große Intelligenz, Standhaftigkeit, Rohe Gewalt, Großes Trollblut, Magierblut,
+-- Schattenmacht, Große Feuermacht, Frostmacht, Großes Arkanelixier, Weise
+R.ELIXIR_IDS = { [17538] = true, [11405] = true, [11348] = true, [11349] = true, [11334] = true, [11396] = true,
+    [3593] = true, [17537] = true, [24361] = true, [24363] = true, [11474] = true, [26276] = true, [21920] = true,
+    [17539] = true, [17535] = true }
 R.CAT_WORDS = {
-    { "flask", { "flask", "fläschchen" } },
+    { "flask", { "flask", "fläschchen", "distilled wisdom", "destillierte weisheit", "supreme power", "höchste macht",
+        "chromatic resistance", "chromatischer widerstand", "petrification", "versteinerung" } },
     { "elixir", { "elixir", "elixier", "mungo", "mongoose", "riesen", "giants", "trollblut", "troll's blood", "mageblood", "magierblut",
-        "arcane", "arkan", "feuermacht", "firepower", "frostmacht", "frost power", "schattenmacht", "shadow power", "grizzly", "wildheit", "ferocity" } },
+        "arkanelixier", "feuermacht", "firepower", "frostmacht", "frost power", "schattenmacht", "shadow power", "grizzly", "wildheit", "ferocity",
+        "große rüstung", "greater armor", "große beweglichkeit", "greater agility", "große intelligenz", "greater intellect",
+        "gesundheit ii", "health ii", "manaregeneration", "mana regeneration", "große feuermacht", "greater firepower" } },
     { "food", { "well fed", "satt", "gesättigt" } },
     { "world", { "rallying cry", "schlachtruf des drachen", "warchief", "häuptling", "songflower", "liedblume", "fengus", "mol'dar",
         "slip'kik", "zandalar", "sayge", "darkmoon", "dunkelmond", "might of orgrimmar", "macht von orgrimmar", "might of stormwind" } },
@@ -457,6 +469,8 @@ R.CAT_NAME = { flask = "Fläschchen", elixir = "Elixiere", food = "Essen", world
 
 function R.Classify(name, spellId)
     if spellId and R.WORLD_IDS[spellId] then return "world" end
+    if spellId and R.FLASK_IDS[spellId] then return "flask" end
+    if spellId and R.ELIXIR_IDS[spellId] then return "elixir" end
     if type(name) ~= "string" then return nil end
     local l = name:lower()
     -- Klassen-Basis kennt Forever-Fläschchen/Elixiere beim Namen
@@ -466,11 +480,26 @@ function R.Classify(name, spellId)
     local TK = ns.Klassen and ns.Klassen.Cons
     if TK and TK.ITEMS then
         for _, it in pairs(TK.ITEMS) do
-            for _, nm in ipairs(it.de or {}) do if l == nm then return "elixir" end end
-            for _, nm in ipairs(it.en or {}) do if l == nm then return "elixir" end end
+            local cat = (it.cat == "flask") and "flask" or "elixir"
+            for _, nm in ipairs(it.de or {}) do if l == nm then return cat end end
+            for _, nm in ipairs(it.en or {}) do if l == nm then return cat end end
         end
     end
     return nil
+end
+
+-- Kurzname fuer enge Spalten: "Großes Arkanelixier" -> "Gr. Arkan", "Elixier des Mungos" -> "Mungo"
+function R.Short(name)
+    if type(name) ~= "string" then return name end
+    local n = name
+    n = n:gsub("^Fläschchen der natürlichen ", "Nat. "):gsub("^Fläschchen der ", ""):gsub("^Fläschchen des ", "")
+    n = n:gsub("^Flask of the ", ""):gsub("^Flask of ", ""):gsub("^Elixir of the ", ""):gsub("^Elixir of ", "")
+    n = n:gsub("^Elixier des (.-)s$", "%1"):gsub("^Elixier der ", ""):gsub("^Elixier des ", ""):gsub("^Elixier von ", ""):gsub("^Elixier ", "")
+    n = n:gsub("^Großes ", "Gr. "):gsub("^Großer ", "Gr. "):gsub("^Große ", "Gr. "):gsub("^Greater ", "Gr. ")
+    n = n:gsub("elixier$", ""):gsub(" Elixir$", "")
+    n = n:gsub("^Gr%. (%l)", function(c) return "Gr. " .. c:upper() end)
+    if n == "" then return name end
+    return n
 end
 
 -- Buffs einer Einheit: { flask = {..}, elixir = {..}, food = {..}, world = {..}, other = {..} } oder nil (gesperrt)
