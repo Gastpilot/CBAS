@@ -373,7 +373,8 @@ function CV:Row(i)
     hit:SetScript("OnEnter", function(b)
         local c = b.cons
         if not c then return end
-        local l = c.last or {}
+        local l0 = c.last or {}
+        local l = { flask = R.Clean(l0.flask, "flask"), elixir = R.Clean(l0.elixir, "elixir"), food = l0.food, world = l0.world, other = l0.other }
         GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
         GameTooltip:AddLine(c.name or "?", 1, 1, 1)
         for _, k in ipairs({ "flask", "elixir", "food", "world", "other" }) do
@@ -414,6 +415,7 @@ function CV:Layout(w, h)
     self.tab.more:ClearAllPoints(); self.tab.more:SetPoint("BOTTOMLEFT", 12, 8); self.tab.more:SetWidth(inner - 24)
     self:Refresh()
 end
+local Clean = function(t, cat) return R.Clean(t, cat) end
 local function Join(t, Hx, short)
     if not t or #t == 0 then return Hx.bad .. "fehlt|r" end
     if not short then return table.concat(t, ", ") end
@@ -449,7 +451,8 @@ function CV:Refresh()
                 else fs:Hide() end
             end
             if e then
-                local c, l = e.c, e.c.last or {}
+                local c, l0 = e.c, e.c.last or {}
+                local l = { flask = Clean(l0.flask, "flask"), elixir = Clean(l0.elixir, "elixir"), food = l0.food, world = l0.world }
                 local q = math.floor(e.score * 100 + 0.5)
                 local vals = {
                     ClassColor(c.class, c.name or e.key),

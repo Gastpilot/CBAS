@@ -130,7 +130,7 @@ print(run('SlashCmdList["CBAS"]("raid ony an")'))
 print(run('SlashCmdList["CBAS"]("raid ony")'))
 print("Feature-Karte:", ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()'))
 assert ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()')=="Alarm"
-print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION')=="2.71.1"
+print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION')=="2.71.2"
 print("Lua-Falle im Code: keine")
 
 # 2.71.1: Fläschchen ohne "Fläschchen" im Buff-Namen, Arkane Brillanz kein Elixier, alle Elixiere sichtbar
@@ -148,7 +148,7 @@ lua.execute('''
 local d = CBAS.Raid.db()
 d.raids[#d.raids + 1] = { t = time(), zone = "Onyxias Hort", sess = {}, loot = {}, checks = 1, cons = {
   ["snezu indica"] = { name="Snezu Indica", class="MAGE", n=1, flask=0, elixir=1, food=1, world=0,
-  last = { t=time(), flask={}, elixir={"Feuermacht","Elixier der Phalanx","Elixier des Wals","Großes Arkanelixier","Großes Magierblutelixier","Schattenmacht"}, food={"Satt"}, world={}, other={} } } } }
+  last = { t=time(), flask={}, elixir={"Arkane Brillanz","Feuermacht","Elixier der Phalanx","Elixier des Wals","Großes Arkanelixier","Großes Magierblutelixier","Schattenmacht"}, food={"Satt"}, world={}, other={} } } } }
 ''')
 print(run('CBAS.Suite:Select("raidcons")'))
 cell=ev('(function() local p=CBAS.Suite.panels.raidcons for _,f in ipairs(FRAMES) do end return nil end)()')
@@ -170,3 +170,4 @@ lua.eval('''function()
 end''')()
 print("Tooltip ok")
 print("Lua-Falle Ansicht: keine")
+print("alter Eintrag 'Arkane Brillanz' ausgefiltert:", "Brillanz" not in txt[0]); assert "Brillanz" not in txt[0]

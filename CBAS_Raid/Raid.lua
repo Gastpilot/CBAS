@@ -488,6 +488,17 @@ function R.Classify(name, spellId)
     return nil
 end
 
+-- gespeicherte Eintraege mit der aktuellen Erkennung neu pruefen (z. B. "Arkane Brillanz" ist ein Buff, kein Elixier)
+function R.Clean(t, cat)
+    if type(t) ~= "table" then return t end
+    local o = {}
+    for _, n in ipairs(t) do
+        local c = R.Classify(n)
+        if c == cat or (c == nil and cat ~= "elixir" and cat ~= "flask") then o[#o + 1] = n end
+    end
+    return o
+end
+
 -- Kurzname fuer enge Spalten: "Großes Arkanelixier" -> "Gr. Arkan", "Elixier des Mungos" -> "Mungo"
 function R.Short(name)
     if type(name) ~= "string" then return name end
@@ -562,6 +573,7 @@ function R.ConsRows(raid)
     if not raid then return out end
     for key, c in pairs(raid.cons) do
         local l = c.last or {}
+        l = { flask = R.Clean(l.flask, "flask"), elixir = R.Clean(l.elixir, "elixir"), food = l.food }
         local miss = (#(l.flask or {}) == 0 and 1 or 0) + (#(l.elixir or {}) == 0 and 1 or 0) + (#(l.food or {}) == 0 and 1 or 0)
         out[#out + 1] = { key = key, c = c, miss = miss, score = c.n > 0 and ((c.flask + c.elixir + c.food) / (3 * c.n)) or 0 }
     end
