@@ -111,7 +111,8 @@ function SG.Show(unit)
     local zep = sign.kind == "zep"
     f.text:SetText(sign.text)
     if zep then f.text:SetTextColor(1, 0.82, 0) else f.text:SetTextColor(1, 0.45, 0.75) end
-    f.sub:SetText(sign.sub or "")
+    -- Gebiet (sign.sub) bewusst nicht anzeigen: die zweite Zeile verdeckte den Namen des NPCs (Spielerwunsch 2.68.1)
+    f.sub:SetText("")
     f:Show()
 end
 

@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.68.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.68.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -1184,7 +1184,8 @@ COCKPIT › FEATURES (seit 2.66.0, /crap features)
 - Ist das Modul einer Funktion aus (z. B. CBAS_Chat), sagt die Karte das.
 
 SCHILDER ÜBER NPCS (seit 2.68.0, Schalter in Cockpit › Features › Welt, an)
-- Über den Zeppelinmeistern steht in Gold, wohin ihr Zeppelin fliegt:
+- Über den Zeppelinmeistern steht in Gold, wohin ihr Zeppelin fliegt (nur
+  der Zielort, ohne Gebiet - so bleibt der Name des Goblins lesbar):
     Durotar:  Frezza -> Unterstadt, Snurk Bucksquick -> Grom'gol
     Tirisfal: Zapetta -> Orgrimmar, Hin Denburg -> Grom'gol
     Grom'gol: Nez'raz -> Orgrimmar, Squibby Overspeck -> Unterstadt

@@ -25,7 +25,7 @@ print("am Durotar-Turm: CVar", ev('CV.nameplateShowFriendlyNPCs')); assert ev('C
 lua.execute('UNITS.nameplate1={name="Frezza",id=9564} PLATES.nameplate1=CreateFrame("Frame") PLATES.nameplate1.namePlateUnitToken="nameplate1"')
 run('CBAS.Signs.Show("nameplate1")')
 found=ev('(function() local f=CBAS.Signs.labels.nameplate1 return f and f.text._text.." / "..f.sub._text end)()')
-print("Schild über Frezza:", found); assert found=="nach Unterstadt / Tirisfal"
+print("Schild über Frezza:", found); assert found=="nach Unterstadt / "
 lua.execute('UNITS.nameplate2={name="Snurk Bucksquick",id=12136} PLATES.nameplate2=CreateFrame("Frame")')
 run('CBAS.Signs.Show("nameplate2")')
 print("Schild über Snurk:", ev('CBAS.Signs.labels.nameplate2 and CBAS.Signs.labels.nameplate2.text._text'))
