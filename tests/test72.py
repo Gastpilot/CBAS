@@ -86,3 +86,32 @@ for cid in ("[4]=false","[4]=true","[4]=true,[2]=true","[4]=true,[2]=true,[3]=tr
     w.append(ev('CBASHunterRing.mob:GetWidth()'))
 print("Mob-Ring Breite beim Anlaufen:", w, "| Ringe:", [ev('CBASHunterRing.rings.%s:GetWidth()'%z) for z in ("melee","dead","ok")], "| Text:", ev('CBASHunterRing.label:GetText()'))
 assert w==sorted(w,reverse=True) and w[0]>w[-1]
+# 2.69.3: Eichen 1:1 in der Draufsicht + Zoom-Ausgleich
+lua.execute('ZOOM=20 GetCameraZoom=function() return ZOOM end IsShiftKeyDown=function() return SHIFT end SHIFT=false')
+run('SlashCmdList["CBAS"]("ring zurueck")')
+print(run('SlashCmdList["CBAS"]("ring eichen")'), "Eichen:", ev(RG+'.calib'), ev('CBASHunterRing:IsShown()'))
+w0=ev('CBASHunterRing:GetWidth()'); print("Start-Breite", w0, "Höhe", ev('CBASHunterRing:GetHeight()'))
+for _ in range(10): run(RG+'.OnWheel(1)')
+w1=ev('CBASHunterRing:GetWidth()'); print("nach 10x Mausrad hoch:", w1); assert w1>w0
+lua.execute('SHIFT=true'); [run(RG+'.OnWheel(-1)') for _ in range(5)]; lua.execute('SHIFT=false')
+print("Neigung:", ev('CBAS.db.settings.hunterRingAspect'), "Höhe", ev('CBASHunterRing:GetHeight()'))
+# Signal bei 35 m
+lua.execute('RANGE[75]=false RANGE[2973]=false RANGE[2974]=false CID={[4]=false} TGT.attack=true TGT.dead=false CLASS="HUNTER"')
+run(RG+'.Update()'); lua.execute('SIG=nil PlaySound=function() SIG=true end RANGE[75]=true'); run(RG+'.Update()')
+print("Signal bei 35 m:", ev('SIG')); assert ev('SIG')
+print(run('SlashCmdList["CBAS"]("ring eichen")'), "fertig:", ev(RG+'.calib'), "px/m:", round(ev(RG+'.PxPerYard()'),2))
+p20=ev(RG+'.PxPerYard()')
+lua.execute('ZOOM=40'); run(RG+'.Update()')
+p40=ev(RG+'.PxPerYard()'); print("Zoom 20 -> 40: px/m", round(p20,2), "->", round(p40,2), "| Breite", ev('CBASHunterRing:GetWidth()'))
+assert abs(p40*2-p20)<0.01
+run('SlashCmdList["CBAS"]("ring zoom aus")'); run(RG+'.Update()')
+print("Zoom-Ausgleich aus, Zoom 40: px/m", round(ev(RG+'.PxPerYard()'),2)); assert abs(ev(RG+'.PxPerYard()')-p20)<0.01
+run('SlashCmdList["CBAS"]("ring zoom an")')
+run('SlashCmdList["CBAS"]("ring vergiss")'); print("vergessen:", ev('CBAS.db.settings.hunterRingK'))
+# Wache: die Lua-Falle "x and false or nil" / "x and nil or false" darf nirgends vorkommen
+import glob, re
+bad=[]
+for fn in glob.glob('/home/claude/cbas/CBAS*/**/*.lua', recursive=True):
+    for i,l in enumerate(open(fn,encoding='utf-8'),1):
+        if re.search(r'and\s+false\s+or\s+nil|and\s+nil\s+or\s+', l): bad.append(f"{fn}:{i}")
+print("Lua-Falle im Code:", bad or "keine"); assert not bad

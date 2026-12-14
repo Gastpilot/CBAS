@@ -377,7 +377,8 @@ function HU.LevelPlan(level)
             if not w then empty = true
             elseif not weakest or (w.ilvl or 0) < (weakest.ilvl or 0) then weakest = w end
         end
-        local ref = empty and nil or weakest
+        local ref = nil
+        if not empty then ref = weakest end       -- leerer Platz: mit nichts vergleichen
         local cands = {}
         for _, e in ipairs(G) do
             if e[2] == sl.key and (not e[3] or not fac or e[3] == fac) and not (e[4] and wornIds[e[4]]) then

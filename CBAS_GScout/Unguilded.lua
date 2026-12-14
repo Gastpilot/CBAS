@@ -203,7 +203,7 @@ function GL:Create(p)
         b:SetScript("OnClick", function()
             local pp = GL.selected and ns.People.DB()[GL.selected]
             if not pp then return end
-            pp.rate = (pp.rate == i) and nil or i
+            if pp.rate == i then pp.rate = nil else pp.rate = i end   -- gleicher Stern nochmal = Wertung weg
             GL:Refresh()
         end)
         self.rateBtns[i] = b

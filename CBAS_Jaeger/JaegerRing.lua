@@ -11,6 +11,7 @@
 -- dazu CheckInteractDistance(…, 3) (~10 m) um Totzone und "zu weit" zu unterscheiden; liefert das Spiel das
 -- (im Kampf) nicht, entscheidet der letzte Zustand (vorher Nahkampf/Totzone -> Totzone, sonst zu weit).
 -- Leichtgewichtig: rechnet nur, solange ein angreifbares Ziel da ist, 10x pro Sekunde, sonst gar nicht.
+-- 2.69.3: Eichen 1:1 in der Draufsicht (/crap ring eichen), Zoom-Ausgleich ueber GetCameraZoom.
 -- 2.69.2: Radar im Massstab 5/8/35/40 m + weisser Mob-Ring (geschaetzter Abstand, live).
 -- 2.69.1: drei Ringe (Nahkampf/Totzone/Schuss), aktive Zone hell; Standard an den Fuessen (CENTER 0/-165).
 -- Schalter: Cockpit › Features › Kampf (settings.hunterRing, nil = an). /crap ring [an|aus|verschieben|groesse N|zurueck]
@@ -207,12 +208,42 @@ function RG.Frame()
     return f
 end
 
-function RG.Place()
+-- Massstab (2.69.3, Spielerwunsch "100 % = 1:1 der Spielwelt, geeicht in der Draufsicht"):
+-- hunterRingK = Bildpunkte je Meter * Kamera-Abstand (aus dem Eichen). Von oben ist ein Bodenkreis ein Kreis,
+-- seine Groesse haengt nur am Kamera-Abstand -> Bildpunkte je Meter = K / GetCameraZoom().
+-- hunterRingAspect = Hoehe/Breite (1 = reine Draufsicht; flacher bei schraeger Kamera).
+local function Zoom()
+    if not GetCameraZoom then return nil end
+    local ok, z = pcall(GetCameraZoom)
+    z = ok and S(z)
+    if type(z) ~= "number" or z < 0.5 then return nil end
+    return z
+end
+RG.Zoom = Zoom
+
+function RG.PxPerYard()
+    local c = Cfg()
+    if not c.hunterRingK then return nil end
+    local z = (c.hunterRingZoom ~= false) and Zoom() or nil
+    local zc = c.hunterRingKZoom or z or 1
+    return c.hunterRingK / (z or zc) * ((c.hunterRingSize or 100) / 100)
+end
+
+function RG.Resize()
     if not f then return end
     local c = Cfg()
-    local sc = (c.hunterRingSize or 100) / 100
-    local w = math.floor(360 * sc)
-    local h = math.floor(w * 0.42)          -- flach wie Kreise auf dem Boden
+    local w, h
+    local ppy = RG.PxPerYard()
+    if ppy then
+        w = math.floor(2 * RG.MAXD * ppy + 0.5)
+        h = math.floor(w * (c.hunterRingAspect or 1) + 0.5)
+    else
+        local sc = (c.hunterRingSize or 100) / 100
+        w = math.floor(360 * sc)
+        h = math.floor(w * (c.hunterRingAspect or 0.42))   -- ungeeicht: flach wie Kreise auf dem Boden
+    end
+    w, h = math.max(40, math.min(4000, w)), math.max(10, math.min(4000, h))
+    if f.w == w and f.h == h then return end
     f:SetSize(w, h)
     for _, z in ipairs(RG.ZONES) do
         local t = f.rings[z.st]
@@ -220,6 +251,13 @@ function RG.Place()
     end
     f.w, f.h = w, h
     RG.SizeMob()
+end
+
+function RG.Place()
+    if not f then return end
+    local c = Cfg()
+    f.w = nil
+    RG.Resize()
     f:ClearAllPoints()
     local p = c.hunterRingPos
     -- Standard: Mitte der Ringe auf Hoehe der Fuesse (2.69.1; vorher -95 = Huefte)
@@ -280,6 +318,8 @@ end
 
 function RG.Update()
     if not f then return end
+    RG.Resize()                                   -- Zoom-Ausgleich (billig: nur bei Aenderung)
+    if RG.calib then RG.CalibTick(); return end
     if RG.unlocked then RG.Paint("ok"); return end
     if not (RG.On() and RG.IsHunter() and RG.HasTarget()) then
         f:Hide(); RG.cur = nil; RG.ResetLast(); f.mr = 1
@@ -290,9 +330,78 @@ end
 
 function RG.Check()
     if not ns.db then return end
-    local show = RG.unlocked or (RG.On() and RG.IsHunter() and RG.HasTarget())
+    local show = RG.unlocked or RG.calib or (RG.On() and RG.IsHunter() and RG.HasTarget())
     if show then RG.Frame():Show(); pcall(RG.Update)
     elseif f then f:Hide(); RG.cur = nil; RG.ResetLast() end
+end
+
+---------------------------------------------------------------------------
+-- Eichen in der Draufsicht
+---------------------------------------------------------------------------
+function RG.CalibTick()
+    -- Ringe zeigen den Zustand des Ziels; genau beim Wechsel auf "Schussreichweite" (35 m) ein Signal
+    local st = RG.HasTarget() and RG.State("target") or "far"
+    if st == "ok" and RG.calibLast ~= "ok" and RG.calibLast ~= nil then
+        if PlaySound then pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master") end
+        if RaidNotice_AddMessage and RaidWarningFrame then
+            pcall(RaidNotice_AddMessage, RaidWarningFrame, "JETZT 35 m – stehen bleiben und grünen Ring an den Mob drehen", { r = 0.3, g = 1, b = 0.4 })
+        end
+    end
+    RG.calibLast = st
+    RG.Paint(st == "far" and "ok" or st)
+    local c = Cfg()
+    f.label:SetText(string.format("EICHEN · Mausrad = Größe · Umschalt+Mausrad = Neigung (%d %%) · ziehen = Mitte · /crap ring eichen = fertig",
+        math.floor((c.hunterRingAspect or 1) * 100 + 0.5)))
+end
+
+function RG.OnWheel(d)
+    if not RG.calib then return end
+    local c = Cfg()
+    if IsShiftKeyDown and IsShiftKeyDown() then
+        c.hunterRingAspect = math.max(0.15, math.min(1, (c.hunterRingAspect or 1) + (d > 0 and 0.02 or -0.02)))
+    else
+        -- Groesse: K so aendern, dass der Ring 2 % groesser/kleiner wird
+        local z = Zoom() or 1
+        if not c.hunterRingK then
+            local w = f and f.w or 360
+            c.hunterRingK = (w / (2 * RG.MAXD)) * z
+            c.hunterRingKZoom = z
+        end
+        c.hunterRingK = c.hunterRingK * (d > 0 and 1.02 or 1 / 1.02)
+        c.hunterRingSize = nil
+    end
+    f.w = nil
+    RG.Resize()
+end
+
+function RG.Calibrate()
+    local fr = RG.Frame()
+    local c = Cfg()
+    if not RG.calib then
+        RG.calib, RG.calibLast = true, nil
+        if not c.hunterRingK then
+            local z = Zoom() or 1
+            c.hunterRingK = ((fr.w or 360) / (2 * RG.MAXD)) * z
+            c.hunterRingKZoom = z
+            c.hunterRingAspect = c.hunterRingAspect or 1
+        end
+        fr:EnableMouse(true)
+        fr:EnableMouseWheel(true)
+        fr:SetScript("OnMouseWheel", function(_, d) RG.OnWheel(d) end)
+        fr.hint:SetText("Kamera ganz nach oben (Draufsicht) · Mob anvisieren · langsam hinlaufen bis zum Signal")
+        fr.hint:Show()
+        ns.Print("Eichen: Kamera ganz nach oben drehen, so dass du von oben auf deinen Char schaust. Mob anvisieren, langsam aus der Ferne hinlaufen. Beim Signal (genau 35 m) stehen bleiben und mit dem Mausrad über den Ringen den GRÜNEN Ring genau an den Mob drehen. Umschalt+Mausrad = Neigung (100 % = rund). Ziehen = Mitte auf deinen Char. Fertig: /crap ring eichen")
+    else
+        RG.calib = false
+        fr:EnableMouse(RG.unlocked and true or false)
+        fr:EnableMouseWheel(false)
+        fr.hint:SetText("Ring ziehen, dann /crap ring verschieben zum Festmachen")
+        fr.hint:SetShown(RG.unlocked and true or false)
+        local z = Zoom()
+        ns.Print(string.format("Geeicht: %.1f Bildpunkte je Meter bei Kamera-Abstand %s. Zoom-Ausgleich %s.",
+            RG.PxPerYard() or 0, z and string.format("%.1f", z) or "?", c.hunterRingZoom == false and "aus" or "an"))
+    end
+    RG.Check()
 end
 
 function RG.SetEnabled(v)
@@ -317,13 +426,22 @@ function RG.Slash(rest)
         c.hunterRingSize = math.max(50, math.min(250, n))
         RG.Place(); ns.Print("Ringgröße " .. c.hunterRingSize .. " %.")
     elseif rest:find("^zur") or rest == "reset" then
-        c.hunterRingPos, c.hunterRingSize = nil, nil
+        c.hunterRingPos, c.hunterRingSize = nil, nil   -- Eichung bleibt (/crap ring vergiss loescht sie)
         RG.Place(); ns.Print("Ring wieder in der Mitte unter dem Char, Größe 100 %.")
+    elseif rest:find("^eich") then
+        RG.Calibrate()
+    elseif rest:find("^zoom") then
+        if rest:find("aus") or rest:find("off") then c.hunterRingZoom = false else c.hunterRingZoom = nil end
+        if f then f.w = nil; RG.Resize() end
+        ns.Print("Zoom-Ausgleich " .. (c.hunterRingZoom == false and "aus: Ringe bleiben gleich groß, egal wie weit du zoomst." or "an: Ringe wachsen und schrumpfen mit dem Kamera-Zoom."))
+    elseif rest:find("^ungeeicht") or rest:find("^vergiss") then
+        c.hunterRingK, c.hunterRingKZoom, c.hunterRingAspect = nil, nil, nil
+        RG.Place(); ns.Print("Eichung gelöscht – wieder flacher Radar ohne Maßstab.")
     elseif rest:find("^ton") then
         c.hunterRingSound = not c.hunterRingSound
         ns.Print("Warnton bei Totzone " .. (c.hunterRingSound and "an." or "aus."))
     else
-        ns.Print("Reichweitenring (Jäger): /crap ring an|aus · verschieben · groesse 50-250 · zurueck · ton. Grün = schießen, rot = Totzone, gelb = Nahkampf, grau = zu weit.")
+        ns.Print("Reichweitenring (Jäger): /crap ring an|aus · eichen (1:1 in der Draufsicht) · zoom an|aus · vergiss · verschieben · groesse 50-250 · zurueck · ton. Grün = schießen, rot = Totzone, gelb = Nahkampf, grau = zu weit.")
     end
 end
 

@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.69.2 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.69.3 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -1203,6 +1203,20 @@ REICHWEITENRING FÜR JÄGER (seit 2.69.0, Cockpit › Features › Kampf, an)
   Ringe auf dem Boden. Der Abstand ist eine Stufe aus Fähigkeits-Reichweiten
   (5, 8, 35, 100 m) und Interaktions-Abständen (ca. 10, 11, 28 m); letztere
   gibt das Spiel nur außerhalb des Kampfs heraus - also genau beim Anlaufen.
+- 1:1 EICHEN (seit 2.69.3) - danach entspricht 100 % der Spielwelt:
+    1. /crap ring eichen
+    2. Kamera ganz nach oben drehen (Draufsicht auf deinen Char).
+    3. Mob anvisieren, aus der Ferne langsam hinlaufen. Genau bei 35 m kommt
+       ein Signal ("JETZT 35 m") - stehen bleiben.
+    4. Mausrad über den Ringen, bis der GRÜNE Ring den Mob berührt.
+       Umschalt+Mausrad = Neigung (100 % = rund, für schräge Kamera flacher).
+       Ziehen = Mitte genau auf deinen Char.
+    5. /crap ring eichen = fertig.
+  Zoom-Ausgleich: CBAS liest den Kamera-Abstand und lässt die Ringe beim
+  Rein-/Rauszoomen mitwachsen, damit sie 1:1 bleiben (/crap ring zoom aus =
+  immer gleich groß). /crap ring vergiss = Eichung löschen.
+  Grenze: Neigst du die Kamera anders als beim Eichen, stimmt der Maßstab
+  nicht mehr - den Winkel bekommt kein Addon.
 - /crap ring verschieben   Ring mit der Maus genau unter deine Füße ziehen,
                            nochmal eingeben = festmachen
   /crap ring groesse 140   Größe 50-250 %
