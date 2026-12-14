@@ -189,3 +189,7 @@ lua.execute('CBASGuildPlusPanel:SetSize(700,420) CBAS.GuildPlus.List.Show() CBAS
 row=[cells(i) for i in (1,2,3)]
 cleo=[r for r in row if "Cleo" in r][0]; print("Cleo mit Notiz-Spec:", cleo)
 assert "Furor" in cleo and "Schutz" in cleo and "62" in cleo
+# 2.72.1: Liste liegt ueber hohen Blizzard-Teilen (Scrollbalken)
+lua.execute('SB=CreateFrame("Frame",nil,CommunitiesFrame) SB:SetFrameLevel(700) SB:Show() CBAS.GuildPlus.List.Show()')
+print("Scrollbalken-Ebene 700, Liste:", ev('CBASGuildPlusPanel:GetFrameLevel()'), "Reiter:", ev('CBAS.GuildPlus.tab:GetFrameLevel()'))
+assert ev('CBASGuildPlusPanel:GetFrameLevel()')>700 and ev('CBAS.GuildPlus.tab:GetFrameLevel()')>ev('CBASGuildPlusPanel:GetFrameLevel()')

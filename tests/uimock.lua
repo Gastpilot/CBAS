@@ -17,6 +17,8 @@ local function newObj()
       CreateTexture = function(s) local x = newObj(); x._parent = s; x._otype = "Texture"; local r = rawget(s, "_regions") or {}; rawset(s, "_regions", r); table.insert(r, x); return x end,
       GetRegions = function(s) return (table.unpack or unpack)(rawget(s, "_regions") or {}) end,
       GetChildren = function(s) return (table.unpack or unpack)(rawget(s, "_kids") or {}) end,
+      SetFrameLevel = function(s, l) rawset(s, "_lvl", l) end,
+      GetFrameLevel = function(s) return rawget(s, "_lvl") or 1 end,
       GetParent = function(s) return rawget(s, "_parent") end,
       CreateMaskTexture = function(s) local x = newObj(); x._parent = s; x._otype = "MaskTexture"; return x end,
       AddMaskTexture = function(s, m) rawset(s, "_mask", m) end, RemoveMaskTexture = function(s) rawset(s, "_mask", nil) end,

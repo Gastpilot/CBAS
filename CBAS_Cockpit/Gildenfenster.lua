@@ -821,6 +821,31 @@ function L.Anchor()
     f:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", -6, 28)
 end
 
+-- Ueber alles im Gildenfenster legen: Blizzard setzt Teile sehr hoch (Reiter 510, Scrollbalken ...).
+-- Hoechste Ebene unter CommunitiesFrame suchen (ohne unsere eigenen Frames) und darueber gehen.
+-- (2.72.1, Spieler: "da haengt eine Scrollbar im Bild")
+local function Highest(fr, depth, skip)
+    local top = fr.GetFrameLevel and fr:GetFrameLevel() or 0
+    if depth <= 0 or not fr.GetChildren then return top end
+    for _, c in ipairs({ fr:GetChildren() }) do
+        if c ~= skip and c ~= GP.tab and c.IsShown and c:IsShown() then
+            local l = Highest(c, depth - 1, skip)
+            if l > top then top = l end
+        end
+    end
+    return top
+end
+GP.Highest = Highest
+
+function L.Raise()
+    local f, cf = L.frame, _G.CommunitiesFrame
+    if not (f and cf) then return end
+    if f.SetFrameStrata and cf.GetFrameStrata then f:SetFrameStrata(cf:GetFrameStrata()) end
+    local top = Highest(cf, 6, f)
+    f:SetFrameLevel(math.min(9000, top + 5))
+    if GP.tab then GP.tab:SetFrameLevel(math.min(9100, math.max(top, f:GetFrameLevel()) + 20)) end
+end
+
 function L.Create()
     if L.frame then return L.frame end
     local cf = _G.CommunitiesFrame
@@ -1115,7 +1140,7 @@ function GP.AttachTab()
         tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight")
         tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     end
-    tab:SetFrameLevel((cf:GetFrameLevel() or 1) + 30)
+    tab:SetFrameLevel(math.max((cf:GetFrameLevel() or 1) + 30, 520))   -- ueber Blizzards Reiter (510)
     local icon = rawget(tab, "Icon")
     if type(icon) == "table" then icon:SetTexture("Interface\\AddOns\\CBAS\\Media\\Unicorn") end
     tab.tooltip = "CBAS: Mitglieder mit Spec, Berufen, Itemlevel, zuletzt online und Notiz – mit Suche und Berufe-Filter"
@@ -1146,6 +1171,7 @@ function L.Show()
     if not f then return end
     L.Anchor()
     f:Show()
+    L.Raise()
     L.Layout()
     if GP.tab then GP.tab:SetChecked(true) end
     -- Blizzard-Reiter optisch abwaehlen (reiner Anzeigezustand)
