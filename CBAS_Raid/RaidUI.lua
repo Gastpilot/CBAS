@@ -544,7 +544,18 @@ end)
 ---------------------------------------------------------------------------
 -- Einstellungen (kleine Leiste in der Consumables-Ansicht reicht nicht: eigene Schalter im Raid-Kopf per Befehl)
 ---------------------------------------------------------------------------
+-- 2.71.5: hoechstens alle 0,5 s neu zeichnen (vorher bei jeder Raid-/Beute-/Systemnachricht)
+local refreshAt, refreshQueued = 0, false
 function R.Refresh()
+    local t = GetTime and GetTime() or 0
+    if t - refreshAt < 0.5 then
+        if not refreshQueued then
+            refreshQueued = true
+            ns.After("Raid", 0.5, function() refreshQueued = false; R.Refresh() end)
+        end
+        return
+    end
+    refreshAt = t
     if V.panel then V:Refresh() end
     if SV.panel then SV:Refresh() end
     if CV.panel then CV:Refresh() end

@@ -130,7 +130,7 @@ print(run('SlashCmdList["CBAS"]("raid ony an")'))
 print(run('SlashCmdList["CBAS"]("raid ony")'))
 print("Feature-Karte:", ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()'))
 assert ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()')=="Alarm"
-print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION')=="2.71.4"
+print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION')=="2.71.5"
 print("Lua-Falle im Code: keine")
 
 # 2.71.1: Fläschchen ohne "Fläschchen" im Buff-Namen, Arkane Brillanz kein Elixier, alle Elixiere sichtbar
@@ -179,7 +179,7 @@ local N = { [17626]="Fläschchen der Titanen", [17627]="Destillierte Weisheit", 
   [17624]="Versteinerung", [11328]="Beweglichkeit", [11349]="Rüstung", [24361]="Regeneration", [11390]="Arkanes Elixier",
   [16323]="Juju-Macht", [24382]="Geist von Zanza" }
 C_Spell.GetSpellName = function(id) return N[id] end
-CBAS.Raid.byName = nil CBAS.Raid.namesTried = nil
+CBAS.Raid.byName = nil CBAS.Raid.namesTried = nil CBAS.Raid.classCache = {}
 ''')
 for name,want in [("Oberste Macht","flask"),("Beweglichkeit","elixir"),("Rüstung","elixir"),("Regeneration","elixir"),
                   ("Arkanes Elixier","elixir"),("Juju-Macht","other"),("Geist von Zanza","other"),("Arkane Brillanz",None),("Machtwort: Seelenstärke",None)]:
@@ -191,3 +191,18 @@ r=ev('CBAS.Raid.ScanUnit("player")')
 print("Scan:", list(r.flask.values()), "| unbekannt:", dict(ev('CBAS.db.raid.unknownBuffs')))
 assert list(r.flask.values())==["Oberste Macht"] and ev('CBAS.db.raid.unknownBuffs["Arkane Brillanz"]')==1
 print(run('SlashCmdList["CBAS"]("raid buffs")'))
+
+# 2.71.5: Tempo – Zwischenspeicher + gebremstes Neuzeichnen
+import time
+lua.execute('CBAS.Raid.classCache = {}')
+names=["Arkane Brillanz","Machtwort: Seelenstärke","Segen der Könige","Oberste Macht","Elixier des Mungos","Satt","Mal der Wildnis","Göttlicher Willen"]*5
+f=lua.eval('function(t) for r=1,200 do for i=1,#t do CBAS.Raid.Classify(t[i]) end end end')
+t0=time.time(); f(lua.table_from(names)); dt=time.time()-t0
+print(f"8000 Buffs einordnen: {dt*1000:.1f} ms"); assert dt < 0.5
+lua.execute('CALLS=0 local o=CBAS.Raid.Refresh CBAS.Raid.UIcount=0')
+n=lua.eval('''function()
+  local c=0 local V=CBAS.Suite.panels.raidcons
+  local orig=CBAS.Raid.ConsRows CBAS.Raid.ConsRows=function(...) c=c+1 return orig(...) end
+  T=500 for i=1,50 do CBAS.Raid.Refresh() end
+  CBAS.Raid.ConsRows=orig return c end''')()
+print("50 Nachrichten hintereinander -> neu gezeichnet:", n, "mal"); assert n <= 1

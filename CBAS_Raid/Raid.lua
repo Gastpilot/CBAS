@@ -495,14 +495,32 @@ R.CAT_WORDS = {
 }
 R.CAT_NAME = { flask = "Fläschchen", elixir = "Elixiere", food = "Essen", world = "Weltbuffs", other = "Sonstiges" }
 
+-- 2.71.5: Ergebnis je Buff-Name merken (vorher bei jedem Buff ~250 Vergleiche -> Ruckler im Raid)
+R.classCache = {}
+local ClassifyRaw
 function R.Classify(name, spellId)
+    if spellId then
+        if R.WORLD_IDS[spellId] then return "world" end
+        if R.FLASK_IDS[spellId] then return "flask" end
+        if R.ELIXIR_IDS[spellId] then return "elixir" end
+        if R.OTHER_IDS[spellId] then return "other" end
+    end
+    if type(name) ~= "string" then return nil end
+    local c = R.classCache[name]
+    if c == nil then
+        c = ClassifyRaw(name) or false
+        R.classCache[name] = c
+    end
+    return c or nil
+end
+ClassifyRaw = function(name, spellId)
     if spellId and R.WORLD_IDS[spellId] then return "world" end
     if spellId and R.FLASK_IDS[spellId] then return "flask" end
     if spellId and R.ELIXIR_IDS[spellId] then return "elixir" end
     if spellId and R.OTHER_IDS[spellId] then return "other" end
     if type(name) ~= "string" then return nil end
     local l = name:lower()
-    if not R.byName and (R.namesTried or -999) < now() - 30 then R.namesTried = now(); R.BuildNames() end
+    if not R.byName and (R.namesTried or -999) < now() - 30 then R.namesTried = now(); if R.BuildNames() > 0 then R.classCache = {} end end
     if R.byName and R.byName[l] then return R.byName[l] end
     -- Klassen-Basis kennt Forever-Fläschchen/Elixiere beim Namen
     for _, c in ipairs(R.CAT_WORDS) do
@@ -555,12 +573,16 @@ function R.ScanUnit(unit)
         if a.name ~= nil and name == nil then return nil end   -- gesperrt
         local cat = R.Classify(name, N(a.spellId))
         if not cat and name then
-            local u = R.db().unknownBuffs
-            if not u then u = {}; R.db().unknownBuffs = u end
-            if u[name] or R.unknownN == nil or R.unknownN < 300 then
-                if not u[name] then R.unknownN = (R.unknownN or 0) + 1 end
-                u[name] = (u[name] or 0) + 1
+            local u = R.unknown
+            if not u then
+                local d = ns.db.raid or R.db()
+                d.unknownBuffs = d.unknownBuffs or {}
+                u = d.unknownBuffs; R.unknown = u
+                R.unknownN = 0
+                for _ in pairs(u) do R.unknownN = R.unknownN + 1 end
             end
+            if u[name] then u[name] = u[name] + 1
+            elseif R.unknownN < 300 then u[name] = 1; R.unknownN = R.unknownN + 1 end
         end
         if cat then
             local label = (cat == "world" and R.WORLD_IDS[N(a.spellId) or 0]) or name

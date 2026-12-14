@@ -5,7 +5,7 @@
 ## X-Website: https://github.com/Gastpilot/CBAS
 ## Category: Craphunt
 ## Author: Craphunt
-## Version: 2.71.4
+## Version: 2.71.5
 ## SavedVariables: CBASDB, GildenScoutDB
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
 ## AddonCompartmentFunc: CBAS_OnCompartmentClick
