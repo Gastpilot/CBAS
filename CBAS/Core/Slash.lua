@@ -13,7 +13,7 @@ needs("Geier", { "geier", "geierwacht", "loot", "check" })
 needs("CanIHave", { "cihi", "canihaveit", "fragen" })
 needs("ChatFlags", { "land", "flagge", "country" })
 needs("Mage", { "mage", "magier" })
-needs("Warri", { "warri", "krieger", "tank", "tanken", "fury", "furor", "hud", "overlay" })
+needs("Warri", { "warri", "krieger", "tank", "tanken", "fury", "furor", "hud", "overlay", "coach" })
 needs("Hunter", { "jäger", "jaeger", "hunter", "jager" })
 needs("PvP", { "pvp", "rang", "ehre", "hkf" })
 needs("Mara", { "mara", "maraudon", "farm" })
@@ -299,6 +299,12 @@ SlashCmdList["CBAS"] = function(msg)
     elseif cmd == "jäger" or cmd == "jaeger" or cmd == "hunter" or cmd == "jager" then
         ns.Suite:Toggle((rest == "gear" or rest == "ausrüstung") and "jaegergear" or ((rest == "start" or rest == "tipps" or rest == "guide") and "jaegerguide")
             or ((rest == "leveln" or rest == "level" or rest == "quests" or rest == "quest") and "jaegerlvl") or "jaeger")
+    elseif (cmd == "hud" or cmd == "overlay") and ns.Klassen.FC and ns.Klassen.SpecRole and ns.Klassen.SpecRole() == "fury" then
+        ns.Klassen.FC.Slash("hud")
+    elseif cmd == "coach" then
+        ns.Klassen.FC.Slash(rest)
+    elseif (cmd == "fury" or cmd == "furor") and ns.Klassen.FC and (rest == "coach" or rest == "analyse" or rest:match("^hs") or rest == "hud" or rest == "dm") then
+        ns.Klassen.FC.Slash(rest == "analyse" and "" or rest)
     elseif cmd == "hud" or cmd == "overlay" then
         local h = ns.Klassen.HUD.db()
         h.on = not h.on

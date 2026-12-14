@@ -27,7 +27,7 @@ CBAS ist in einen Kern und einzelne Addons aufgeteilt. Alle stecken in einer Zip
 | `CBAS_Flipper` | Flipper, Sniper, Preiswache, Gewinn, Kisten |
 | `CBAS_Mage` | Mage-Dienste |
 | `CBAS_Klassen` | Klassen-Basis: Werte, Skillung, BiS-Mechanik (`TK.ROLES`, `TK.BIS_ROLE`, `TK.UpgradePlan`), Ausrüstungs-Ansicht (`TK.UI.NewGear`), Dashboard-Bausteine (`TK.Dash:BuildCommon`), Consumables, Verzauberungen |
-| `CBAS_Warri` | Krieger: Tank, Fury, Kampftafel, Overlay, Pre-BiS-Listen (braucht `CBAS_Klassen`) |
+| `CBAS_Warri` | Krieger: Tank, Fury, Kampftafel, Overlay, Pre-BiS-Listen, Fury-Coach mit Kampf-Analyse (braucht `CBAS_Klassen`) |
 | `CBAS_Jaeger` | Jäger: Dashboard, Leveln, Tipps, Pre-BiS-Liste (braucht `CBAS_Klassen`) |
 | `CBAS_PvP` | Rang, Ehre, Field of Honor |
 | `CBAS_Raid` | Softres.it-Liste (CSV einfügen), Würfe mit SR-Abgleich, Beute, Consumables aller Mitspieler – gespeichert je Raid |

@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.69.4 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.70.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -44,7 +44,8 @@ lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
                     Module bauen darauf auf. Seit 2.63.0 steht darin nichts
                     Klassen-spezifisches mehr: Krieger-Teile (Kampftafel,
                     Tank-Punkte, Haltung, Talente) liegen in CBAS_Warri.
-  CBAS_Warri        Krieger: Tank, Fury, Kampftafel, Overlay, Pre-BiS-Listen
+  CBAS_Warri        Krieger: Tank, Fury, Kampftafel, Overlay, Pre-BiS-Listen,
+                    Fury-Coach mit Kampf-Analyse (seit 2.70.0)
   CBAS_Jaeger       Jäger: Dashboard, Leveln, Tipps, Pre-BiS-Liste
   Ordnernamen = Fensternamen (seit 2.65.1 heißt CBAS_Hunter deshalb
   CBAS_Jaeger). Warri und Jäger brauchen nur CBAS_Klassen, nicht einander. Eine neue Klasse
@@ -668,6 +669,36 @@ WARRI › FURY (neu in 2.33.0, /crap fury, /crap fury gear)
 - Werte-Quelle: Icy Veins "Forever Fury Warrior Stat Priority".
 - Die Seitenleiste wird automatisch etwas kompakter, wenn viele Unter-
   ansichten da sind.
+
+WARRI › FURY-ANALYSE UND FURY-COACH (neu in 2.70.0; /crap coach, /crap hud)
+  Für mehr Schaden mit Fury (2× Einhand). Gilt in DD-Skillung.
+  Wichtig: WoW Forever sperrt das Kampflog für Addons (wie Midnight). CBAS sieht
+  deshalb nur deine eigenen Zauber, deine Wut, Abklingzeiten und Buffs live.
+  Nach dem Kampf liest es Blizzards eigenen Schadensmesser (Schadensanzeige des
+  Spiels, muss in den Optionen an sein): DPS und Schaden je Fähigkeit für alle.
+- Coach-Overlay (an, verschiebbar; /crap hud in Fury-Skillung schaltet es):
+  zeigt im Kampf und mit angreifbarem Ziel die nächste Taste nach Icy Veins:
+  Schlachtruf (wenn er fehlt) › Wirbelwind › Blutdurst › Hinrichten unter 20 %
+  (Blutdurst davor ab 2000 Angriffskraft) › Reckless Swings / Berserkerwut bei
+  Wutmangel › Heldenhafter Stoß ab 65 Wut ("/crap coach hs 70" ändert die
+  Grenze). "Wut sparen" heißt: Wirbelwind/Blutdurst sind gleich wieder da.
+  Darunter der Wut-Balken mit Marken (25 Wirbelwind, 30 Blutdurst, HS-Grenze;
+  gelb ab HS-Grenze, rot am Anschlag) und Blutdurst/Wirbelwind.
+- Warri › Fury-Analyse (/crap coach): jeder Kampf ab 12 s wird ausgewertet.
+  · Kopf: deine DPS, Platz im Raid, Platz unter den Kriegern und der beste
+    andere Krieger (+x % zu dir). ‹ › blättert durch die letzten 40 Kämpfe.
+  · Wo dein Schaden fehlt: sortiert nach grob geschätztem DPS-Verlust –
+    Blutdurst/Wirbelwind bereit, aber nicht gedrückt; Sekunden mit voller Wut;
+    Treffer-/Waffenkunde-Cap; Berserkerhaltung; Schlachtruf; Todeswunsch nicht
+    benutzt; ohne Fläschchen/Elixier/Essen gepullt; Vergleich mit dem besten
+    Krieger (Anteil Heldenhafter Stoß, Anteil Auto-Angriff).
+  · Schadensverteilung: Anteil je Fähigkeit, du gegen den besten Krieger.
+  · Spielweise: Anzahl Blutdurst/Wirbelwind/HS/Hinrichten/Todeswunsch, Wut im
+    Schnitt, Zeit am Anschlag, Haltung, Schlachtruf und Schlaghagel.
+  · Verlauf: DPS je Kampf und wie viel Prozent vom besten Krieger.
+- Die Schätzungen sind Daumenwerte, keine Simulation. Zum Üben reicht eine
+  Trainingspuppe (ohne Vergleich, aber mit Spielweise und Befunden).
+- /crap coach dm zeigt, welche Felder der Schadensmesser je Fähigkeit liefert.
 
 WARRI › TANK (neu in 2.30.0, seit 2.30.1 im Reiter Warri; /crap warri oder /crap tank)
   Hilft beim Tanken mit dem Krieger (geht mit jedem Schild). Alle Werte kommen
