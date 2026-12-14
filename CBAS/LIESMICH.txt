@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.69.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.69.2 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -1194,7 +1194,15 @@ REICHWEITENRING FÜR JÄGER (seit 2.69.0, Cockpit › Features › Kampf, an)
     rot    TOTZONE - zu nah zum Schießen, zu weit für Nahkampf (pulsiert)
     gelb   Nahkampf - Raptorstoß / Zurechtstutzen erreichbar
     grau   zu weit weg
-- Darunter steht es auch als Text.
+- Die Ringe sind maßstabsgetreu zueinander wie ein Radar: innen 5 m
+  (Nahkampf), Mitte 8 m (Ende Totzone), außen 35 m (Schussreichweite),
+  Rand 40 m. Ein WEISSER Ring zeigt, wie weit der Mob weg ist, und schrumpft
+  beim Anlaufen - so siehst du ihn live über die Grenzen wandern.
+  Darunter steht Zone und Abstand, z. B. "Schussreichweite · 11-28 m".
+- Grenze: WoW gibt Addons keinen genauen Abstand zu Gegnern und keine
+  Ringe auf dem Boden. Der Abstand ist eine Stufe aus Fähigkeits-Reichweiten
+  (5, 8, 35, 100 m) und Interaktions-Abständen (ca. 10, 11, 28 m); letztere
+  gibt das Spiel nur außerhalb des Kampfs heraus - also genau beim Anlaufen.
 - /crap ring verschieben   Ring mit der Maus genau unter deine Füße ziehen,
                            nochmal eingeben = festmachen
   /crap ring groesse 140   Größe 50-250 %

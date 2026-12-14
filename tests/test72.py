@@ -57,3 +57,32 @@ print("Größen:", [ev('CBASHunterRing.rings.%s:GetWidth()'%z) for z in ("melee"
 assert a("dead")==1 and a("melee")<0.5 and a("ok")<0.5
 lua.execute('RANGE[75]=true'); run(RG+'.Update()')
 print("Schuss: Alpha melee/dead/ok:", a("melee"), a("dead"), a("ok")); assert a("ok")==1 and a("dead")<0.5
+# 2.69.2: Radar im Massstab + Mob-Ring
+lua.execute('CheckInteractDistance=function(u,i) return CID[i] end CID={} RANGE[1130]=true')
+GetSpellInfoFix=lua.execute('local o=GetSpellInfo GetSpellInfo=function(id) if id==1130 then return "Mal des Jägers" end return o(id) end')
+lua.execute('''local o=IsSpellInRange IsSpellInRange=function(n,u) if n=="Mal des Jägers" then local v=RANGE[1130] if v==nil then return nil end return v and 1 or 0 end return o(n,u) end''')
+def band(shot,melee,cid):
+    lua.execute('RANGE[75]=%s RANGE[2973]=%s RANGE[2974]=%s CID={%s}'%(shot,melee,melee,cid))
+    st=ev(RG+'.State("target")')
+    return ev('(function(s) local a,b=CBAS.HunterRing.Band("target",s) return CBAS.HunterRing.BandText(a,b) end)')(st)
+cases=[("false","false","[3]=false,[2]=false,[4]=false","35–100 m"),
+       ("true","false","[3]=false,[2]=false,[4]=false","28–35 m"),
+       ("true","false","[3]=false,[2]=false,[4]=true","11–28 m"),
+       ("true","false","[3]=false,[2]=true,[4]=true","10–11 m"),
+       ("true","false","[3]=true,[2]=true,[4]=true","8–10 m"),
+       ("false","false","[3]=true,[2]=true,[4]=true","5–8 m"),
+       ("false","true","[3]=true,[2]=true,[4]=true","unter 5 m")]
+for sh,me,cid,exp in cases:
+    got=band(sh,me,cid); print("Anlaufen:", got); assert got==exp,(got,exp)
+lua.execute('RANGE[1130]=false RANGE[75]=false RANGE[2973]=false RANGE[2974]=false CID={[3]=false,[2]=false,[4]=false}')
+print("weit:", ev('(function() local s=CBAS.HunterRing.State("target") local a,b=CBAS.HunterRing.Band("target",s) return CBAS.HunterRing.BandText(a,b) end)()'))
+# Mob-Ring schrumpft beim Anlaufen
+lua.execute('RANGE[1130]=true RANGE[75]=true CID={[3]=false,[2]=false,[4]=false}')
+run(RG+'.Check()')
+w=[]
+for cid in ("[4]=false","[4]=true","[4]=true,[2]=true","[4]=true,[2]=true,[3]=true"):
+    lua.execute('CID={%s}'%cid)
+    for _ in range(8): run(RG+'.Update()')
+    w.append(ev('CBASHunterRing.mob:GetWidth()'))
+print("Mob-Ring Breite beim Anlaufen:", w, "| Ringe:", [ev('CBASHunterRing.rings.%s:GetWidth()'%z) for z in ("melee","dead","ok")], "| Text:", ev('CBASHunterRing.label:GetText()'))
+assert w==sorted(w,reverse=True) and w[0]>w[-1]

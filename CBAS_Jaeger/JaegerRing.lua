@@ -11,6 +11,7 @@
 -- dazu CheckInteractDistance(…, 3) (~10 m) um Totzone und "zu weit" zu unterscheiden; liefert das Spiel das
 -- (im Kampf) nicht, entscheidet der letzte Zustand (vorher Nahkampf/Totzone -> Totzone, sonst zu weit).
 -- Leichtgewichtig: rechnet nur, solange ein angreifbares Ziel da ist, 10x pro Sekunde, sonst gar nicht.
+-- 2.69.2: Radar im Massstab 5/8/35/40 m + weisser Mob-Ring (geschaetzter Abstand, live).
 -- 2.69.1: drei Ringe (Nahkampf/Totzone/Schuss), aktive Zone hell; Standard an den Fuessen (CENTER 0/-165).
 -- Schalter: Cockpit › Features › Kampf (settings.hunterRing, nil = an). /crap ring [an|aus|verschieben|groesse N|zurueck]
 local ADDON = ...
@@ -21,8 +22,16 @@ ns.HunterRing = RG
 
 local TEX = "Interface\\AddOns\\CBAS\\Media\\Ring"
 local SHOT, MELEE1, MELEE2 = 75, 2973, 2974
--- Ringe von innen nach aussen: Anteil an der Gesamtbreite
-RG.ZONES = { { st = "melee", k = 0.36 }, { st = "dead", k = 0.62 }, { st = "ok", k = 1.0 } }
+-- Radar im Massstab (2.69.2, Spielerwunsch: "als Massstab verwenden, live sehen, wie der Mob meine Grenze
+-- ueberschreitet"): Ringe proportional zu 5 / 8 / 35 m, Aussenrand = RG.MAXD m. Dazu ein weisser Ring fuer den
+-- Mob, der den geschaetzten Abstand zeigt und beim Naeherkommen schrumpft.
+-- Grenze: WoW gibt Addons keinen echten Abstand zu Gegnern und keine Projektion auf den Boden. Der Abstand ist
+-- eine Stufe aus Faehigkeits-Reichweiten (5, 8, 35, 100 m) und CheckInteractDistance (~10, ~11, 28 m; die
+-- liefert das Spiel nur ausserhalb des Kampfs - also genau beim Anlaufen).
+RG.MAXD = 40
+RG.ZONES = { { st = "melee", d = 5 }, { st = "dead", d = 8 }, { st = "ok", d = 35 } }
+for _, z in ipairs(RG.ZONES) do z.k = z.d / RG.MAXD end
+local MARK = 1130    -- Mal des Jaegers: 100 m, ohne Mindestreichweite
 RG.STATES = {
     ok    = { c = { 0.30, 0.95, 0.40 }, text = "Schussreichweite" },
     dead  = { c = { 1.00, 0.22, 0.22 }, text = "TOTZONE – Schritt zurück!" },
@@ -74,6 +83,33 @@ local function Close(unit)
     v = ok and S(v)
     if v == nil then return nil end
     return v and true or false
+end
+
+-- CheckInteractDistance: 3 = ~10 m, 2 = ~11 m, 4 = 28 m -> true/false/nil
+local function Within(unit, i)
+    if not CheckInteractDistance then return nil end
+    local ok, v = pcall(CheckInteractDistance, unit, i)
+    v = ok and S(v)
+    if v == nil then return nil end
+    return v and true or false
+end
+
+-- Abstandsstufe zum Ziel: lo, hi in Metern (hi nil = weiter als lo)
+function RG.Band(unit, st)
+    unit = unit or "target"
+    if st == "melee" then return 0, 5 end
+    if st == "dead" then return 5, 8 end
+    if st == "ok" then
+        local w10, w11, w28 = Within(unit, 3), Within(unit, 2), Within(unit, 4)
+        if w10 then return 8, 10 end
+        if w11 then return 10, 11 end
+        if w28 then return 11, 28 end
+        if w28 == false then return 28, 35 end
+        return 8, 35
+    end
+    local m = InRange(MARK, unit)
+    if m == false then return 100, nil end
+    return 35, 100
 end
 
 function RG.HasTarget()
@@ -133,6 +169,13 @@ function RG.Frame()
         f.rings[z.st] = t
     end
     f.ring = f.rings.ok
+    -- Mob-Ring: weiss, zeigt den geschaetzten Abstand
+    local mk = f:CreateTexture(nil, "OVERLAY")
+    mk:SetPoint("CENTER")
+    mk:SetTexture(TEX)
+    mk:SetVertexColor(1, 1, 1, 0.95)
+    f.mob = mk
+    f.mr = 1
     local lbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     lbl:SetPoint("TOP", f, "BOTTOM", 0, -2)
     local fnt, size = lbl:GetFont()
@@ -168,18 +211,35 @@ function RG.Place()
     if not f then return end
     local c = Cfg()
     local sc = (c.hunterRingSize or 100) / 100
-    local w = math.floor(260 * sc)
+    local w = math.floor(360 * sc)
     local h = math.floor(w * 0.42)          -- flach wie Kreise auf dem Boden
     f:SetSize(w, h)
     for _, z in ipairs(RG.ZONES) do
         local t = f.rings[z.st]
         t:SetSize(math.floor(w * z.k), math.floor(h * z.k))
     end
+    f.w, f.h = w, h
+    RG.SizeMob()
     f:ClearAllPoints()
     local p = c.hunterRingPos
     -- Standard: Mitte der Ringe auf Hoehe der Fuesse (2.69.1; vorher -95 = Huefte)
     f:SetPoint("CENTER", UIParent, "CENTER", p and p[1] or 0, p and p[2] or -165)
 end
+
+-- Mob-Ring auf Radius r (Anteil 0..1 von RG.MAXD), weich nachgefuehrt
+function RG.SizeMob()
+    if not (f and f.mob and f.w) then return end
+    local r = math.max(0.04, math.min(1, f.mr or 1))
+    f.mob:SetSize(math.max(6, math.floor(f.w * r)), math.max(3, math.floor(f.h * r)))
+end
+
+local function BandText(lo, hi)
+    if not lo then return "" end
+    if not hi then return "über " .. lo .. " m" end
+    if lo == 0 then return "unter " .. hi .. " m" end
+    return lo .. "–" .. hi .. " m"
+end
+RG.BandText = BandText
 
 function RG.Paint(st)
     local s = RG.STATES[st] or RG.STATES.far
@@ -188,7 +248,25 @@ function RG.Paint(st)
         local active = (z.st == st)
         f.rings[z.st]:SetVertexColor(zc[1], zc[2], zc[3], active and 1 or (st == "far" and 0.18 or 0.28))
     end
-    f.label:SetText(s.text)
+    local lo, hi = RG.Band("target", st)
+    if RG.unlocked then lo, hi = nil, nil end
+    local goal
+    if lo then
+        local mid = hi and (lo + hi) / 2 or RG.MAXD
+        if lo >= 35 then mid = RG.MAXD end
+        goal = math.min(RG.MAXD, mid) / RG.MAXD
+    end
+    if goal then
+        f.mr = (f.mr or goal) + (goal - (f.mr or goal)) * 0.5
+        if math.abs(f.mr - goal) < 0.005 then f.mr = goal end
+        RG.SizeMob()
+        f.mob:SetShown(true)
+        f.mob:SetAlpha((lo >= 35) and 0.45 or 0.95)
+    else
+        f.mob:Hide()
+    end
+    RG.band = lo and BandText(lo, hi) or nil
+    f.label:SetText(s.text .. (RG.band and ("  ·  " .. RG.band) or ""))
     f.label:SetTextColor(s.c[1], s.c[2], s.c[3])
     if f.pulse then
         if st == "dead" then if not f.pulse:IsPlaying() then f.pulse:Play() end
@@ -204,7 +282,7 @@ function RG.Update()
     if not f then return end
     if RG.unlocked then RG.Paint("ok"); return end
     if not (RG.On() and RG.IsHunter() and RG.HasTarget()) then
-        f:Hide(); RG.cur = nil; RG.ResetLast()
+        f:Hide(); RG.cur = nil; RG.ResetLast(); f.mr = 1
         return
     end
     RG.Paint(RG.State("target"))
@@ -276,6 +354,6 @@ ns.TimeFrame(ev, "Jäger-Ring")
 ev:SetScript("OnEvent", function(_, event, unit)
     if ns.Off(event) then return end
     if event == "UNIT_FLAGS" and unit ~= "target" then return end
-    if event == "PLAYER_TARGET_CHANGED" then RG.ResetLast() end
+    if event == "PLAYER_TARGET_CHANGED" then RG.ResetLast(); if f then f.mr = 1 end end
     pcall(RG.Check)
 end)
