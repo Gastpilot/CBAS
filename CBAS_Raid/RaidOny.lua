@@ -1,0 +1,538 @@
+-- CBAS Raid › Onyxia: Deep Breath auf der Minimap (seit 2.71.0, Spielerwunsch: "Ony macht einen Deep Breath
+-- und der geht immer anders durch den Raum – am besten auf der Minimap mit einem Strich, Ony als Position und
+-- dann ein Strich auf die gegenueberliegende Seite").
+--
+-- So geht's: Onyxia hat acht Deep-Breath-Zauber, einen je Richtung (N->S, S->N, O->W, W->O und die vier
+-- Diagonalen). Jeder startet an einem festen Punkt am Rand der Hoehle und fliegt zum gegenueberliegenden.
+-- Aus der Zauber-ID (UNIT_SPELLCAST_START) kennen wir also Start und Ziel und zeichnen:
+--   * auf der Minimap: Ony-Symbol am Startpunkt, rote Bahn (Breite ~ Feuerspur) bis zur anderen Seite
+--   * oben in der Mitte: "DEEP BREATH: von Norden nach Sueden" + ob DU in der Bahn stehst und wohin raus
+-- Die Minimap braucht die eigene Position (UnitPosition bzw. Karte). Liefert das Spiel in der Instanz keine
+-- Position (Midnight-Sperre), erscheint stattdessen ein kleiner Raum-Radar neben der Minimap (Norden oben).
+-- Ist die Zauber-ID gesperrt (secret) oder unbekannt, reicht das Emote "... holt tief Luft" fuer eine Warnung
+-- ohne Richtung. Unbekannte lange Boss-Zauber werden gemerkt (/crap raid ony zeigt sie), damit wir sie
+-- nachtragen koennen.
+-- Koordinaten: Weltkoordinaten (Norden, Westen) wie UnitPosition sie liefert; Punkte aus boss_onyxia
+-- (TrinityCore/AzerothCore, MoveData). Nur anzeigen, nichts in den Chat.
+-- Befehle: /crap raid ony [test [richtung] | an | aus | ton | status]
+local ADDON = ...
+local ns = _G.CBAS
+local S = ns.S
+local R = ns.Raid
+if not R then return end
+local O = {}
+R.Ony = O
+
+local function pk(ok, ...) if ok then return ... end end
+local function P(f, ...) if f then return pk(pcall(f, ...)) end end
+local function N(v) v = S(v); return type(v) == "number" and v or nil end
+local function now() return GetTime and GetTime() or 0 end
+
+O.INSTANCE = 249                     -- Onyxia's Lair
+O.CENTER = { -23.62, -215.36 }       -- Mitte der Hoehle
+O.POINTS = {
+    N  = { 22.88, -217.15 },  S  = { -65.84, -213.81 },
+    W  = { -33.56, -182.68 }, E  = { -31.50, -250.12 },
+    NW = { 6.90, -180.25 },   SE = { -63.52, -240.10 },
+    NE = { 10.22, -247.91 },  SW = { -58.25, -189.02 },
+}
+-- Zauber-ID -> { von, nach }
+O.SPELLS = {
+    [17086] = { "N", "S" },   [18351] = { "S", "N" },
+    [18576] = { "E", "W" },   [18609] = { "W", "E" },
+    [18584] = { "NW", "SE" }, [18564] = { "SE", "NW" },
+    [18617] = { "NE", "SW" }, [18596] = { "SW", "NE" },
+}
+O.NAMES = { N = "Norden", S = "Süden", E = "Osten", W = "Westen",
+    NE = "Nordosten", NW = "Nordwesten", SE = "Südosten", SW = "Südwesten" }
+O.ALIAS = { n = "N", s = "S", o = "E", e = "E", w = "W", no = "NE", ne = "NE", nw = "NW",
+    so = "SE", se = "SE", sw = "SW" }
+O.WIDTH = 20       -- Bahnbreite in Metern (Feuerspur ~10 m links und rechts der Flugbahn)
+O.SAFE = 4         -- Sicherheitsaufschlag in Metern
+O.SHOW = 12        -- so lange bleibt die Anzeige (8 s Zauber + Flug)
+O.EMOTES = { "deep breath", "tief luft", "atmet tief", "tiefen atem", "tief ein" }
+
+function O.Set(k) return R.db().set[k] end
+R.DEFAULTS.onyBreath = true
+R.DEFAULTS.onySound = true
+local function Log()
+    local d = R.db()
+    d.ony = d.ony or { seen = {}, unknown = {} }
+    return d.ony
+end
+
+---------------------------------------------------------------------------
+-- Wo bin ich? (Weltkoordinaten Norden/Westen) – UnitPosition, sonst ueber die Karte
+---------------------------------------------------------------------------
+function O.PlayerPos()
+    local a, b = P(UnitPosition, "player")
+    a, b = N(a), N(b)
+    if a and b and (a ~= 0 or b ~= 0) then return a, b, "UnitPosition" end
+    if C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition and C_Map.GetWorldPosFromMapPos then
+        local m = N(P(C_Map.GetBestMapForUnit, "player"))
+        local p = m and P(C_Map.GetPlayerMapPosition, m, "player")
+        if p then
+            local _, w = P(C_Map.GetWorldPosFromMapPos, m, p)
+            if w then
+                local x, y = w.x, w.y
+                if w.GetXY then x, y = P(w.GetXY, w) end
+                x, y = N(x), N(y)
+                if x and y then return x, y, "Karte" end
+            end
+        end
+    end
+    return nil
+end
+function O.Facing()
+    local f = N(P(GetPlayerFacing))
+    return f
+end
+function O.InLair()
+    if O.forceLair then return true end
+    local name, _, _, _, _, _, _, id = P(GetInstanceInfo)
+    id, name = N(id), S(name)
+    if id == O.INSTANCE then return true end
+    return type(name) == "string" and name:lower():find("onyxia", 1, true) ~= nil
+end
+
+---------------------------------------------------------------------------
+-- Rechnen (reine Mathematik, testbar)
+---------------------------------------------------------------------------
+-- Abstand Punkt (px,py) zur Strecke a-b und Seite (Vorzeichen) + naechster Punkt auf der Strecke
+function O.SegDist(px, py, ax, ay, bx, by)
+    local dx, dy = bx - ax, by - ay
+    local len2 = dx * dx + dy * dy
+    local t = len2 > 0 and ((px - ax) * dx + (py - ay) * dy) / len2 or 0
+    t = math.max(0, math.min(1, t))
+    local cx, cy = ax + t * dx, ay + t * dy
+    local side = dx * (py - ay) - dy * (px - ax)
+    return math.sqrt((px - cx) ^ 2 + (py - cy) ^ 2), side, cx, cy
+end
+-- Richtung (dNorden, dWesten) -> Kuerzel N/NE/E/...
+function O.Compass(dn, dw)
+    local a = math.atan2 and math.atan2(dw, dn) or math.atan(dw, dn)   -- 0 = Norden, + = gegen den Uhrzeigersinn (Westen)
+    local k = math.floor((a / (math.pi / 4)) + 0.5) % 8
+    return ({ [0] = "N", "NW", "W", "SW", "S", "SE", "E", "NE" })[k]
+end
+-- relativ zur Blickrichtung: links/rechts/vorne/hinten
+function O.Relative(dn, dw, facing)
+    if not facing then return nil end
+    local a = math.atan2 and math.atan2(dw, dn) or math.atan(dw, dn)
+    local r = (a - facing) % (2 * math.pi)
+    if r > math.pi then r = r - 2 * math.pi end
+    if math.abs(r) < math.pi / 4 then return "nach vorne"
+    elseif math.abs(r) > 3 * math.pi / 4 then return "nach hinten"
+    elseif r > 0 then return "nach links" else return "nach rechts" end
+end
+-- Wohin raus? senkrecht weg von der Bahn, auf der Seite, auf der ich stehe (genau drauf: zur Raummitte hin
+-- liegt die kuerzere Seite nicht fest -> die Seite, die naeher an der Mitte ist, ist sicherer vor dem Rand)
+function O.Escape(px, py, ax, ay, bx, by)
+    local dist, side = O.SegDist(px, py, ax, ay, bx, by)
+    local dx, dy = bx - ax, by - ay
+    local l = math.sqrt(dx * dx + dy * dy); if l == 0 then return nil end
+    local nx, ny = -dy / l, dx / l               -- Normale zur Seite mit side > 0
+    local sd = side / l                          -- Abstand mit Vorzeichen
+    if math.abs(sd) < 0.5 then
+        -- fast genau auf der Linie: Seite Richtung Raummitte (dort ist mehr Platz)
+        local _, cs = O.SegDist(O.CENTER[1], O.CENTER[2], ax, ay, bx, by)
+        sd = (cs ~= 0) and cs or 1
+    end
+    if sd < 0 then nx, ny = -nx, -ny end
+    return nx, ny, dist
+end
+-- Auf die Minimap: Welt-Abstand -> Bildpunkte (Norden oben; bei drehender Minimap mitgedreht)
+function O.ToMap(dn, dw, ppy, facing)
+    local x, y = -dw, dn                         -- Osten rechts, Norden oben
+    if facing then
+        local c, s = math.cos(facing), math.sin(facing)
+        x, y = x * c + y * s, -x * s + y * c
+    end
+    return x * ppy, y * ppy
+end
+-- Strecke auf Kreis (Radius r um 0/0) zuschneiden; nil wenn ganz draussen
+function O.Clip(x1, y1, x2, y2, r)
+    local function inside(x, y) return x * x + y * y <= r * r end
+    if inside(x1, y1) and inside(x2, y2) then return x1, y1, x2, y2 end
+    local dx, dy = x2 - x1, y2 - y1
+    local a = dx * dx + dy * dy
+    if a == 0 then return nil end
+    local b = 2 * (x1 * dx + y1 * dy)
+    local c = x1 * x1 + y1 * y1 - r * r
+    local disc = b * b - 4 * a * c
+    if disc <= 0 then return nil end
+    local sq = math.sqrt(disc)
+    local t1, t2 = (-b - sq) / (2 * a), (-b + sq) / (2 * a)
+    t1, t2 = math.max(0, t1), math.min(1, t2)
+    if t1 >= t2 then return nil end
+    return x1 + t1 * dx, y1 + t1 * dy, x1 + t2 * dx, y1 + t2 * dy
+end
+
+---------------------------------------------------------------------------
+-- Minimap-Massstab
+---------------------------------------------------------------------------
+O.INDOOR = { [0] = 300, 240, 180, 120, 80, 50 }
+O.OUTDOOR = { [0] = 466.667, 400, 333.333, 266.667, 200, 133.333 }
+function O.MapRadiusYards()
+    if C_Minimap and C_Minimap.GetViewRadius then
+        local r = N(P(C_Minimap.GetViewRadius))
+        if r and r > 0 then return r end
+    end
+    local mm = _G.Minimap
+    local z = mm and N(P(mm.GetZoom, mm)) or 0
+    local indoor = S(P(IsIndoors))
+    local d = (indoor and O.INDOOR or O.OUTDOOR)[z] or 300
+    return d / 2
+end
+local function Rotating()
+    local v = GetCVar and S(P(GetCVar, "rotateMinimap"))
+    return v == "1"
+end
+
+---------------------------------------------------------------------------
+-- Anzeige
+---------------------------------------------------------------------------
+local function NewLine(f, r, g, b, a, layer)
+    if not f.CreateLine then return nil end
+    local l = f:CreateLine(nil, layer or "OVERLAY")
+    if not l then return nil end
+    l:SetColorTexture(r, g, b, a)
+    return l
+end
+local function Dot(f, size, tex, r, g, b)
+    local t = f:CreateTexture(nil, "OVERLAY", nil, 7)
+    t:SetSize(size, size)
+    t:SetTexture(tex)
+    if r then t:SetVertexColor(r, g, b) end
+    return t
+end
+
+-- auf der Minimap
+function O.MapFrame()
+    if O.mf then return O.mf end
+    local mm = _G.Minimap
+    if not mm then return nil end
+    local f = CreateFrame("Frame", "CBASOnyBreathMap", mm)
+    f:SetAllPoints(mm)
+    f:SetFrameLevel((P(mm.GetFrameLevel, mm) or 1) + 20)
+    f.band = NewLine(f, 1, 0.15, 0.05, 0.45, "ARTWORK")
+    f.core = NewLine(f, 1, 0.85, 0.2, 0.95, "OVERLAY")
+    f.ony = Dot(f, 18, "Interface\\Icons\\INV_Misc_Head_Dragon_Black")
+    f.goal = Dot(f, 12, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7")
+    f:Hide()
+    O.mf = f
+    return f
+end
+
+-- Raum-Radar (falls keine eigene Position): neben der Minimap, Norden oben
+O.RADAR = 150
+function O.RadarFrame()
+    if O.rf then return O.rf end
+    local f = CreateFrame("Frame", "CBASOnyBreathRadar", UIParent)
+    f:SetSize(O.RADAR, O.RADAR)
+    local mm = _G.Minimap
+    if mm then f:SetPoint("TOPRIGHT", mm, "TOPLEFT", -12, 0) else f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -220, -20) end
+    f:SetFrameStrata("HIGH")
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetTexture("Interface\\AddOns\\CBAS\\Media\\Ring")
+    bg:SetVertexColor(0.8, 0.8, 0.85, 0.9)
+    local fill = f:CreateTexture(nil, "BACKGROUND", nil, -1)
+    fill:SetPoint("TOPLEFT", 8, -8); fill:SetPoint("BOTTOMRIGHT", -8, 8)
+    fill:SetColorTexture(0, 0, 0, 0.55)
+    if fill.CreateMaskTexture then
+        local m = f:CreateMaskTexture()
+        m:SetAllPoints(fill)
+        m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        fill:AddMaskTexture(m)
+    end
+    local nl = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    nl:SetPoint("TOP", 0, 12); nl:SetText("N")
+    local t = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    t:SetPoint("TOP", f, "BOTTOM", 0, -2); t:SetText("Onyxias Hort (Norden oben)")
+    f.band = NewLine(f, 1, 0.15, 0.05, 0.5, "ARTWORK")
+    f.core = NewLine(f, 1, 0.85, 0.2, 1, "OVERLAY")
+    f.ony = Dot(f, 22, "Interface\\Icons\\INV_Misc_Head_Dragon_Black")
+    f.goal = Dot(f, 14, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7")
+    f:Hide()
+    O.rf = f
+    return f
+end
+
+-- grosse Warnung oben in der Mitte
+function O.WarnFrame()
+    if O.wf then return O.wf end
+    local f = CreateFrame("Frame", "CBASOnyBreathWarn", UIParent)
+    f:SetSize(600, 70)
+    f:SetPoint("TOP", UIParent, "TOP", 0, -150)
+    f:SetFrameStrata("HIGH")
+    f.t1 = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+    f.t1:SetPoint("TOP")
+    f.t1:SetTextColor(1, 0.35, 0.15)
+    f.t2 = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    f.t2:SetPoint("TOP", f.t1, "BOTTOM", 0, -6)
+    f:Hide()
+    O.wf = f
+    return f
+end
+
+local function PlaceLine(l, x1, y1, x2, y2, rel, w)
+    if not l then return end
+    l:ClearAllPoints()
+    l:SetStartPoint("CENTER", rel, x1, y1)
+    l:SetEndPoint("CENTER", rel, x2, y2)
+    l:SetThickness(math.max(1, w))
+    l:Show()
+end
+
+-- Bahn in Weltkoordinaten (mit Test-Verschiebung)
+function O.Path()
+    local a = O.active
+    if not a or not a.from then return nil end
+    local p, q = O.POINTS[a.from], O.POINTS[a.to]
+    local sx, sy = a.shift and a.shift[1] or 0, a.shift and a.shift[2] or 0
+    return p[1] + sx, p[2] + sy, q[1] + sx, q[2] + sy
+end
+
+function O.Draw()
+    local a = O.active
+    if not a then return end
+    local wf = O.WarnFrame()
+    local ax, ay, bx, by = O.Path()
+    local px, py = O.PlayerPos()
+    local mapOk = false
+    if ax and px then
+        local mf = O.MapFrame()
+        if mf then
+            local mm = _G.Minimap
+            local r = (N(P(mm.GetWidth, mm)) or 140) / 2
+            local ppy = r / O.MapRadiusYards()
+            local fac = Rotating() and O.Facing() or nil
+            local x1, y1 = O.ToMap(ax - px, ay - py, ppy, fac)
+            local x2, y2 = O.ToMap(bx - px, by - py, ppy, fac)
+            local c1, d1, c2, d2 = O.Clip(x1, y1, x2, y2, r)
+            if c1 then
+                PlaceLine(mf.band, c1, d1, c2, d2, mf, O.WIDTH * ppy)
+                PlaceLine(mf.core, c1, d1, c2, d2, mf, 2)
+            else
+                if mf.band then mf.band:Hide() end
+                if mf.core then mf.core:Hide() end
+            end
+            mf.ony:ClearAllPoints(); mf.ony:SetPoint("CENTER", mf, "CENTER", x1, y1)
+            mf.ony:SetShown(x1 * x1 + y1 * y1 <= r * r)
+            mf.goal:ClearAllPoints(); mf.goal:SetPoint("CENTER", mf, "CENTER", x2, y2)
+            mf.goal:SetShown(x2 * x2 + y2 * y2 <= r * r)
+            mf:Show()
+            mapOk = true
+        end
+    end
+    if O.rf then O.rf:Hide() end
+    if ax and not mapOk then
+        -- Raum-Radar: Raum (~90 m) auf den Kreis, Norden oben, Mitte = Hoehlenmitte
+        local rf = O.RadarFrame()
+        local sx, sy = a.shift and a.shift[1] or 0, a.shift and a.shift[2] or 0
+        local cx, cy = O.CENTER[1] + sx, O.CENTER[2] + sy
+        local ppy = (O.RADAR / 2 - 14) / 50
+        local x1, y1 = O.ToMap(ax - cx, ay - cy, ppy)
+        local x2, y2 = O.ToMap(bx - cx, by - cy, ppy)
+        PlaceLine(rf.band, x1, y1, x2, y2, rf, O.WIDTH * ppy)
+        PlaceLine(rf.core, x1, y1, x2, y2, rf, 2)
+        rf.ony:ClearAllPoints(); rf.ony:SetPoint("CENTER", rf, "CENTER", x1, y1)
+        rf.goal:ClearAllPoints(); rf.goal:SetPoint("CENTER", rf, "CENTER", x2, y2)
+        rf:Show()
+    end
+    -- Text
+    local left = math.max(0, math.ceil((a.until_ or 0) - now()))
+    if a.from then
+        wf.t1:SetText(string.format("DEEP BREATH: %s → %s  (%d)", O.NAMES[a.from], O.NAMES[a.to], left))
+    else
+        wf.t1:SetText(string.format("DEEP BREATH!  (%d)", left))
+    end
+    local msg
+    if ax and px then
+        local nx, ny, dist = O.Escape(px, py, ax, ay, bx, by)
+        if dist and dist < O.WIDTH / 2 + O.SAFE then
+            local need = math.ceil(O.WIDTH / 2 + O.SAFE - dist)
+            local rel = O.Relative(nx, ny, O.Facing())
+            msg = string.format("|cffff3030DU STEHST IN DER BAHN!|r  Lauf %s%s (~%d m)",
+                rel and (rel .. " / ") or "", O.NAMES[O.Compass(nx, ny)], need)
+        elseif dist then
+            msg = string.format("|cff40ff40Sicher|r – %d m neben der Bahn. Nicht reinlaufen!", math.floor(dist - O.WIDTH / 2))
+        end
+    elseif a.from then
+        msg = "Ony fliegt von " .. O.NAMES[a.from] .. " nach " .. O.NAMES[a.to] .. " – raus aus der Linie, zur Seite!"
+    else
+        msg = "Richtung unbekannt: schau, wohin Ony zeigt, und lauf zur Seite!"
+    end
+    wf.t2:SetText(msg or "")
+    wf:Show()
+end
+
+function O.Hide()
+    O.active = nil
+    if O.mf then O.mf:Hide() end
+    if O.rf then O.rf:Hide() end
+    if O.wf then O.wf:Hide() end
+    if O.ticker then O.ticker:SetScript("OnUpdate", nil) end
+end
+
+-- Deep Breath beginnt. from = Kuerzel oder nil (unbekannt), src = woher wir es wissen
+function O.Start(from, src, test)
+    if not O.Set("onyBreath") and not test then return end
+    local a = O.active
+    -- schon mit Richtung aktiv? Emote danach aendert nichts
+    if a and a.from and not from and now() < (a.until_ or 0) then return end
+    local to
+    if from then
+        for _, v in pairs(O.SPELLS) do if v[1] == from then to = v[2] end end
+    end
+    O.active = { from = from, to = to, src = src, t = now(), until_ = now() + O.SHOW }
+    if test then
+        -- Test ausserhalb der Hoehle: Raum um mich herum legen
+        local px, py = O.PlayerPos()
+        if px and not O.InLair() then O.active.shift = { px - O.CENTER[1], py - O.CENTER[2] } end
+    end
+    if not (a and now() < (a.until_ or 0)) and O.Set("onySound") and PlaySound and SOUNDKIT then
+        pcall(PlaySound, SOUNDKIT.RAID_WARNING or 8959, "Master")
+    end
+    if not O.ticker then
+        O.ticker = CreateFrame("Frame")
+        ns.TimeFrame(O.ticker, "Raid-Ony")
+    end
+    local acc = 1
+    O.ticker:SetScript("OnUpdate", function(_, dt)
+        acc = acc + (dt or 0)
+        if acc < 0.05 then return end
+        acc = 0
+        if not O.active or now() > (O.active.until_ or 0) then O.Hide(); return end
+        pcall(O.Draw)
+    end)
+    pcall(O.Draw)
+end
+
+---------------------------------------------------------------------------
+-- Erkennen
+---------------------------------------------------------------------------
+local function BreathName(n)
+    n = type(n) == "string" and n:lower() or ""
+    if n:find("flam", 1, true) then return false end   -- Flammenatem (normaler Frontal-Atem) ist kein Deep Breath
+    return n:find("breath", 1, true) or n:find("atem", 1, true) or n:find("odem", 1, true)
+end
+function O.OnCast(unit, spellID)
+    unit = S(unit)
+    if type(unit) ~= "string" then return end
+    if not (unit:find("^boss") or unit == "target" or unit == "focus" or unit:find("target$") or unit:find("^nameplate")) then return end
+    local id = N(spellID)
+    local dir = id and O.SPELLS[id]
+    if dir then
+        local lg = Log()
+        lg.seen[id] = (lg.seen[id] or 0) + 1
+        return O.Start(dir[1], "Zauber " .. id)
+    end
+    -- unbekannt oder gesperrt: lange Zauber des Bosses merken, Atem-Namen trotzdem warnen
+    local name, _, _, st, en, _, _, _, sid = P(UnitCastingInfo, unit)
+    name, st, en, sid = S(name), N(st), N(en), N(sid) or id
+    local dur = (st and en) and (en - st) / 1000 or nil
+    if name and dur and dur >= 3 and unit:find("^boss") then
+        local u = Log().unknown
+        local key = tostring(sid or "?") .. " " .. name
+        local found
+        for _, e in ipairs(u) do if e.k == key then e.n = e.n + 1; found = true end end
+        if not found then
+            table.insert(u, 1, { k = key, id = sid, name = name, dur = dur, n = 1, t = time() })
+            while #u > 20 do table.remove(u) end
+        end
+    end
+    if name and BreathName(name) and (not dur or dur >= 3) and O.InLair() then
+        O.Start(nil, "Zaubername")
+    end
+end
+function O.OnEmote(msg)
+    msg = S(msg)
+    if type(msg) ~= "string" then return end
+    local m = msg:lower()
+    for _, p in ipairs(O.EMOTES) do
+        if m:find(p, 1, true) then return O.Start(nil, "Emote") end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Befehle
+---------------------------------------------------------------------------
+function O.Status()
+    local px, py, how = O.PlayerPos()
+    local lines = {}
+    lines[#lines + 1] = "Ony-Atem: " .. (O.Set("onyBreath") and "|cff40ff40an|r" or "|cffff4040aus|r")
+        .. ", Ton " .. (O.Set("onySound") and "an" or "aus") .. ", in Onyxias Hort: " .. (O.InLair() and "ja" or "nein")
+    lines[#lines + 1] = px and string.format("Eigene Position: %.1f / %.1f (%s) – Strich auf der Minimap möglich.", px, py, how)
+        or "Eigene Position: |cffffd100gesperrt|r – dann zeigt ein Raum-Radar neben der Minimap die Bahn (Norden oben)."
+    lines[#lines + 1] = string.format("Minimap: %.0f m Radius, %s", O.MapRadiusYards(), Rotating() and "drehend" or "Norden oben")
+    local lg = Log()
+    local seen = {}
+    for id, n in pairs(lg.seen) do seen[#seen + 1] = id .. "×" .. n end
+    if #seen > 0 then lines[#lines + 1] = "Erkannte Atem-Zauber: " .. table.concat(seen, ", ") end
+    for i, e in ipairs(lg.unknown) do
+        if i > 5 then break end
+        lines[#lines + 1] = string.format("  unbekannter Boss-Zauber: %s (ID %s, %.1f s) ×%d", e.name, tostring(e.id or "?"), e.dur or 0, e.n)
+    end
+    return lines
+end
+function O.Slash(arg)
+    local cmd, rest = (arg or ""):lower():match("^(%S*)%s*(.-)$")
+    local set = R.db().set
+    if cmd == "test" then
+        local dir = O.ALIAS[rest] or (O.POINTS[rest:upper()] and rest:upper())
+        if not dir then
+            local keys = { "N", "S", "E", "W", "NE", "NW", "SE", "SW" }
+            dir = keys[math.random(#keys)]
+        end
+        O.Start(dir, "Test", true)
+        ns.Print("Ony-Test: Deep Breath von " .. O.NAMES[dir] .. ". Andere Richtung: /crap raid ony test no|sw|n …")
+    elseif cmd == "an" or cmd == "aus" then
+        set.onyBreath = (cmd == "an")
+        ns.Print("Ony-Atem-Anzeige " .. cmd .. ".")
+    elseif cmd == "ton" then
+        set.onySound = not set.onySound
+        ns.Print("Ony-Atem: Ton " .. (set.onySound and "an" or "aus") .. ".")
+    elseif cmd == "weg" or cmd == "stop" then
+        O.Hide()
+    else
+        for _, l in ipairs(O.Status()) do ns.Print(l) end
+        ns.Print("/crap raid ony test [n|s|o|w|no|nw|so|sw] · an · aus · ton")
+    end
+end
+
+---------------------------------------------------------------------------
+-- Ereignisse: nur in Onyxias Hort lauschen
+---------------------------------------------------------------------------
+local ev = CreateFrame("Frame")
+ns.TimeFrame(ev, "Raid-Ony")
+O.ev = ev
+local LIVE = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "CHAT_MSG_RAID_BOSS_EMOTE", "CHAT_MSG_MONSTER_EMOTE" }
+function O.Zone()
+    local on = O.InLair()
+    if on == O.listening then return end
+    O.listening = on
+    for _, e in ipairs(LIVE) do
+        if on then pcall(ev.RegisterEvent, ev, e) else pcall(ev.UnregisterEvent, ev, e) end
+    end
+    if not on then O.Hide() end
+end
+ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+ev:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
+    if ns.Off(event) then return end
+    if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then return O.Zone() end
+    if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
+        O.OnCast(a1, a3)
+    else
+        O.OnEmote(a1)
+    end
+end)
+
+if ns.Feature then
+    ns.Feature({ id = "onyBreath", group = "Alarm", name = "Onyxia: Deep Breath auf der Minimap",
+        icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black",
+        desc = "Zeigt bei Onyxias tiefem Atem ihre Position und die Feuerbahn auf der Minimap – und ob du drinstehst. Test: /crap raid ony test",
+        get = function() return O.Set("onyBreath") and true or false end,
+        set = function(v) R.db().set.onyBreath = v and true or false end })
+end

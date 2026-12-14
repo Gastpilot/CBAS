@@ -1,0 +1,134 @@
+# 2.71.0: Raid › Onyxia Deep Breath auf der Minimap
+exec(open('/tmp/test9.py').read().split('print("Zurück zu GScout:"')[0].replace('print(','(lambda *a: None)('))
+ev=lua.eval
+lua.execute('''
+LINES = {}
+local function lineObj()
+  local l = { pts = {}, shown = true }
+  function l:SetColorTexture() end
+  function l:ClearAllPoints() self.pts = {} end
+  function l:SetStartPoint(p, rel, x, y) self.pts.s = { x, y } end
+  function l:SetEndPoint(p, rel, x, y) self.pts.e = { x, y } end
+  function l:SetThickness(w) self.w = w end
+  function l:Show() self.shown = true end
+  function l:Hide() self.shown = false end
+  function l:IsShown() return self.shown end
+  LINES[#LINES + 1] = l
+  return l
+end
+local cf = CreateFrame
+CreateFrame = function(...) local f = cf(...); f.CreateLine = function() return lineObj() end; return f end
+Minimap = CreateFrame("Frame", "Minimap", UIParent); Minimap:SetSize(140, 140)
+Minimap.GetZoom = function() return 0 end
+IsIndoors = function() return true end
+POS = nil
+UnitPosition = function(u) if POS then return POS[1], POS[2], 0, 249 end return nil end
+FACING = 0
+GetPlayerFacing = function() return FACING end
+INST = 249
+GetInstanceInfo = function() return INST == 249 and "Onyxias Hort" or "Orgrimmar", "raid", 9, "", 40, 0, false, INST end
+GetCVar = function(k) if k == "rotateMinimap" then return ROT or "0" end end
+SOUNDS = 0
+SOUNDKIT = { RAID_WARNING = 8959 }
+PlaySound = function() SOUNDS = SOUNDS + 1 end
+SECRET = {}
+issecretvalue = function(v) return SECRET[v] == true end
+T = 100
+GetTime = function() return T end
+''')
+O='CBAS.Raid.Ony'
+fire=lambda e,*a: lua.eval('function(e,...) CBAS.Raid.Ony.ev.h(CBAS.Raid.Ony.ev,e,...) end')(e,*a)
+fire("PLAYER_ENTERING_WORLD")
+print("in Onyxias Hort:", ev(O+'.InLair()'), "| lauscht:", ev(O+'.listening')); assert ev(O+'.listening')
+
+# Geometrie
+print("Kompass Westen:", ev(O+'.Compass(0,1)'), "Osten:", ev(O+'.Compass(0,-1)'), "NW:", ev(O+'.Compass(1,1)'))
+assert ev(O+'.Compass(0,1)')=="W" and ev(O+'.Compass(0,-1)')=="E" and ev(O+'.Compass(1,1)')=="NW" and ev(O+'.Compass(-1,-1)')=="SE"
+print("Blick Norden, Ziel Westen:", ev(O+'.Relative(0,1,0)')); assert ev(O+'.Relative(0,1,0)')=="nach links"
+print("Blick Westen, Ziel Norden:", ev(O+'.Relative(1,0,math.pi/2)')); assert ev(O+'.Relative(1,0,math.pi/2)')=="nach rechts"
+x,y=ev(O+'.ToMap(0,1,1,math.pi/2)'); print("drehende Minimap, Blick Westen, Punkt im Westen ->", round(x,3), round(y,3)); assert abs(x)<1e-9 and abs(y-1)<1e-9
+x,y=ev(O+'.ToMap(10,0,2)'); print("Norden 10 m, 2 px/m ->", x, y); assert (x,y)==(0,20)
+x,y=ev(O+'.ToMap(0,10,2)'); print("Westen 10 m ->", x, y); assert (x,y)==(-20,0)
+c=ev(O+'.Clip(-100,0,100,0,70)'); print("Zuschneiden auf Kreis:", c); assert abs(c[0]+70)<1e-9 if isinstance(c,tuple) else True
+print("ganz draußen:", ev(O+'.Clip(-100,90,100,90,70)')); assert ev(O+'.Clip(-100,90,100,90,70)') is None
+
+# 1) Zauber-ID N->S, ich stehe mitten in der Hoehle (in der Bahn)
+lua.execute('POS = { -23.6, -215.4 }')
+fire("UNIT_SPELLCAST_START","boss1","guid",17086)
+t1=ev('CBASOnyBreathWarn.t1:GetText()'); t2=ev('CBASOnyBreathWarn.t2:GetText()')
+print(t1, "|", t2)
+assert "Norden → Süden" in t1 and "IN DER BAHN" in t2
+assert ev('CBASOnyBreathMap:IsShown()'), "Minimap-Strich fehlt"
+band=ev('CBASOnyBreathMap.band')
+s=band.pts.s; e=band.pts.e
+print("Strich auf der Minimap: von", (round(s[1],1),round(s[2],1)), "nach", (round(e[1],1),round(e[2],1)), "Breite", round(band.w,1), "px")
+assert s[2]>0 and e[2]<0 and abs(s[1])<2   # von oben (Norden) nach unten (Sueden), senkrecht
+assert ev('SOUNDS')==1
+# Blick nach Norden, Bahn N-S geht durch mich -> seitlich raus (links/rechts, Westen/Osten)
+assert ("links" in t2 or "rechts" in t2) and ("Westen" in t2 or "Osten" in t2)
+
+# 2) seitlich stehen -> sicher
+lua.execute('POS = { -23.6, -190 }')
+run(O+'.Draw()'); t2=ev('CBASOnyBreathWarn.t2:GetText()'); print("25 m westlich:", t2); assert "Sicher" in t2
+
+# 3) Emote danach aendert die Richtung nicht
+fire("CHAT_MSG_RAID_BOSS_EMOTE","%s holt tief Luft...")
+assert "Norden → Süden" in ev('CBASOnyBreathWarn.t1:GetText()')
+
+# 4) Zeit abgelaufen -> weg
+lua.execute('T = 200'); run(O+'.active.until_ = 0'); lua.eval('function() CBAS.Raid.Ony.ticker._scripts.OnUpdate(CBAS.Raid.Ony.ticker, 1) end')()
+print("nach Ablauf sichtbar:", ev('CBASOnyBreathWarn:IsShown()')); assert not ev('CBASOnyBreathWarn:IsShown()')
+
+# 5) gesperrte Zauber-ID + Emote -> Warnung ohne Richtung
+# (S() verwirft gesperrte Werte -> beim Handler kommt nil an)
+fire("UNIT_SPELLCAST_START","boss1","guid",None)
+print("gesperrte ID allein:", ev(O+'.active'))
+assert ev(O+'.active') is None
+fire("CHAT_MSG_RAID_BOSS_EMOTE","%s takes in a deep breath...")
+print("Emote:", ev('CBASOnyBreathWarn.t1:GetText()'), "|", ev('CBASOnyBreathWarn.t2:GetText()'))
+assert "Richtung unbekannt" in ev('CBASOnyBreathWarn.t2:GetText()')
+# Zauber-ID kommt doch noch lesbar -> Richtung wird nachgetragen
+fire("UNIT_SPELLCAST_START","boss1","guid",18609)
+print("Nachgetragen:", ev('CBASOnyBreathWarn.t1:GetText()')); assert "Westen → Osten" in ev('CBASOnyBreathWarn.t1:GetText()')
+run(O+'.Hide()')
+
+# 6) keine eigene Position -> Raum-Radar neben der Minimap
+lua.execute('POS = nil')
+fire("UNIT_SPELLCAST_START","boss1","guid",18617)
+print("ohne Position: Minimap", ev('CBASOnyBreathMap:IsShown()'), "| Radar", ev('CBASOnyBreathRadar:IsShown()'), "|", ev('CBASOnyBreathWarn.t2:GetText()'))
+assert ev('CBASOnyBreathRadar:IsShown()') and not ev('CBASOnyBreathMap:IsShown()')
+rb=ev('CBASOnyBreathRadar.band'); s=rb.pts.s; e=rb.pts.e
+print("Radar NO->SW:", (round(s[1]),round(s[2])), "->", (round(e[1]),round(e[2]))); assert s[1]>0 and s[2]>0 and e[1]<0 and e[2]<0
+run(O+'.Hide()')
+
+# 7) unbekannter langer Boss-Zauber wird gemerkt
+lua.execute('UnitCastingInfo = function() return "Atem", "", 0, 1000, 9000, false, "", false, 99999 end')
+fire("UNIT_SPELLCAST_START","boss1","guid",99999)
+print("unbekannt gemerkt:", ev('CBAS.db.raid.ony.unknown[1].name'), "| Warnung:", ev(O+'.active ~= nil'))
+assert ev('CBAS.db.raid.ony.unknown[1].id')==99999 and ev(O+'.active ~= nil')
+run(O+'.Hide()')
+lua.execute('UnitCastingInfo = function() return "Flammenatem", "", 0, 1000, 5000, false, "", false, 18435 end')
+fire("UNIT_SPELLCAST_START","boss1","guid",18435)
+print("Flammenatem -> keine Warnung:", ev(O+'.active')); assert ev(O+'.active') is None
+lua.execute('UnitCastingInfo = nil')
+
+# 8) Befehle + Test ausserhalb (Raum um mich gelegt)
+lua.execute('INST = 1; POS = { 1600, -4400 }')
+fire("ZONE_CHANGED_NEW_AREA")
+print("Orgrimmar lauscht:", ev(O+'.listening')); assert not ev(O+'.listening')
+fire("UNIT_SPELLCAST_START","boss1","guid",17086)   # nicht registriert -> wuerde im Spiel gar nicht kommen; Handler prueft nicht
+run(O+'.Hide()')
+print(run('SlashCmdList["CBAS"]("raid ony test sw")'))
+print("Test SW:", ev('CBASOnyBreathWarn.t1:GetText()'), "| Minimap:", ev('CBASOnyBreathMap:IsShown()'))
+assert "Südwesten → Nordosten" in ev('CBASOnyBreathWarn.t1:GetText()') and ev('CBASOnyBreathMap:IsShown()')
+b=ev('CBASOnyBreathMap.band'); print("Strich im Test:", b.pts.s[1], b.pts.s[2], "->", b.pts.e[1], b.pts.e[2])
+assert abs(b.pts.s[1])<70 and abs(b.pts.e[1])<70
+print(run('SlashCmdList["CBAS"]("raid ony aus")'), ev('CBAS.db.raid.set.onyBreath')); assert ev('CBAS.db.raid.set.onyBreath')==False
+run(O+'.Hide()'); lua.execute('INST = 249'); fire("ZONE_CHANGED_NEW_AREA"); lua.execute('POS = {-23.6,-215.4}')
+fire("UNIT_SPELLCAST_START","boss1","guid",17086); print("aus -> keine Anzeige:", ev(O+'.active')); assert ev(O+'.active') is None
+print(run('SlashCmdList["CBAS"]("raid ony an")'))
+print(run('SlashCmdList["CBAS"]("raid ony")'))
+print("Feature-Karte:", ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()'))
+assert ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()')=="Alarm"
+print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION')=="2.71.0"
+print("Lua-Falle im Code: keine")

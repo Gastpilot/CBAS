@@ -526,12 +526,13 @@ function R.Slash(rest)
     elseif cmd == "cons" or cmd == "buffs" then ns.Suite:Toggle("raidcons")
     elseif cmd == "check" or cmd == "prüfen" then local n, l = R.ScanRaid("Befehl"); ns.Print("Raid: " .. n .. " geprüft, " .. l .. " gesperrt.")
     elseif cmd == "fenster" or cmd == "rolls" then PU.Toggle()
+    elseif cmd == "ony" or cmd == "onyxia" or cmd == "atem" then if R.Ony then R.Ony.Slash(arg) end; return
     elseif cmd == "popup" or cmd == "tooltip" or cmd == "auto" then
         local key = ({ popup = "rollPopup", tooltip = "tooltip", auto = "autoScan" })[cmd]
         set[key] = not set[key]
         ns.Print("Raid: " .. cmd .. " " .. (set[key] and "an" or "aus"))
     else
-        ns.Print("Raid: /crap raid [sr | cons | check | fenster | popup | tooltip | auto]  (kurz: /cbraid ...)")
+        ns.Print("Raid: /crap raid [sr | cons | check | fenster | popup | tooltip | auto | ony]  (kurz: /cbraid ...)")
     end
     R.Refresh()
 end
