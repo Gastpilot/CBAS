@@ -13,7 +13,8 @@
 --   * Blizzard-Mitgliederliste (erweiterte Ansicht): bis zu 2 Berufs-Symbole rechts in der Zeile (nur Nachhaken,
 --     hooksecurefunc - Blizzards Funktionen werden nie ersetzt)
 --   * Tooltip der Zeile: Berufe mit Stufe und Quelle, zuletzt online, Itemlevel (GScout), deine Notiz/Wertung/Blacklist
---   * CBAS-Gildenliste rechts am Fenster: Suche, "Nur online", Berufe-Filter, sortierbare Spalten
+--   * Reiter "CBAS" im Gildenfenster selbst (seit 2.72.0; vorher eigenes Fenster daneben): Suche, "Nur online",
+--     Berufe-Filter, sortierbare Spalten (Spec aus der Notiz, Beruf 1/2, iLvl, online/zuletzt, Notiz, Rang)
 -- Leichtgewichtig: Gildenliste wird nur bei GUILD_ROSTER_UPDATE (gedrosselt 2 s) gelesen und nur, wenn der
 -- Schalter an ist; Notizen werden zwischengespeichert; Speicher je Gilde max. 2000 Eintraege, 90 Tage.
 local ADDON = ...
@@ -342,13 +343,98 @@ function GP.Cleanup()
     end
 end
 
--- Mitglied fuer die Anzeige: Itemlevel (GScout), eigene Notiz/Wertung/Blacklist
+---------------------------------------------------------------------------
+-- Spec aus der Notiz (2.72.0, Spielerwunsch: "in der Notiz steht die Spec - Mainspec und Offspec")
+-- "Furor/Schutz", "MS Heal OS Shadow", "Tank | DD", "main: holy, off: ret". Erstes Spec-Wort = Main,
+-- zweites = Off; "ms/main/haupt" bzw. "os/off/zweit" davor legen es fest. Kurze Woerter nur exakt.
+---------------------------------------------------------------------------
+GP.SPECW = {
+    -- Krieger
+    fury = "Furor", furor = "Furor", arms = "Waffen", waffen = "Waffen", prot = "Schutz", protection = "Schutz", schutz = "Schutz",
+    -- Paladin
+    holy = "Heilig", heilig = "Heilig", ret = "Vergelter", retri = "Vergelter", retribution = "Vergelter", vergelter = "Vergelter", vergeltung = "Vergelter",
+    -- Priester
+    disc = "Disziplin", diszi = "Disziplin", disziplin = "Disziplin", shadow = "Schatten", schatten = "Schatten", sp = "Schatten",
+    -- Druide
+    resto = "Wiederherst.", wiederherstellung = "Wiederherst.", feral = "Wilder Kampf", katze = "Wilder Kampf", cat = "Wilder Kampf",
+    bear = "Wilder Kampf", ["bär"] = "Wilder Kampf", balance = "Gleichgewicht", eule = "Gleichgewicht", moonkin = "Gleichgewicht",
+    boomkin = "Gleichgewicht", gleichgewicht = "Gleichgewicht",
+    -- Schamane
+    ele = "Elementar", elementar = "Elementar", elemental = "Elementar", enh = "Verstärkung", enhancement = "Verstärkung",
+    ["verstärker"] = "Verstärkung", ["verstärkung"] = "Verstärkung",
+    -- Magier
+    frost = "Frost", fire = "Feuer", feuer = "Feuer", arcane = "Arkan", arkan = "Arkan",
+    -- Hexenmeister
+    affli = "Gebrechen", affliction = "Gebrechen", gebrechen = "Gebrechen", demo = "Dämonologie", ["dämo"] = "Dämonologie",
+    ["dämonologie"] = "Dämonologie", destro = "Zerstörung", destruction = "Zerstörung", ["zerstörung"] = "Zerstörung",
+    -- Jaeger
+    mm = "Treffsicherheit", marks = "Treffsicherheit", marksman = "Treffsicherheit", treffsicherheit = "Treffsicherheit",
+    bm = "Tierherrschaft", beastmaster = "Tierherrschaft", tierherrschaft = "Tierherrschaft", sv = "Überleben",
+    survival = "Überleben", ["überleben"] = "Überleben",
+    -- Schurke
+    combat = "Kampf", assa = "Meucheln", assassination = "Meucheln", meucheln = "Meucheln", sub = "Täuschung",
+    subtlety = "Täuschung", ["täuschung"] = "Täuschung",
+    -- Rollen
+    tank = "Tank", heal = "Heiler", heals = "Heiler", heiler = "Heiler", healer = "Heiler", heilung = "Heiler",
+    dd = "DD", dps = "DD", damage = "DD", def = "Tank", deff = "Tank",
+}
+GP.SPEC_MAIN = { ms = true, main = true, mainspec = true, haupt = true, hauptspec = true }
+GP.SPEC_OFF = { os = true, off = true, offspec = true, zweit = true, zweitspec = true, second = true }
+
+local specCache, specN = {}, 0
+function GP.ParseSpec(text)
+    if type(text) ~= "string" or text == "" then return nil end
+    local c = specCache[text]
+    if c ~= nil then if c then return c[1], c[2] end return nil end
+    local main, off, want
+    for tok in Low(text):gmatch("[%a\128-\255]+") do
+        if GP.SPEC_MAIN[tok] then want = "main"
+        elseif GP.SPEC_OFF[tok] then want = "off"
+        else
+            local sp = GP.SPECW[tok]
+            if sp then
+                if want == "off" then off = off or sp
+                elseif want == "main" then main = main or sp
+                elseif not main then main = sp
+                elseif not off and sp ~= main then off = sp end
+                want = nil
+            end
+        end
+    end
+    if specN > 800 then specCache, specN = {}, 0 end
+    specN = specN + 1
+    specCache[text] = (main or off) and { main, off } or false
+    return main, off
+end
+
+-- Spec eines Mitglieds: oeffentliche Notiz zuerst, sonst Offiziersnotiz
+function GP.Spec(name)
+    local r = GP.byName and GP.byName[name]
+    if not r then return nil end
+    local m, o = GP.ParseSpec(r.note)
+    if not m and not o then m, o = GP.ParseSpec(r.onote) end
+    return m, o
+end
+
+local function NoteIlvl(text)
+    if type(text) ~= "string" then return nil end
+    local t = Low(text)
+    local v = tonumber(t:match("%f[%a]ilvl%s*[:=]?%s*(%d+)") or t:match("%f[%a]ilv%s*[:=]?%s*(%d+)")
+        or t:match("%f[%a]il%s*[:=]?%s*(%d+)") or t:match("%f[%a]itemlevel%s*[:=]?%s*(%d+)") or "")
+    if v and v >= 1 and v <= 400 then return v end
+end
+GP.NoteIlvl = NoteIlvl
+
+-- Itemlevel: GScout (inspiziert) zuerst, sonst aus der Notiz ("ilvl 62"). Rueckgabe: Wert, Zeit, Quelle
 function GP.Ilvl(name)
     local db = ns.db
     local key = db and db.players and db.players[name]
     local g = key and db.guilds and db.guilds[key]
     local m = g and g.members and g.members[name]
-    if m and m.ilvl then return m.ilvl, m.inspT end
+    if m and m.ilvl then return m.ilvl, m.inspT, "inspiziert" end
+    local r = GP.byName and GP.byName[name]
+    local v = r and (NoteIlvl(r.note) or NoteIlvl(r.onote))
+    if v then return v, nil, "Notiz" end
 end
 
 ---------------------------------------------------------------------------
@@ -500,8 +586,10 @@ function GP.AddLines(tip, name)
     end
     local r = GP.byName[name]
     if r and not r.online and r.off then tip:AddLine("Zuletzt online: " .. Ago(r.off), 1, 1, 1) end
-    local il, it = GP.Ilvl(name)
-    if il then tip:AddLine("Itemlevel " .. il .. (it and ns.Ago and (" (inspiziert vor " .. ns.Ago(it) .. ")") or ""), 1, 1, 1) end
+    local sm, so = GP.Spec(name)
+    if sm or so then tip:AddLine("Spec: " .. (sm or "?") .. (so and (" · Offspec " .. so) or "") .. "  |cff8f949f(aus der Notiz)|r", 1, 1, 1) end
+    local il, it, isrc = GP.Ilvl(name)
+    if il then tip:AddLine("Itemlevel " .. il .. ((it and ns.Ago) and (" (inspiziert vor " .. ns.Ago(it) .. ")") or (isrc == "Notiz" and " |cff8f949f(aus der Notiz)|r" or "")), 1, 1, 1) end
     local pe = ns.People and ns.People.DB and ns.People.DB()
     local p = pe and pe[name]
     if p and p.note and p.note ~= "" then tip:AddLine("Deine Notiz: " .. p.note, 1, 0.82, 0, true) end
@@ -557,24 +645,45 @@ function GP.HookBlizzard()
     end)
     if type(M.RefreshExpandedColumns) == "function" then ns.HookSecure("Gilde+", M, "RefreshExpandedColumns", deco) end
     if type(M.OnEnter) == "function" then ns.HookSecure("Gilde+", M, "OnEnter", tipf) end
-    GP.AttachButton()
+    GP.AttachTab()
 end
 
 ---------------------------------------------------------------------------
--- CBAS-Gildenliste (rechts am Gildenfenster)
+-- Reiter "CBAS" im Gildenfenster (J) (seit 2.72.0, Spielerwunsch: "alles sauber in EIN Fenster").
+-- Eigener Reiter rechts am Fenster wie Blizzards Chat/Gildeninfo (Vorlage RightSideTabTemplate, NICHT
+-- CommunitiesFrameTabTemplate - die wuerde Blizzards SetDisplayMode aufrufen). Klick: die CBAS-Liste legt sich
+-- ueber den Inhaltsbereich des Gildenfensters; Klick auf einen Blizzard-Reiter blendet sie wieder aus.
+-- Blizzards Funktionen werden nie ersetzt, nur nachgehakt (Taint-sicher). Befoerdern/Rauswerfen sind
+-- geschuetzt und bleiben in Blizzards Reiter "Mitglieder"; die CBAS-Liste kann anfluestern und einladen.
 ---------------------------------------------------------------------------
 local L = { rows = {}, scroll = 0, sort = "online", rev = false }
 GP.List = L
-local ROW_H, HEAD_Y, ROWS_Y = 20, -66, -88
+local ROW_H, HEAD_Y, ROWS_Y = 20, -40, -62
 
+-- need = Mindestbreite, ab der die Spalte gezeigt wird (schmales Fenster: Rang faellt zuerst weg)
 L.COLS = {
-    { key = "name", title = "Name", w = 130 },
-    { key = "level", title = "St.", w = 30 },
-    { key = "p1", title = "Beruf 1", w = 120 },
-    { key = "p2", title = "Beruf 2", w = 120 },
-    { key = "rank", title = "Rang", w = 80 },
-    { key = "seen", title = "Online / Zone", w = 110 },
+    { key = "name", title = "Name", w = 104 },
+    { key = "level", title = "St.", w = 24 },
+    { key = "spec", title = "Spec", w = 86 },
+    { key = "p1", title = "Beruf 1", w = 92 },
+    { key = "p2", title = "Beruf 2", w = 92 },
+    { key = "ilvl", title = "iLvl", w = 32, need = 560 },
+    { key = "seen", title = "Online / Zone", w = 84 },
+    { key = "note", title = "Notiz", w = 70, need = 500 },
+    { key = "rank", title = "Rang", w = 76, need = 820 },
 }
+
+-- Name so, wie das Spiel ihn kennt (fuer /w und Einladen)
+function L.Raw(name)
+    local r = GP.byName and GP.byName[name]
+    return (r and r.raw) or name
+end
+
+function L.Invite(name)
+    local n = L.Raw(name)
+    if C_PartyInfo and C_PartyInfo.InviteUnit then pcall(C_PartyInfo.InviteUnit, n)
+    elseif InviteUnit then pcall(InviteUnit, n) end
+end
 
 local function ClassHex(cf)
     local c = cf and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cf]
@@ -657,7 +766,11 @@ function L.ProfMenu(owner, name)
         return
     end
     pcall(MenuUtil.CreateContextMenu, owner, function(_, root)
-        root:CreateTitle(name .. ": Berufe")
+        root:CreateTitle(name)
+        root:CreateButton("Anflüstern", function() if ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. L.Raw(name) .. " ") end end)
+        root:CreateButton("In Gruppe einladen", function() L.Invite(name) end)
+        root:CreateDivider()
+        root:CreateTitle("Berufe")
         for _, p in ipairs(GP.PROFS) do
             root:CreateCheckbox("|T" .. p.tex .. ":14|t " .. p.de,
                 function() return GP.Has(name, p.key) and true or false end,
@@ -693,27 +806,41 @@ function L.CountProf(key)
     return n
 end
 
+-- Inhaltsbereich des Gildenfensters: rechts neben der Community-Liste (falls sichtbar), unter der Kopfzeile,
+-- ueber den Knoepfen unten (Mitglied hinzufuegen, Gildenverwaltung bleiben frei)
+function L.Anchor()
+    local f, cf = L.frame, _G.CommunitiesFrame
+    if not (f and cf) then return end
+    f:ClearAllPoints()
+    local cl = cf.CommunitiesList
+    if type(cl) == "table" and cl.IsShown and cl:IsShown() then
+        f:SetPoint("TOPLEFT", cl, "TOPRIGHT", 4, -2)
+    else
+        f:SetPoint("TOPLEFT", cf, "TOPLEFT", 6, -24)
+    end
+    f:SetPoint("BOTTOMRIGHT", cf, "BOTTOMRIGHT", -6, 28)
+end
+
 function L.Create()
     if L.frame then return L.frame end
+    local cf = _G.CommunitiesFrame
+    if not cf then return nil end
     local T = ns.T
-    local f = T.Window("CBASGuildPlusFrame", UIParent)
-    f:SetSize(620, 480)
-    f:SetFrameStrata("HIGH")
-    f:SetClampedToScreen(true)
+    local f = CreateFrame("Frame", "CBASGuildPlusPanel", cf)
+    f:SetFrameLevel((cf:GetFrameLevel() or 1) + 20)
     f:EnableMouse(true)
-    f:SetMovable(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function(s) s:StartMoving() end)
-    f:SetScript("OnDragStop", function(s) s:StopMovingOrSizing(); L.docked = false end)
+    T.Box(f, { 0.055, 0.06, 0.075, 0.98 }, T.C.line)
     f:Hide()
-    f.title:SetText("CBAS-Gildenliste")
-    f:HookScript("OnHide", function() if not L.closingWithGuild and ns.db then ns.db.settings.guildPlusList = false end end)
     L.frame = f
 
-    -- Suche
+    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title:SetPoint("TOPLEFT", 12, -10)
+    title:SetJustifyH("LEFT")
+    L.title = title
+
     local e = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    e:SetSize(150, 20)
-    e:SetPoint("TOPLEFT", 20, -38)
+    e:SetSize(130, 20)
+    e:SetPoint("TOPRIGHT", -14, -7)
     e:SetAutoFocus(false)
     e:SetScript("OnEscapePressed", e.ClearFocus)
     e:SetScript("OnEnterPressed", e.ClearFocus)
@@ -721,25 +848,20 @@ function L.Create()
     L.search = e
     local ph = e:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     ph:SetPoint("LEFT", 4, 0)
-    ph:SetText("Suchen: Name, Beruf, Notiz …")
+    ph:SetText("Suchen …")
     L.ph = ph
     e:HookScript("OnEditFocusGained", function() ph:Hide() end)
     e:HookScript("OnEditFocusLost", function(s) ph:SetShown((s:GetText() or "") == "") end)
 
-    local on = T.Chip(f, "Nur online")
-    on:SetPoint("LEFT", e, "RIGHT", 12, 0)
-    on:SetScript("OnClick", function(s) L.onlineOnly = s:GetChecked() and true or false; L.scroll = 0; L.Refresh() end)
-    L.onChip = on
-    local pf = T.Button(f, "Beruf: alle  ▾", 150, 22)
-    pf:SetPoint("LEFT", on, "RIGHT", 8, 0)
+    local pf = T.Button(f, "Beruf: alle  ▾", 136, 22)
+    pf:SetPoint("RIGHT", e, "LEFT", -10, 0)
     pf:SetScript("OnClick", function(b) L.FilterMenu(b) end)
     L.profBtn = pf
-    local sum = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    sum:SetPoint("TOPRIGHT", -18, -42)
-    sum:SetJustifyH("RIGHT")
-    L.sum = sum
+    local on = T.Chip(f, "Nur online")
+    on:SetPoint("RIGHT", pf, "LEFT", -8, 0)
+    on:SetScript("OnClick", function(s) L.onlineOnly = s:GetChecked() and true or false; L.scroll = 0; L.Refresh() end)
+    L.onChip = on
 
-    -- Spaltenkoepfe (Klick = sortieren)
     L.heads = {}
     for _, c in ipairs(L.COLS) do
         local h = CreateFrame("Button", nil, f)
@@ -748,24 +870,24 @@ function L.Create()
         fs:SetPoint("LEFT", 2, 0)
         fs:SetText(T.Upper(c.title))
         fs:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
-        h.fs, h.key = fs, c.key
+        h.fs, h.key, h.col = fs, c.key, c
         h:SetScript("OnClick", function(s)
+            if s.key == "note" then return end
             if L.sort == s.key then L.rev = not L.rev else L.sort, L.rev = s.key, false end
             L.Refresh()
         end)
-        L.heads[#L.heads + 1] = h
+        L.heads[c.key] = h
     end
     local line = f:CreateTexture(nil, "ARTWORK")
     line:SetTexture(T.WHITE)
     line:SetVertexColor(unpack(T.C.line))
     line:SetHeight(1)
-    line:SetPoint("TOPLEFT", 16, HEAD_Y - 20)
-    line:SetPoint("TOPRIGHT", -16, HEAD_Y - 20)
+    line:SetPoint("TOPLEFT", 10, HEAD_Y - 20)
+    line:SetPoint("TOPRIGHT", -10, HEAD_Y - 20)
 
-    -- Fusszeile
     local foot = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    foot:SetPoint("BOTTOMLEFT", 18, 12)
-    foot:SetPoint("BOTTOMRIGHT", -30, 12)
+    foot:SetPoint("BOTTOMLEFT", 12, 8)
+    foot:SetPoint("BOTTOMRIGHT", -12, 8)
     foot:SetJustifyH("LEFT")
     foot:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3])
     L.foot = foot
@@ -775,8 +897,9 @@ function L.Create()
 
     f:EnableMouseWheel(true)
     f:SetScript("OnMouseWheel", function(_, d) L.scroll = math.max(0, L.scroll - (d or 0) * 3); L.Refresh() end)
-    T.MakeResizable(f, "gplus", 520, 300, function() L.Layout() end)
-    L.Layout()
+    f:SetScript("OnSizeChanged", function() L.Layout() end)
+    f:SetScript("OnShow", function() L.Layout() end)
+    L.Anchor()
     return f
 end
 
@@ -790,9 +913,14 @@ function L.Row(i)
     local hl = r:CreateTexture(nil, "BACKGROUND")
     hl:SetTexture(T.WHITE)
     hl:SetAllPoints()
-    hl:SetVertexColor(1, 1, 1, (i % 2 == 0) and 0.025 or 0)
-    r.hl, r.base = hl, (i % 2 == 0) and 0.025 or 0
-    for _ = 1, #L.COLS do Cell(r) end
+    hl:SetVertexColor(1, 1, 1, (i % 2 == 0) and 0.03 or 0)
+    r.hl, r.base = hl, (i % 2 == 0) and 0.03 or 0
+    for _, c in ipairs(L.COLS) do
+        local fs = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(false)
+        r.cells[c.key] = fs
+    end
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r:SetScript("OnClick", function(s, button)
         local m = s.m
@@ -801,7 +929,7 @@ function L.Row(i)
         elseif ChatFrame_OpenChat then ChatFrame_OpenChat("/w " .. (m.raw or m.name) .. " ") end
     end)
     r:SetScript("OnEnter", function(s)
-        s.hl:SetVertexColor(1, 1, 1, 0.07)
+        s.hl:SetVertexColor(1, 1, 1, 0.08)
         local m = s.m
         if not m then return end
         GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
@@ -810,7 +938,7 @@ function L.Row(i)
         if m.note and m.note ~= "" then GameTooltip:AddLine("Notiz: " .. m.note, 1, 0.82, 0, true) end
         if m.onote and m.onote ~= "" then GameTooltip:AddLine("Offiziersnotiz: " .. m.onote, 1, 0.82, 0, true) end
         GP.AddLines(GameTooltip, m.name)
-        GameTooltip:AddLine("Linksklick = anflüstern", T.C.dim[1], T.C.dim[2], T.C.dim[3])
+        GameTooltip:AddLine("Linksklick = anflüstern · Rechtsklick = einladen, Beruf eintragen", T.C.dim[1], T.C.dim[2], T.C.dim[3])
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function(s) s.hl:SetVertexColor(1, 1, 1, s.base); GameTooltip_Hide() end)
@@ -818,28 +946,42 @@ function L.Row(i)
     return r
 end
 
+-- sichtbare Spalten fuer eine Breite
+function L.ActiveCols(w)
+    local out = {}
+    for _, c in ipairs(L.COLS) do
+        if not c.need or w >= c.need then out[#out + 1] = c end
+    end
+    return out
+end
+
 function L.Layout()
     local f = L.frame
     if not f then return end
-    local w, h = f:GetWidth(), f:GetHeight()
-    local pos, total = ns.T.FlexCols(L.COLS, w - 36, "name", 4)
-    L.pos, L.total = pos, total
-    for i, hd in ipairs(L.heads) do
+    local w, h = f:GetWidth() or 0, f:GetHeight() or 0
+    if w < 50 or h < 50 then return end
+    local cols = L.ActiveCols(w - 24)
+    local flex = "name"
+    for _, c in ipairs(cols) do if c.key == "note" then flex = "note" end end
+    local pos, total = ns.T.FlexCols(cols, w - 24, flex, 4)
+    L.cols, L.pos, L.total = cols, pos, total
+    local at = {}
+    for i, c in ipairs(cols) do at[c.key] = pos[i] end
+    for key, hd in pairs(L.heads) do
+        local p = at[key]
         hd:ClearAllPoints()
-        hd:SetPoint("TOPLEFT", 18 + pos[i].x, HEAD_Y)
-        hd:SetWidth(pos[i].w)
+        if p then hd:SetPoint("TOPLEFT", 12 + p.x, HEAD_Y); hd:SetWidth(p.w); hd:Show() else hd:Hide() end
     end
-    L.nRows = ns.T.RowsFor(h + ROWS_Y - 40, ROW_H, 3)
+    L.nRows = ns.T.RowsFor(h + ROWS_Y - 34, ROW_H, 3)
     for i = 1, L.nRows do
         local r = L.Row(i)
         r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", 18, ROWS_Y - (i - 1) * ROW_H)
+        r:SetPoint("TOPLEFT", 12, ROWS_Y - (i - 1) * ROW_H)
         r:SetWidth(total)
-        for ci, fs in ipairs(r.cells) do
-            local p = pos[ci]
+        for key, fs in pairs(r.cells) do
+            local p = at[key]
             fs:ClearAllPoints()
-            fs:SetPoint("LEFT", p.x + 2, 0)
-            fs:SetSize(p.w - 4, ROW_H)
+            if p then fs:SetPoint("LEFT", p.x + 2, 0); fs:SetSize(p.w - 4, ROW_H); fs:Show() else fs:Hide() end
         end
     end
     for i = L.nRows + 1, #L.rows do L.rows[i]:Hide() end
@@ -870,37 +1012,41 @@ function L.Refresh()
                 p1, p2 = prim[1], prim[2]
             end
             local off = not m.online
-            local dimA = off and "|cff8f949f" or ""
-            r.cells[1]:SetText((off and "|cff8f949f" or ClassHex(m.cf)) .. m.name .. "|r")
-            r.cells[2]:SetText(dimA .. tostring(m.level or "") .. (off and "|r" or ""))
-            r.cells[3]:SetText(ProfText(p1, L.prof))
-            r.cells[4]:SetText(ProfText(p2))
-            r.cells[5]:SetText(dimA .. (m.rank or "") .. (off and "|r" or ""))
+            local dimA, dimE = off and "|cff8f949f" or "", off and "|r" or ""
+            local c = r.cells
+            c.name:SetText((off and "|cff8f949f" or ClassHex(m.cf)) .. m.name .. "|r")
+            c.level:SetText(dimA .. tostring(m.level or "") .. dimE)
+            local sm, so = GP.Spec(m.name)
+            c.spec:SetText((sm or so) and (dimA .. (sm or "?") .. dimE .. (so and (" |cff8f949f/ " .. so .. "|r") or "")) or "|cff5d6270–|r")
+            c.p1:SetText(ProfText(p1, L.prof))
+            c.p2:SetText(ProfText(p2))
+            local il = GP.Ilvl(m.name)
+            c.ilvl:SetText(il and (dimA .. tostring(il) .. dimE) or "|cff5d6270–|r")
+            c.rank:SetText(dimA .. (m.rank or "") .. dimE)
             if m.online then
-                r.cells[6]:SetText((m.mobile and "Mobil" or (m.zone or "")))
+                c.seen:SetText(m.mobile and "Mobil" or (m.zone or ""))
             else
-                r.cells[6]:SetText("|cff8f949f" .. (Ago(m.off) or "offline") .. "|r")
+                c.seen:SetText("|cff8f949f" .. (Ago(m.off) or "offline") .. "|r")
             end
+            local note = m.note or ""
+            if m.onote and m.onote ~= "" then note = (note ~= "" and (note .. "  ·  ") or "") .. "|cffd9a441" .. m.onote .. "|r" end
+            c.note:SetText(dimA .. note .. dimE)
             r:Show()
         else
             r:Hide()
         end
     end
-    -- Spaltenkoepfe: aktive Sortierung markieren
-    for _, hd in ipairs(L.heads) do
-        local c
-        for _, col in ipairs(L.COLS) do if col.key == hd.key then c = col end end
-        local act = (L.sort == hd.key) or (L.sort == "online" and hd.key == "seen")
-        hd.fs:SetText(T.Upper(c.title) .. (act and (L.rev and " ▴" or " ▾") or ""))
+    for key, hd in pairs(L.heads) do
+        local act = (L.sort == key) or (L.sort == "online" and key == "seen")
+        hd.fs:SetText(T.Upper(hd.col.title) .. (act and (L.rev and " ▴" or " ▾") or ""))
         if act then hd.fs:SetTextColor(T.C.accentHi[1], T.C.accentHi[2], T.C.accentHi[3]) else hd.fs:SetTextColor(T.C.dim[1], T.C.dim[2], T.C.dim[3]) end
     end
     local pk = L.prof and GP.BYKEY[L.prof]
     L.profBtn:SetText(pk and ("|T" .. pk.tex .. ":14|t " .. pk.de .. "  ▾") or "Beruf: alle  ▾")
-    if ns.T.SetActive then ns.T.SetActive(L.profBtn, pk and true or false) end
+    if T.SetActive then T.SetActive(L.profBtn, pk and true or false) end
     L.onChip:SetChecked(L.onlineOnly and true or false)
     local all = #(GP.roster or {})
-    f.title:SetText("CBAS-Gildenliste" .. (GP.rosterGuild and (" · " .. GP.rosterGuild) or ""))
-    L.sum:SetText(string.format("%s%d|r online · %d Mitglieder%s", T.HEX.ok, GP.online or 0, all,
+    L.title:SetText(string.format("%s  %s%d|r online · %d Mitglieder%s", GP.rosterGuild or "Gilde", T.HEX.ok, GP.online or 0, all,
         (#list ~= all) and (" · " .. #list .. " gefiltert") or ""))
     if all == 0 then
         L.empty:SetText(GP.Guild() and "Gildenliste wird geladen …" or "Du bist in keiner Gilde.")
@@ -909,9 +1055,9 @@ function L.Refresh()
     else
         L.empty:SetText("")
     end
-    local c = GP.Counts()
-    L.foot:SetText(string.format("Berufe bekannt: %d von %d  ·  Notizen %d · CBAS %d · Links %d · eigene %d · von Hand %d%s\nLinksklick = anflüstern · Rechtsklick = Beruf eintragen · Spaltenkopf = sortieren · Mausrad = blättern",
-        c.known, all, c.note, c.cbas, c.link, c.me, c.hand, (maxS > 0) and string.format("  ·  %d–%d von %d", L.scroll + 1, math.min(#list, L.scroll + n), #list) or ""))
+    local cnt = GP.Counts()
+    L.foot:SetText(string.format("Berufe bekannt: %d von %d%s  ·  Linksklick = anflüstern · Rechtsklick = einladen / Beruf eintragen · Befördern: Reiter „Mitglieder“",
+        cnt.known, all, (maxS > 0) and string.format("  ·  %d–%d von %d", L.scroll + 1, math.min(#list, L.scroll + n), #list) or ""))
 end
 
 -- wie viele Mitglieder haben einen bekannten Beruf, aus welcher Quelle (je Mitglied die staerkste)
@@ -927,61 +1073,116 @@ function GP.Counts()
     return c
 end
 
--- an das Gildenfenster andocken
-function L.Dock()
-    local f, cf = L.frame, _G.CommunitiesFrame
-    if not f or not cf or not cf.IsShown or not cf:IsShown() then return end
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", cf, "TOPRIGHT", 6, 0)
-    local h = cf:GetHeight()
-    if h and h > 300 and not (ns.db.settings.winSize and ns.db.settings.winSize.gplus) then f:SetHeight(h) end
-    L.docked = true
-end
+-- Reiter-Knopf
+local BLIZZ_TABS = { "ChatTab", "RosterTab", "GuildBenefitsTab", "GuildInfoTab", "GuildPreferredPlaySettingsTab" }
 
-function L.Show()
-    L.Create()
-    L.frame:Show()
-    L.Dock()
-    L.Layout()
-    if ns.db then ns.db.settings.guildPlusList = true end
-    GP.RequestRoster()
-    GP.ScanSoon()
-end
-
-function L.Toggle()
-    if L.frame and L.frame:IsShown() then L.frame:Hide() else L.Show() end
-end
-
--- Knopf oben rechts am Gildenfenster
-function GP.AttachButton()
+local function SelectedIsGuild()
     local cf = _G.CommunitiesFrame
-    if GP.btn or not cf then return end
-    local T = ns.T
-    local b = T.Button(cf, "CBAS-Gildenliste", 140, 20, "primary")
-    b:SetPoint("BOTTOMRIGHT", cf, "TOPRIGHT", -4, 2)
-    b:SetScript("OnClick", function() L.Toggle() end)
-    T.Tip(b, "CBAS-Gildenliste", "Alle Mitglieder mit Berufen, Suche und Berufe-Filter – rechts neben dem Gildenfenster. Abschalten: CBAS › Cockpit › Features.")
-    GP.btn = b
+    if not (cf and type(cf.GetSelectedClubId) == "function" and C_Club and C_Club.GetClubInfo) then return false end
+    local ok, id = pcall(cf.GetSelectedClubId, cf)
+    if not ok or not id then return false end
+    local ok2, ci = pcall(C_Club.GetClubInfo, id)
+    return ok2 and type(ci) == "table" and Enum and Enum.ClubType and ci.clubType == Enum.ClubType.Guild or false
+end
+GP.SelectedIsGuild = SelectedIsGuild
+
+-- Reiter unter den letzten sichtbaren Blizzard-Reiter setzen und nur bei der Gilde zeigen
+function GP.PlaceTab()
+    local cf, tab = _G.CommunitiesFrame, GP.tab
+    if not (cf and tab) then return end
+    local last
+    for _, k in ipairs(BLIZZ_TABS) do
+        local t = rawget(cf, k)
+        if type(t) == "table" and t.IsShown and t:IsShown() then last = t end
+    end
+    local show = GP.On() and last ~= nil and SelectedIsGuild()
+    tab:ClearAllPoints()
+    if last then tab:SetPoint("TOPLEFT", last, "BOTTOMLEFT", 0, -20) end
+    tab:SetShown(show and true or false)
+    if not show then L.Hide(true) end
+end
+
+function GP.AttachTab()
+    local cf = _G.CommunitiesFrame
+    if GP.tab or not cf then return end
+    local ok, tab = pcall(CreateFrame, "CheckButton", "CBASGuildPlusTab", cf, "RightSideTabTemplate")
+    if not ok or not tab then
+        tab = CreateFrame("CheckButton", "CBASGuildPlusTab", cf)
+        tab:SetSize(32, 32)
+        local ic = tab:CreateTexture(nil, "ARTWORK")
+        ic:SetAllPoints()
+        tab.Icon = ic
+        tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight")
+        tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+    end
+    tab:SetFrameLevel((cf:GetFrameLevel() or 1) + 30)
+    local icon = rawget(tab, "Icon")
+    if type(icon) == "table" then icon:SetTexture("Interface\\AddOns\\CBAS\\Media\\Unicorn") end
+    tab.tooltip = "CBAS: Mitglieder mit Spec, Berufen, Itemlevel, zuletzt online und Notiz – mit Suche und Berufe-Filter"
+    tab:SetScript("OnClick", function()
+        if PlaySound and SOUNDKIT then pcall(PlaySound, SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) end
+        L.Show()
+    end)
+    tab:Hide()
+    GP.tab = tab
+    -- Blizzard-Reiter: Klick blendet die CBAS-Liste aus (nur zusaetzlich zu Blizzards Klick, nichts ersetzt)
+    for _, k in ipairs(BLIZZ_TABS) do
+        local t = rawget(cf, k)
+        if type(t) == "table" and t.HookScript then t:HookScript("OnClick", function() L.Hide() end) end
+    end
+    for _, fn in ipairs({ "UpdateCommunitiesTabs", "SetDisplayMode", "OnClubSelected" }) do
+        if type(rawget(cf, fn) or cf[fn]) == "function" then
+            ns.HookSecure("Gilde+", cf, fn, function() pcall(GP.PlaceTab) end)
+        end
+    end
     cf:HookScript("OnShow", function() pcall(GP.OnGuildFrame, true) end)
     cf:HookScript("OnHide", function() pcall(GP.OnGuildFrame, false) end)
     GP.OnGuildFrame(cf:IsShown())
 end
 
+function L.Show()
+    if not GP.On() or not SelectedIsGuild() then return end
+    local f = L.Create()
+    if not f then return end
+    L.Anchor()
+    f:Show()
+    L.Layout()
+    if GP.tab then GP.tab:SetChecked(true) end
+    -- Blizzard-Reiter optisch abwaehlen (reiner Anzeigezustand)
+    local cf = _G.CommunitiesFrame
+    for _, k in ipairs(BLIZZ_TABS) do
+        local t = cf and rawget(cf, k)
+        if type(t) == "table" and t.SetChecked then pcall(t.SetChecked, t, false) end
+    end
+    if ns.db then ns.db.settings.guildPlusTab = true end
+    GP.RequestRoster()
+    GP.ScanSoon()
+end
+
+-- quiet = vom Fenster selbst (Gilde abgewaehlt, Fenster zu): gemerkten Reiter nicht vergessen
+function L.Hide(quiet)
+    if L.frame and L.frame:IsShown() then L.frame:Hide() end
+    if GP.tab then GP.tab:SetChecked(false) end
+    if not quiet and ns.db then ns.db.settings.guildPlusTab = nil end
+end
+
+function L.Toggle()
+    if L.frame and L.frame:IsShown() then L.Hide() else L.Show() end
+end
+
 function GP.OnGuildFrame(shown)
-    if GP.btn then GP.btn:SetShown(shown and GP.On() and GP.Guild() ~= nil) end
+    if not shown then L.Hide(true) return end
+    pcall(GP.PlaceTab)
     if not GP.On() then return end
-    if shown then
-        GP.RequestRoster()
-        GP.ScanSoon()
-        if ns.db.settings.guildPlusList ~= false and GP.Guild() then L.Show() end
-    elseif L.frame and L.frame:IsShown() and L.docked then
-        L.closingWithGuild = true
-        L.frame:Hide()
-        L.closingWithGuild = false
+    GP.RequestRoster()
+    GP.ScanSoon()
+    -- zuletzt im CBAS-Reiter? Dann wieder dort oeffnen (nach Blizzards eigenem Aufbau)
+    if ns.db.settings.guildPlusTab then
+        ns.After("Gilde+", 0.05, function() if _G.CommunitiesFrame and _G.CommunitiesFrame:IsShown() then L.Show() end end)
     end
 end
 
--- Gildenfenster oeffnen (Features-Karte, /crap gildenfenster)
+-- Gildenfenster oeffnen und den CBAS-Reiter waehlen (Features-Karte, /crap gildenfenster)
 function GP.Open()
     if not GP.On() then GP.SetEnabled(true) end
     if not GP.Guild() then ns.Print("Du bist in keiner Gilde.") return end
@@ -991,7 +1192,8 @@ function GP.Open()
         elseif C_AddOns and C_AddOns.LoadAddOn then pcall(C_AddOns.LoadAddOn, "Blizzard_Communities"); if _G.CommunitiesFrame then _G.CommunitiesFrame:Show() end end
     end
     GP.HookBlizzard()
-    L.Show()
+    if ns.db then ns.db.settings.guildPlusTab = true end
+    ns.After("Gilde+", 0.1, function() pcall(GP.PlaceTab); L.Show() end)
 end
 
 -- Aenderung an den Daten: Anzeigen nachziehen (gedrosselt ueber den Takt der Aufrufer)
@@ -1003,16 +1205,16 @@ function GP.Changed()
 end
 
 function GP.SetEnabled(v)
-    ns.db.settings.guildPlus = v and true or nil
+    if v then ns.db.settings.guildPlus = true else ns.db.settings.guildPlus = nil end
     if v then
         GP.HookBlizzard()
         GP.RequestRoster()
         GP.ScanSoon()
         ns.After("Gilde+", 5, function() pcall(GP.Share) end)
     else
-        if L.frame then L.closingWithGuild = true; L.frame:Hide(); L.closingWithGuild = false end
+        L.Hide(true)
     end
-    if GP.btn then GP.OnGuildFrame(_G.CommunitiesFrame and _G.CommunitiesFrame:IsShown()) end
+    pcall(GP.PlaceTab)
     GP.RefreshEntries()
 end
 

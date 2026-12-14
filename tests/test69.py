@@ -110,7 +110,12 @@ local function newEntry(mi)
 end
 hooksecurefunc=function(t,k,f) local o=t[k] t[k]=function(...) o(...) return f(...) end end
 CommunitiesMemberListEntryMixin={ RefreshExpandedColumns=function() end, OnEnter=function() end }
-CommunitiesFrame=CreateFrame("Frame","CommunitiesFrame") CommunitiesFrame._h=600
+CommunitiesFrame=CreateFrame("Frame","CommunitiesFrame") CommunitiesFrame._h=600 CommunitiesFrame._w=814
+for _,k in ipairs({"ChatTab","RosterTab","GuildInfoTab"}) do local t=CreateFrame("CheckButton") t:Show() CommunitiesFrame[k]=t end
+CommunitiesFrame.GetSelectedClubId=function() return 1 end
+CommunitiesFrame.UpdateCommunitiesTabs=function() end
+CommunitiesFrame.SetDisplayMode=function() end
+C_Club={GetClubInfo=function() return {clubType=2} end}
 CommunitiesFrame.MemberList={ScrollBox={ForEachFrame=function(s,fn) for _,e in ipairs(ENTRIES or {}) do fn(e) end end}}
 ENTRIES={}
 CBAS.GuildPlus.hooked=nil
@@ -124,21 +129,47 @@ assert nicons>=1
 lua.execute('TIPL={} GameTooltip.AddLine=function(s,t) table.insert(TIPL,tostring(t)) end GameTooltip.AddDoubleLine=function(s,a,b) table.insert(TIPL,tostring(a).." | "..tostring(b)) end GameTooltip.GetOwner=function() return nil end')
 print("Tooltip:", run('NEWE:OnEnter()'), ev('table.concat(TIPL," / ")'))
 assert "Kräuterkunde" in ev('table.concat(TIPL," / ")')
-print("Knopf am Gildenfenster:", ev('CBAS.GuildPlus.btn~=nil'), ev('CBAS.GuildPlus.btn:GetText()'))
-# --- CBAS-Gildenliste
-print("Liste öffnen:", run('SlashCmdList["CBAS"]("gildenfenster")'), ev('CBASGuildPlusFrame:IsShown()'))
+# --- 2.72.0: Reiter "CBAS" im Gildenfenster statt eigenem Fenster
+print("Reiter da:", ev('CBAS.GuildPlus.tab~=nil'), "| alter Knopf weg:", ev('CBAS.GuildPlus.btn==nil'))
+assert ev('CBAS.GuildPlus.tab~=nil') and ev('CBAS.GuildPlus.btn==nil') and ev('CBASGuildPlusFrame==nil')
+run('CBAS.GuildPlus.PlaceTab()'); print("Reiter sichtbar (Gilde gewählt):", ev('CBAS.GuildPlus.tab:IsShown()')); assert ev('CBAS.GuildPlus.tab:IsShown()')
+run('CBAS.GuildPlus.tab:GetScript("OnClick")(CBAS.GuildPlus.tab)')
+print("Liste im Gildenfenster:", ev('CBASGuildPlusPanel:IsShown()'), "| Eltern = Gildenfenster:", ev('CBASGuildPlusPanel:GetParent()==CommunitiesFrame'), "| Reiter gewählt:", ev('CBAS.GuildPlus.tab:GetChecked()'))
+assert ev('CBASGuildPlusPanel:IsShown()') and ev('CBAS.GuildPlus.tab:GetChecked()')
+lua.execute('CBASGuildPlusPanel:SetSize(640,420) CBAS.GuildPlus.List.Layout()')
 L='CBAS.GuildPlus.List'
-cells=lambda i: ev('(function() local r=%s.rows[%d] local t={} for _,c in ipairs(r.cells) do t[#t+1]=c:GetText() end return table.concat(t," | ") end)()'%(L,i))
-print("Zeile 1:", cells(1)); print("Zeile 2:", cells(2))
-print("Summe:", ev(L+'.sum:GetText()')); print("Fuß:", ev(L+'.foot:GetText()'))
-print("Filter Alchemie:", run(L+'.prof="alch" '+L+'.Refresh()'), ev(L+'.sum:GetText()'), "|", cells(1))
+cols=lambda: ev('(function() local t={} for _,c in ipairs(%s.cols) do t[#t+1]=c.key end return table.concat(t,",") end)()'%L)
+cells=lambda i: ev('(function() local r=%s.rows[%d] local t={} for _,c in ipairs(%s.cols) do t[#t+1]=r.cells[c.key]:GetText() end return table.concat(t," | ") end)()'%(L,i,L))
+print("Spalten (640 breit):", cols())
+assert "spec" in cols() and "note" in cols() and "ilvl" in cols()
+print("Zeile 1:", cells(1)); print("Zeile 2:", cells(2)); print("Zeile 3:", cells(3))
+print("Kopf:", ev(L+'.title:GetText()')); print("Fuß:", ev(L+'.foot:GetText()'))
+print("Filter Alchemie:", run(L+'.prof="alch" '+L+'.Refresh()'), ev(L+'.title:GetText()'), "|", cells(1))
 assert "Cleo" in cells(1)
-print("Suche 'schmied':", run(L+'.prof=nil '+L+'.query="schmied" '+L+'.Refresh()'), ev(L+'.sum:GetText()'), "|", cells(1))
-print("Nur online + Sort Beruf 1:", run(L+'.query=nil '+L+'.onlineOnly=true '+L+'.sort="p1" '+L+'.Refresh()'), ev(L+'.sum:GetText()'))
+print("Suche 'schmied':", run(L+'.prof=nil '+L+'.query="schmied" '+L+'.Refresh()'), ev(L+'.title:GetText()'), "|", cells(1))
+print("Nur online + Sort Beruf 1:", run(L+'.query=nil '+L+'.onlineOnly=true '+L+'.sort="p1" '+L+'.Refresh()'), ev(L+'.title:GetText()'))
+lua.execute(L+'.onlineOnly=false '+L+'.sort="online" '+L+'.Refresh()')
 print("Rechtsklick ohne MenuUtil:", run(L+'.rows[1]:GetScript("OnClick")(%s.rows[1],"RightButton")'%L))
-print("Größe:", run('CBASGuildPlusFrame:SetSize(800,600) '+L+'.Layout()'), ev(L+'.nRows'))
-print("Gildenfenster zu -> Liste zu:", run(GP+'.OnGuildFrame(false)'), ev('CBASGuildPlusFrame:IsShown()'), "| bleibt gemerkt:", ev('CBAS.db.settings.guildPlusList'))
-assert not ev('CBASGuildPlusFrame:IsShown()') and ev('CBAS.db.settings.guildPlusList')
+lua.execute('CBASGuildPlusPanel:SetSize(480,420) CBAS.GuildPlus.List.Layout()')
+print("schmal (480): Spalten", cols()); assert "rank" not in cols()
+lua.execute('CBASGuildPlusPanel:SetSize(900,420) CBAS.GuildPlus.List.Layout()')
+print("breit (900): Spalten", cols()); assert "rank" in cols()
+# Blizzard-Reiter geklickt -> CBAS-Liste weg
+run('CommunitiesFrame.RosterTab:GetScript("OnClick")(CommunitiesFrame.RosterTab)')
+print("Blizzard-Reiter geklickt -> weg:", not ev('CBASGuildPlusPanel:IsShown()'), "| gemerkt:", ev('CBAS.db.settings.guildPlusTab'))
+assert not ev('CBASGuildPlusPanel:IsShown()') and ev('CBAS.db.settings.guildPlusTab') is None
+run('SlashCmdList["CBAS"]("gildenfenster")'); lua.execute('for _,f in ipairs(TIMERS or {}) do pcall(f) end')
+run('CBAS.GuildPlus.List.Show()')
+run(GP+'.OnGuildFrame(false)'); print("Fenster zu -> Liste zu, Reiter bleibt gemerkt:", not ev('CBASGuildPlusPanel:IsShown()'), ev('CBAS.db.settings.guildPlusTab'))
+assert ev('CBAS.db.settings.guildPlusTab')
+# Spec + iLvl aus der Notiz
+spec=lambda n: ev('(function(n) local a,b=CBAS.GuildPlus.ParseSpec(n) return tostring(a).." / "..tostring(b) end)')(n)
+for note,exp in (("Furor/Schutz","Furor / Schutz"),("MS Heal OS Shadow","Heiler / Schatten"),("Tank | DD","Tank / DD"),("main: holy, off: ret","Heilig / Vergelter"),
+                 ("OS Prot MS Fury","Furor / Schutz"),("Twink von Bill","nil / nil"),("Alchi 300 / Kräuter","nil / nil")):
+    print("Spec", repr(note), "->", spec(note)); assert spec(note)==exp,(note,spec(note))
+il=lambda n: ev('CBAS.GuildPlus.NoteIlvl(...)',) if False else ev('(function(n) return CBAS.GuildPlus.NoteIlvl(n) end)')(n)
+for note,exp in (("ilvl 62",62),("Fury iL:58",58),("Bill 60",None),("Itemlevel 61",61)):
+    print("iLvl", repr(note), "->", il(note)); assert il(note)==exp,(note,il(note))
 print("Aufräumen:", run('CBAS.db.gplus.g.Nachtwache["Alt"]={p={alch={v=1,s="note"}},t=1} '+GP+'.Cleanup()'), ev('CBAS.db.gplus.g.Nachtwache["Alt"]'))
 print("Version:", ev('CBAS.VERSION'))
 # --- 2.67.1: Cockpit-Hinweise ohne Layer/GScout/PvP, dafuer Weekly-Reset
@@ -151,3 +182,10 @@ assert cats().startswith("Weekly")
 lua.execute('local _,c=CBAS.Tracker.db() c.done[9001]=true')
 print("nach Abhaken:", cats())
 lua.execute('CBAS.Tracker.UntilWeekly=CBAS._uw')
+# Spec/iLvl aus der Notiz erscheinen in der Liste
+lua.execute('ROSTER[3][7]="Furor/Schutz ilvl 62"')
+run(GP+'.ScanRoster()')
+lua.execute('CBASGuildPlusPanel:SetSize(700,420) CBAS.GuildPlus.List.Show() CBAS.GuildPlus.List.Layout()')
+row=[cells(i) for i in (1,2,3)]
+cleo=[r for r in row if "Cleo" in r][0]; print("Cleo mit Notiz-Spec:", cleo)
+assert "Furor" in cleo and "Schutz" in cleo and "62" in cleo

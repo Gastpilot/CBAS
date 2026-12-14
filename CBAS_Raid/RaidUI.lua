@@ -551,7 +551,8 @@ function R.Refresh()
     if t - refreshAt < 0.5 then
         if not refreshQueued then
             refreshQueued = true
-            ns.After("Raid", 0.5, function() refreshQueued = false; R.Refresh() end)
+            -- 2.72.0: der verzoegerte Aufruf zeichnet immer (sonst plant er sich bei stehender Uhr endlos neu ein)
+            ns.After("Raid", 0.5, function() refreshQueued = false; refreshAt = -1; R.Refresh() end)
         end
         return
     end

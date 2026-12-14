@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.70.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.72.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -1290,13 +1290,24 @@ GILDENFENSTER ERWEITERT (seit 2.66.0, Schalter in Cockpit › Features)
   Symbole rechts in jeder Zeile. Tooltip der Zeile: Berufe mit Stufe und
   Quelle, zuletzt online, Itemlevel (aus GScout), deine Notiz, Wertung,
   Blacklist.
-- Knopf "CBAS-Gildenliste" oben rechts am Gildenfenster öffnet daneben die
-  CBAS-Gildenliste: Suche (Name, Beruf, Notiz, Zone), "Nur online",
-  Filter "Beruf: ..." (z. B. alle Alchemisten, beste Stufe oben),
-  sortierbare Spalten, Mausrad blättert, Griff unten rechts = Größe.
-  Linksklick = anflüstern (nur Eingabezeile), Rechtsklick = Beruf eintragen.
-  Geht mit dem Gildenfenster auf und zu; einmal geschlossen bleibt sie zu,
-  bis du den Knopf wieder drückst. /crap gildenfenster öffnet beides.
+- REITER "CBAS" IM GILDENFENSTER (seit 2.72.0; vorher ein eigenes Fenster
+  daneben): rechts am Gildenfenster unter Blizzards Reitern (Chat,
+  Mitglieder, Gildeninfo) sitzt ein Reiter mit dem Einhorn. Er zeigt im
+  selben Fenster alle Mitglieder mit
+    Spec      aus der Notiz: Mainspec / Offspec ("Furor/Schutz",
+              "MS Heal OS Shadow", "Tank | DD", "main: holy, off: ret")
+    Beruf 1/2 mit Stufe
+    iLvl      von GScout (inspiziert), sonst aus der Notiz ("ilvl 62")
+    Online / Zone bzw. zuletzt online, Notiz (+ Offiziersnotiz), Rang
+  Suche (Name, Beruf, Notiz, Zone), "Nur online", Filter "Beruf: ..."
+  (z. B. alle Alchemisten, beste Stufe oben), sortierbare Spalten, Mausrad.
+  Ist das Fenster schmal, fallen Rang, dann Itemlevel/Notiz weg.
+  Linksklick = anflüstern (nur Eingabezeile), Rechtsklick = anflüstern,
+  in Gruppe einladen, Beruf eintragen. Befördern, Degradieren und
+  Rauswerfen sind vom Spiel geschützt und gehen nur in Blizzards Reiter
+  "Mitglieder". Klick auf einen Blizzard-Reiter blendet die CBAS-Liste aus;
+  warst du zuletzt im CBAS-Reiter, öffnet J wieder dort.
+  /crap gildenfenster öffnet J direkt im CBAS-Reiter.
 
 BEFEHLE
 /crap                 Fenster öffnen/schließen

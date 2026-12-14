@@ -3,7 +3,7 @@
 ## Notes: Krieger: Tank und Fury – Dashboard, Pre-BiS-Listen, Kampftafel, Tank-Overlay, Fury-Coach mit Kampf-Analyse (baut auf CBAS_Klassen auf)
 ## Notes-deDE: Krieger: Tank und Fury – Dashboard, Pre-BiS-Listen, Kampftafel, Tank-Overlay, Fury-Coach mit Kampf-Analyse (baut auf CBAS_Klassen auf)
 ## Author: Craphunt
-## Version: 2.71.5
+## Version: 2.72.0
 ## Category: Craphunt
 ## Dependencies: CBAS, CBAS_Klassen
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
