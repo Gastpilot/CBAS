@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.67.2 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.68.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -1175,12 +1175,29 @@ COCKPIT › FEATURES (seit 2.66.0, /crap features)
   kurzer Erklärung. Oben filtern: Alle · Gilde · Chat · Tooltips · Alarm ·
   Oberfläche. "Einstellungen ›" springt zu den Feinheiten.
   Gilde       Gildenfenster erweitert (NEU), eigene Berufe teilen (NEU)
+  Welt        Schilder über NPCs: Zeppelin-Ziele, eigene Schilder (NEU)
   Chat        Länderflaggen, Infos/Flaggen/Warn-Symbole in der Gruppensuche
   Tooltips    Gildeninfo am Spieler, Ruf am Mob, Flip-Info am Gegenstand
   Alarm       BG-Alarm, BG-Alarm aufs Handy, Layerwechsel melden
   Oberfläche  Kaufhilfe am AH, Can-I-have-it-Popup, Animationen,
               Minimap-Knopf, Minimap-Knöpfe ohne goldene Ringe
 - Ist das Modul einer Funktion aus (z. B. CBAS_Chat), sagt die Karte das.
+
+SCHILDER ÜBER NPCS (seit 2.68.0, Schalter in Cockpit › Features › Welt, an)
+- Über den Zeppelinmeistern steht in Gold, wohin ihr Zeppelin fliegt:
+    Durotar:  Frezza -> Unterstadt, Snurk Bucksquick -> Grom'gol
+    Tirisfal: Zapetta -> Orgrimmar, Hin Denburg -> Grom'gol
+    Grom'gol: Nez'raz -> Orgrimmar, Squibby Overspeck -> Unterstadt
+- Das Schild hängt über der Namensplakette. Freundliche NPCs haben meist
+  keine; CBAS schaltet sie deshalb nur in der Nähe eines Turms ein (nicht im
+  Kampf) und danach wieder auf deinen Wert zurück. Solange sind auch andere
+  freundliche NPCs dort mit Plakette zu sehen. Wo die Türme stehen, lernt
+  CBAS beim ersten Besuch (Maus über oder Ziel auf den Goblin).
+- Eigene Schilder (rosa): NPC anvisieren, dann
+    /crap schild Reparieren      Schild setzen (max. 40 Zeichen)
+    /crap schild weg             Schild des Ziels entfernen
+    /crap schild liste           alle eigenen Schilder
+- Geht nur außerhalb von Instanzen (dort sperrt das Spiel die Plaketten).
 
 GILDENFENSTER ERWEITERT (seit 2.66.0, Schalter in Cockpit › Features)
 - Forever zeigt im Gildenfenster keine Berufe (Blizzard schaltet die
@@ -1213,6 +1230,7 @@ BEFEHLE
 /crap features        Cockpit › Features (alle Zusatz-Funktionen)
 /crap gildenfenster   Gildenfenster mit CBAS-Gildenliste öffnen
 /crap beruf <Name> <Beruf> [Stufe]   Beruf eines Gildenmitglieds eintragen
+/crap schild <Text>   dem anvisierten NPC ein Schild geben (weg · liste)
 /crap scan            Weiter scannen (nächste sinnvolle /who-Abfrage)
 /crap liste           Liste scannen (nächste Gilde der Liste per /who)
 /crap mage            Mage-Dienste öffnen

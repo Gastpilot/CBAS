@@ -33,7 +33,7 @@ local CATS = {
           set = function(v) if ns.Standards then ns.Standards.SetRings(not v) end end },
         { label = "Ruf im Mob-Tooltip", desc = "CBAS lernt bei jedem Kill, ob und wie viel Ruf der Mob bringt – und ab welchem Rang nicht mehr. Steht dann im Tooltip, z. B. „Ruf: +5 Holzschlundfeste“.",
           get = function() return S().mobRep ~= false end,
-          set = function(v) S().mobRep = v and nil or false end },
+          set = function(v) if v then S().mobRep = nil else S().mobRep = false end end },
         { label = "Im Battleground ausschalten", desc = "Notschalter, Standard: aus – CBAS läuft auch in Battleground und Arena. An = dort komplett aus (keine Flaggen, Tooltips, Scans, Fenster zu). Lag suchen: /crap perf.",
           get = function() return S().bgOff and true or false end,
           set = function(v) S().bgOff = v and true or nil; pcall(ns.UpdateBG) end },

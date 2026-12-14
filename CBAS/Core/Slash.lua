@@ -24,11 +24,12 @@ needs("Inis", { "inis", "ini", "reals" })
 needs("Chars", { "chars", "restedxp", "rested", "erholt", "erholtbonus" })
 needs("Features", { "features", "feature", "extras" })
 needs("GuildPlus", { "gildenfenster", "gildenliste", "beruf", "berufe" })
+needs("Signs", { "schild", "schilder" })
 needs("Perf", { "leistung", "fps" })
 
 local MODNAME = { Flip = "CBAS_Flipper", UI = "CBAS_GScout", GuildChart = "CBAS_GScout", Geier = "CBAS_Geierwacht",
     CanIHave = "CBAS_Geierwacht", ChatFlags = "CBAS_Chat", Mage = "CBAS_Mage", Warri = "CBAS_Warri", Klassen = "CBAS_Klassen", Hunter = "CBAS_Jaeger", PvP = "CBAS_PvP",
-    Cockpit = "CBAS_Cockpit", Tracker = "CBAS_Cockpit", Inis = "CBAS_Cockpit", Chars = "CBAS_Cockpit", Features = "CBAS_Cockpit", GuildPlus = "CBAS_Cockpit", Perf = "CBAS_Leistung",
+    Cockpit = "CBAS_Cockpit", Tracker = "CBAS_Cockpit", Inis = "CBAS_Cockpit", Chars = "CBAS_Cockpit", Features = "CBAS_Cockpit", GuildPlus = "CBAS_Cockpit", Signs = "CBAS_Cockpit", Perf = "CBAS_Leistung",
     Mara = "CBAS_Mara", Raid = "CBAS_Raid" }
 ns.MODNAME = MODNAME
 
@@ -163,7 +164,9 @@ SlashCmdList["CBAS"] = function(msg)
         elseif (sub or ""):lower() == "pilot" or (sub or ""):lower() == "auto" then
             ns.Flip.Pilot()
         elseif (sub or ""):lower() == "snipe" or (sub or ""):lower() == "sniper" then
-            ns.Flip.Snipe.Toggle((arg == "an" or arg == "on") and true or ((arg == "aus" or arg == "off") and false or nil))
+            local want
+            if arg == "an" or arg == "on" then want = true elseif arg == "aus" or arg == "off" then want = false end
+            ns.Flip.Snipe.Toggle(want)
         elseif (sub or ""):lower() == "reset" then
             local map = { so = 1, mo = 2, di = 3, mi = 4, ["do"] = 5, fr = 6, sa = 7 }
             local k = map[(arg or ""):lower():sub(1, 2)]
@@ -250,6 +253,8 @@ SlashCmdList["CBAS"] = function(msg)
         ns.GuildPlus.Open()
     elseif cmd == "beruf" or cmd == "berufe" then
         ns.GuildPlus.Slash(rest)
+    elseif cmd == "schild" or cmd == "schilder" then
+        ns.Signs.Slash(rest)
     elseif cmd == "mage" or cmd == "magier" then
         ns.Suite:Toggle("mage")
     elseif (cmd == "warri" or cmd == "krieger") and rest == "check" then

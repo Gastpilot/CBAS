@@ -15,7 +15,7 @@ local function S() return ns.db.settings end
 local function T() return ns.T end
 local function Hx(k) return ns.T.HEX[k] end
 
-FE.GROUPS = { "Gilde", "Chat", "Tooltips", "Alarm", "Oberfläche" }
+FE.GROUPS = { "Gilde", "Welt", "Chat", "Tooltips", "Alarm", "Oberfläche" }
 
 -- Einstellungen eines Bereichs oeffnen (Kern-Einstellungen oder Reiter eines Moduls)
 local function OpenSettings(cat)
@@ -47,7 +47,7 @@ FE.LIST = {
       name = "Eigene Berufe in der Gilde teilen", icon = "Interface\\Icons\\INV_Letter_15",
       desc = "CBAS-Nutzer deiner Gilde sehen deine Berufe samt Stufe – und du ihre. Unsichtbare Addon-Nachricht an die Gilde, höchstens alle 10 Minuten, nichts im Chat.",
       get = function() return S().guildShare ~= false end,
-      set = function(v) S().guildShare = (not v) and false or nil; if v then pcall(ns.GuildPlus.Share, true) end end,
+      set = function(v) if v then S().guildShare = nil else S().guildShare = false end; if v then pcall(ns.GuildPlus.Share, true) end end,
       dep = function() if not S().guildPlus then return "Wirkt erst mit „Gildenfenster erweitert“." end end },
     -- Chat
     { id = "chatFlags", group = "Chat", need = "ChatFlags",
@@ -84,7 +84,7 @@ FE.LIST = {
       name = "Ruf im Mob-Tooltip", icon = "Interface\\Icons\\Achievement_Reputation_01",
       desc = "CBAS lernt bei jedem Kill, ob und wie viel Ruf ein Mob bringt – und ab welchem Rang nicht mehr. Steht dann im Tooltip, z. B. „Ruf: +5 Holzschlundfeste“.",
       get = function() return S().mobRep ~= false end,
-      set = function(v) S().mobRep = v and nil or false end },
+      set = function(v) if v then S().mobRep = nil else S().mobRep = false end end },
     { id = "flipTooltip", group = "Tooltips", need = "Flip",
       name = "Flip-Info im Gegenstands-Tooltip", icon = "Interface\\Icons\\INV_Misc_Coin_02",
       desc = "AH- und Händler-Gewinn direkt beim Überfahren eines Gegenstands.",

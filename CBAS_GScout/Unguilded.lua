@@ -89,7 +89,7 @@ function GL:Create(p)
     T.Tip(self.cb60, "Max-Level", "Nur Chars auf Max-Level. Aus: auch Spieler, deren Stufe CBAS noch nicht kennt (z. B. nur aus dem Chat).")
     for _, cb in ipairs({ self.cb60, self.cbFac }) do
         cb:SetScript("OnClick", function()
-            ns.db.settings.gl60 = GL.cb60:GetChecked() and nil or false
+            if GL.cb60:GetChecked() then ns.db.settings.gl60 = nil else ns.db.settings.gl60 = false end
             GL.offset = 0; GL:Refresh()
         end)
     end
