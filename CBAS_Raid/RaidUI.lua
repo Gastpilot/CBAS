@@ -333,7 +333,9 @@ end
 ---------------------------------------------------------------------------
 local CV = {}
 R.ConsUI = CV
-local CCOLS = { { "Spieler", 0.17 }, { "Fläschchen", 0.15 }, { "Elixiere", 0.36 }, { "Essen", 0.08 }, { "Weltbuffs", 0.16 }, { "Quote", 0.08 } }
+-- Weltbuffs: auf WoW Forever wirken sie im Raid nicht mehr (Spieler, 15.12.2026) -> keine Spalte, kein Tooltip-Block.
+-- Erkannt werden sie weiter (sonst landen sie unter "Sonstiges"), angezeigt aber nicht.
+local CCOLS = { { "Spieler", 0.19 }, { "Fläschchen", 0.19 }, { "Elixiere", 0.42 }, { "Essen", 0.10 }, { "Quote", 0.10 } }
 function CV:Create(p)
     self.panel = p
     local T = ns.T
@@ -377,7 +379,7 @@ function CV:Row(i)
         local l = { flask = R.Clean(l0.flask, "flask"), elixir = R.Clean(l0.elixir, "elixir"), food = l0.food, world = l0.world, other = l0.other }
         GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
         GameTooltip:AddLine(c.name or "?", 1, 1, 1)
-        for _, k in ipairs({ "flask", "elixir", "food", "world", "other" }) do
+        for _, k in ipairs({ "flask", "elixir", "food", "other" }) do
             local t = l[k] or {}
             GameTooltip:AddLine(R.CAT_NAME[k] .. " (" .. #t .. ")", 1, 0.82, 0)
             if #t == 0 then GameTooltip:AddLine("  –", 0.6, 0.6, 0.6) end
@@ -457,7 +459,6 @@ function CV:Refresh()
                 local vals = {
                     ClassColor(c.class, c.name or e.key),
                     Join(l.flask, Hx, true), Join(l.elixir, Hx, true), Join(l.food, Hx),
-                    (#(l.world or {}) > 0 and table.concat(l.world, ", ") or (Hx.dim .. "–|r")),
                     ((q >= 80 and Hx.ok) or (q >= 50 and Hx.warn) or Hx.bad) .. q .. " %|r",
                 }
                 for cc, fs in ipairs(r) do fs:SetText(vals[cc]) end
@@ -630,7 +631,7 @@ ns.Suite:RegisterModule({
 })
 ns.Suite:RegisterModule({
     id = "raidcons", parent = "raid", name = "Consumables",
-    desc = "Wer hat Fläschchen, Elixiere, Essen und Weltbuffs drin – gespeichert je Raid",
+    desc = "Wer hat Fläschchen, Elixiere und Essen drin – gespeichert je Raid",
     create = function(p) CV:Create(p); Ticked(p, CV, 3) end,
     onShow = function() CV:Refresh() end,
     onResize = function(p, w, h) CV:Layout(w, h) end,

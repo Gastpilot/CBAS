@@ -60,6 +60,15 @@ local function Log()
     d.ony = d.ony or { seen = {}, unknown = {} }
     return d.ony
 end
+-- Protokoll je Besuch (2.74.1): Was liefert das Spiel in Onys Hort wirklich? Nach dem ersten Raid mit
+-- 2.71.0 stand gar nichts im Speicher - entweder lief die Funktion noch nicht oder alles war gesperrt.
+-- Zaehlt nur Zahlen und hoechstens 5 kurze Emote-Texte; nichts waechst.
+function O.Diag()
+    local lg = Log()
+    lg.diag = lg.diag or { visits = 0, casts = 0, castSecret = 0, castIds = 0, emotes = 0, emoteSecret = 0, texts = {} }
+    return lg.diag
+end
+function O.Note(k) local d = O.Diag(); d[k] = (d[k] or 0) + 1 end
 
 ---------------------------------------------------------------------------
 -- Wo bin ich? (Weltkoordinaten Norden/Westen) – UnitPosition, sonst ueber die Karte
@@ -216,6 +225,8 @@ function O.MapFrame()
     f:SetFrameLevel((P(mm.GetFrameLevel, mm) or 1) + 20)
     f.band = NewLine(f, 1, 0.15, 0.05, 0.45, "ARTWORK")
     f.core = NewLine(f, 1, 0.85, 0.2, 0.95, "OVERLAY")
+    f.ah1 = NewLine(f, 1, 0.85, 0.2, 1, "OVERLAY")
+    f.ah2 = NewLine(f, 1, 0.85, 0.2, 1, "OVERLAY")
     f.ony = Dot(f, 18, "Interface\\Icons\\INV_Misc_Head_Dragon_Black")
     f.goal = Dot(f, 12, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7")
     f:Hide()
@@ -251,6 +262,8 @@ function O.RadarFrame()
     t:SetPoint("TOP", f, "BOTTOM", 0, -2); t:SetText("Onyxias Hort (Norden oben)")
     f.band = NewLine(f, 1, 0.15, 0.05, 0.5, "ARTWORK")
     f.core = NewLine(f, 1, 0.85, 0.2, 1, "OVERLAY")
+    f.ah1 = NewLine(f, 1, 0.85, 0.2, 1, "OVERLAY")
+    f.ah2 = NewLine(f, 1, 0.85, 0.2, 1, "OVERLAY")
     f.ony = Dot(f, 22, "Interface\\Icons\\INV_Misc_Head_Dragon_Black")
     f.goal = Dot(f, 14, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7")
     f:Hide()
@@ -284,6 +297,27 @@ local function PlaceLine(l, x1, y1, x2, y2, rel, w)
     l:Show()
 end
 
+-- Pfeilspitzen der Flugrichtung (2.74.1, Spielerwunsch: "ihre Flugrichtung mit einer Linie darstellen"):
+-- zwei kurze Striche am Ende der Bahn, die von der Ziel-Seite zurueck zeigen. Rueckgabe: beide Strecken.
+function O.ArrowHead(x1, y1, x2, y2, len)
+    local dx, dy = x2 - x1, y2 - y1
+    local l = math.sqrt(dx * dx + dy * dy)
+    if l < 1 then return nil end
+    dx, dy = dx / l, dy / l
+    len = math.min(len, l * 0.4)
+    local c, s = math.cos(math.rad(150)), math.sin(math.rad(150))
+    local ax, ay = (dx * c - dy * s) * len, (dx * s + dy * c) * len
+    local bx, by = (dx * c + dy * s) * len, (-dx * s + dy * c) * len
+    return x2, y2, x2 + ax, y2 + ay, x2 + bx, y2 + by
+end
+local function PlaceArrow(f, x1, y1, x2, y2, len)
+    if not (f.ah1 and f.ah2) then return end
+    local tx, ty, ax, ay, bx, by = O.ArrowHead(x1, y1, x2, y2, len)
+    if not tx then f.ah1:Hide(); f.ah2:Hide(); return end
+    PlaceLine(f.ah1, tx, ty, ax, ay, f, 3)
+    PlaceLine(f.ah2, tx, ty, bx, by, f, 3)
+end
+
 -- Bahn in Weltkoordinaten (mit Test-Verschiebung)
 function O.Path()
     local a = O.active
@@ -312,10 +346,10 @@ function O.Draw()
             local c1, d1, c2, d2 = O.Clip(x1, y1, x2, y2, r)
             if c1 then
                 PlaceLine(mf.band, c1, d1, c2, d2, mf, O.WIDTH * ppy)
-                PlaceLine(mf.core, c1, d1, c2, d2, mf, 2)
+                PlaceLine(mf.core, c1, d1, c2, d2, mf, 3)
+                PlaceArrow(mf, c1, d1, c2, d2, 12)
             else
-                if mf.band then mf.band:Hide() end
-                if mf.core then mf.core:Hide() end
+                for _, k in ipairs({ "band", "core", "ah1", "ah2" }) do if mf[k] then mf[k]:Hide() end end
             end
             mf.ony:ClearAllPoints(); mf.ony:SetPoint("CENTER", mf, "CENTER", x1, y1)
             mf.ony:SetShown(x1 * x1 + y1 * y1 <= r * r)
@@ -335,7 +369,8 @@ function O.Draw()
         local x1, y1 = O.ToMap(ax - cx, ay - cy, ppy)
         local x2, y2 = O.ToMap(bx - cx, by - cy, ppy)
         PlaceLine(rf.band, x1, y1, x2, y2, rf, O.WIDTH * ppy)
-        PlaceLine(rf.core, x1, y1, x2, y2, rf, 2)
+        PlaceLine(rf.core, x1, y1, x2, y2, rf, 3)
+        PlaceArrow(rf, x1, y1, x2, y2, 14)
         rf.ony:ClearAllPoints(); rf.ony:SetPoint("CENTER", rf, "CENTER", x1, y1)
         rf.goal:ClearAllPoints(); rf.goal:SetPoint("CENTER", rf, "CENTER", x2, y2)
         rf:Show()
@@ -421,7 +456,10 @@ function O.OnCast(unit, spellID)
     unit = S(unit)
     if type(unit) ~= "string" then return end
     if not (unit:find("^boss") or unit == "target" or unit == "focus" or unit:find("target$") or unit:find("^nameplate")) then return end
+    if UnitIsPlayer and S(P(UnitIsPlayer, unit)) == true then return end
+    O.Note("casts")
     local id = N(spellID)
+    if spellID ~= nil and not id then O.Note("castSecret") elseif id then O.Note("castIds") end
     local dir = id and O.SPELLS[id]
     if dir then
         local lg = Log()
@@ -447,8 +485,15 @@ function O.OnCast(unit, spellID)
     end
 end
 function O.OnEmote(msg)
+    O.Note("emotes")
+    local raw = msg
     msg = S(msg)
-    if type(msg) ~= "string" then return end
+    if type(msg) ~= "string" then if raw ~= nil then O.Note("emoteSecret") end return end
+    local d = O.Diag()
+    local short = msg:sub(1, 80)
+    local dup
+    for _, x in ipairs(d.texts) do if x == short then dup = true end end
+    if not dup then table.insert(d.texts, 1, short); while #d.texts > 5 do table.remove(d.texts) end end
     local m = msg:lower()
     for _, p in ipairs(O.EMOTES) do
         if m:find(p, 1, true) then return O.Start(nil, "Emote") end
@@ -467,6 +512,16 @@ function O.Status()
         or "Eigene Position: |cffffd100gesperrt|r – dann zeigt ein Raum-Radar neben der Minimap die Bahn (Norden oben)."
     lines[#lines + 1] = string.format("Minimap: %.0f m Radius, %s", O.MapRadiusYards(), Rotating() and "drehend" or "Norden oben")
     local lg = Log()
+    local d = lg.diag
+    if d and d.visits > 0 then
+        lines[#lines + 1] = string.format("Protokoll: %d× in Onys Hort (zuletzt %s, CBAS %s), Position %s", d.visits,
+            date("%d.%m. %H:%M", d.last or 0), tostring(d.ver or "?"), d.pos or "?")
+        lines[#lines + 1] = string.format("  Boss-Zauber gesehen: %d (mit ID %d, ID gesperrt %d) · Emotes: %d (gesperrt %d)",
+            d.casts or 0, d.castIds or 0, d.castSecret or 0, d.emotes or 0, d.emoteSecret or 0)
+        for _, t in ipairs(d.texts or {}) do lines[#lines + 1] = "  Emote: " .. t end
+    else
+        lines[#lines + 1] = "Protokoll: noch kein Besuch in Onys Hort mit dieser Version."
+    end
     local seen = {}
     for id, n in pairs(lg.seen) do seen[#seen + 1] = id .. "×" .. n end
     if #seen > 0 then lines[#lines + 1] = "Erkannte Atem-Zauber: " .. table.concat(seen, ", ") end
@@ -512,6 +567,16 @@ function O.Zone()
     local on = O.InLair()
     if on == O.listening then return end
     O.listening = on
+    if on then
+        local d = O.Diag()
+        d.visits = d.visits + 1
+        d.last = time()
+        d.ver = ns.VERSION
+        ns.After("Raid-Ony", 3, function()
+            local px = O.PlayerPos()
+            O.Diag().pos = px and "ja" or "gesperrt"
+        end)
+    end
     for _, e in ipairs(LIVE) do
         if on then pcall(ev.RegisterEvent, ev, e) else pcall(ev.UnregisterEvent, ev, e) end
     end

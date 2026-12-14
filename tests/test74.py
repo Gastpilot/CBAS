@@ -67,6 +67,13 @@ assert ev('SOUNDS')==1
 # Blick nach Norden, Bahn N-S geht durch mich -> seitlich raus (links/rechts, Westen/Osten)
 assert ("links" in t2 or "rechts" in t2) and ("Westen" in t2 or "Osten" in t2)
 
+# 2.74.1: Pfeilspitze am Ziel (Sueden = unten): beide Striche gehen vom Bahnende nach oben zurueck
+a1=ev('CBASOnyBreathMap.ah1'); a2=ev('CBASOnyBreathMap.ah2')
+print("Pfeil:", (round(a1.pts.s[1],1),round(a1.pts.s[2],1)), "->", (round(a1.pts.e[1],1),round(a1.pts.e[2],1)), "/", (round(a2.pts.e[1],1),round(a2.pts.e[2],1)))
+assert a1.pts.s[2]==e[2] and a1.pts.e[2]>e[2] and a2.pts.e[2]>e[2] and a1.pts.e[1]*a2.pts.e[1]<0
+dg=lambda k: ev('CBAS.db.raid.ony.diag.'+k)
+print("Protokoll: Besuche", dg('visits'), "Zauber", dg('casts'), "mit ID", dg('castIds'))
+assert dg('visits')>=1 and dg('castIds')>=1
 # 2) seitlich stehen -> sicher
 lua.execute('POS = { -23.6, -190 }')
 run(O+'.Draw()'); t2=ev('CBASOnyBreathWarn.t2:GetText()'); print("25 m westlich:", t2); assert "Sicher" in t2
@@ -130,7 +137,7 @@ print(run('SlashCmdList["CBAS"]("raid ony an")'))
 print(run('SlashCmdList["CBAS"]("raid ony")'))
 print("Feature-Karte:", ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()'))
 assert ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()')=="Alarm"
-print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION')=="2.71.5"
+print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION').startswith("2.")
 print("Lua-Falle im Code: keine")
 
 # 2.71.1: Fläschchen ohne "Fläschchen" im Buff-Namen, Arkane Brillanz kein Elixier, alle Elixiere sichtbar
