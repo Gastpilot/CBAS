@@ -11,6 +11,7 @@
 -- dazu CheckInteractDistance(…, 3) (~10 m) um Totzone und "zu weit" zu unterscheiden; liefert das Spiel das
 -- (im Kampf) nicht, entscheidet der letzte Zustand (vorher Nahkampf/Totzone -> Totzone, sonst zu weit).
 -- Leichtgewichtig: rechnet nur, solange ein angreifbares Ziel da ist, 10x pro Sekunde, sonst gar nicht.
+-- 2.69.1: drei Ringe (Nahkampf/Totzone/Schuss), aktive Zone hell; Standard an den Fuessen (CENTER 0/-165).
 -- Schalter: Cockpit › Features › Kampf (settings.hunterRing, nil = an). /crap ring [an|aus|verschieben|groesse N|zurueck]
 local ADDON = ...
 local ns = _G.CBAS
@@ -20,6 +21,8 @@ ns.HunterRing = RG
 
 local TEX = "Interface\\AddOns\\CBAS\\Media\\Ring"
 local SHOT, MELEE1, MELEE2 = 75, 2973, 2974
+-- Ringe von innen nach aussen: Anteil an der Gesamtbreite
+RG.ZONES = { { st = "melee", k = 0.36 }, { st = "dead", k = 0.62 }, { st = "ok", k = 1.0 } }
 RG.STATES = {
     ok    = { c = { 0.30, 0.95, 0.40 }, text = "Schussreichweite" },
     dead  = { c = { 1.00, 0.22, 0.22 }, text = "TOTZONE – Schritt zurück!" },
@@ -118,21 +121,30 @@ function RG.Frame()
         if cx and ux then Cfg().hunterRingPos = { math.floor(cx - ux + 0.5), math.floor(cy - uy + 0.5) } end
         RG.Place()
     end)
-    local t = f:CreateTexture(nil, "ARTWORK")
-    t:SetAllPoints()
-    t:SetTexture(TEX)
-    f.ring = t
+    -- drei Ringe wie ein Radar (2.69.1, Spielerwunsch "mehrere Ringe, um alles zu sehen"):
+    -- innen Nahkampf (gelb), Mitte Totzone (rot), aussen Schussreichweite (gruen).
+    -- Der Ring der Zone, in der das Ziel gerade ist, leuchtet; die anderen bleiben schwach sichtbar.
+    f.rings = {}
+    for _, z in ipairs(RG.ZONES) do
+        local t = f:CreateTexture(nil, "ARTWORK")
+        t:SetPoint("CENTER")
+        t:SetTexture(TEX)
+        t.zone = z
+        f.rings[z.st] = t
+    end
+    f.ring = f.rings.ok
     local lbl = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     lbl:SetPoint("TOP", f, "BOTTOM", 0, -2)
     local fnt, size = lbl:GetFont()
     if fnt then lbl:SetFont(fnt, size or 13, "OUTLINE") end
     f.label = lbl
     local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    hint:SetPoint("BOTTOM", f, "TOP", 0, 4)
+    hint:SetPoint("BOTTOM", f, "TOP", 0, 20)
     hint:SetText("Ring ziehen, dann /crap ring verschieben zum Festmachen")
     hint:Hide()
     f.hint = hint
     -- Totzone: Ring pulsiert
+    local t = f.rings.dead
     local ag = t.CreateAnimationGroup and t:CreateAnimationGroup()
     if ag then
         ag:SetLooping("BOUNCE")
@@ -156,16 +168,26 @@ function RG.Place()
     if not f then return end
     local c = Cfg()
     local sc = (c.hunterRingSize or 100) / 100
-    local w = math.floor(230 * sc)
-    f:SetSize(w, math.floor(w * 0.42))      -- flach wie ein Kreis auf dem Boden
+    local w = math.floor(260 * sc)
+    local h = math.floor(w * 0.42)          -- flach wie Kreise auf dem Boden
+    f:SetSize(w, h)
+    for _, z in ipairs(RG.ZONES) do
+        local t = f.rings[z.st]
+        t:SetSize(math.floor(w * z.k), math.floor(h * z.k))
+    end
     f:ClearAllPoints()
     local p = c.hunterRingPos
-    f:SetPoint("CENTER", UIParent, "CENTER", p and p[1] or 0, p and p[2] or -95)
+    -- Standard: Mitte der Ringe auf Hoehe der Fuesse (2.69.1; vorher -95 = Huefte)
+    f:SetPoint("CENTER", UIParent, "CENTER", p and p[1] or 0, p and p[2] or -165)
 end
 
 function RG.Paint(st)
     local s = RG.STATES[st] or RG.STATES.far
-    f.ring:SetVertexColor(s.c[1], s.c[2], s.c[3], st == "far" and 0.45 or 0.9)
+    for _, z in ipairs(RG.ZONES) do
+        local zc = RG.STATES[z.st].c
+        local active = (z.st == st)
+        f.rings[z.st]:SetVertexColor(zc[1], zc[2], zc[3], active and 1 or (st == "far" and 0.18 or 0.28))
+    end
     f.label:SetText(s.text)
     f.label:SetTextColor(s.c[1], s.c[2], s.c[3])
     if f.pulse then

@@ -47,3 +47,13 @@ run('for _,ch in ipairs(CBAS.Features.UI.chips) do if ch.group=="Kampf" then ch:
 print("Karte:", ev('CBAS.Features.UI.cards[1].name:GetText()'), "|", ev('CBAS.Features.UI.cards[1].status:GetText()'))
 assert ev('CBAS.Features.UI.cards[1].f.id')=="hunterRing"
 print("Version:", ev('CBAS.VERSION'))
+# 2.69.1: drei Ringe, aktive Zone hell
+lua.execute('RANGE[75]=false RANGE[2973]=false RANGE[2974]=false CLOSE=true')
+lua.execute('for _,t in pairs(CBASHunterRing.rings) do t.SetVertexColor=function(s,r,g,b,a) s._a=a end end')
+run(RG+'.Check()')
+a=lambda z: ev('CBASHunterRing.rings.%s._a'%z)
+print("Totzone: Alpha melee/dead/ok:", a("melee"), a("dead"), a("ok"))
+print("Größen:", [ev('CBASHunterRing.rings.%s:GetWidth()'%z) for z in ("melee","dead","ok")])
+assert a("dead")==1 and a("melee")<0.5 and a("ok")<0.5
+lua.execute('RANGE[75]=true'); run(RG+'.Update()')
+print("Schuss: Alpha melee/dead/ok:", a("melee"), a("dead"), a("ok")); assert a("ok")==1 and a("dead")<0.5

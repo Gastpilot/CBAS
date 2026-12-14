@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.69.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.69.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -1186,8 +1186,10 @@ COCKPIT › FEATURES (seit 2.66.0, /crap features)
 
 REICHWEITENRING FÜR JÄGER (seit 2.69.0, Cockpit › Features › Kampf, an)
 - Echte Kreise auf dem Boden kann kein Addon zeichnen. CBAS legt deshalb
-  einen flachen Ring unter deinen Char, sobald du als Jäger ein Ziel hast,
-  das du angreifen kannst. Die Farbe sagt, wo du stehst:
+  drei flache Ringe an deine Füße, sobald du als Jäger ein Ziel hast, das du
+  angreifen kannst: innen gelb (Nahkampf), Mitte rot (Totzone), außen grün
+  (Schussreichweite). Der Ring der Zone, in der dein Ziel gerade ist,
+  leuchtet hell, die anderen bleiben schwach sichtbar:
     grün   Schussreichweite - Auto-Schuss trifft
     rot    TOTZONE - zu nah zum Schießen, zu weit für Nahkampf (pulsiert)
     gelb   Nahkampf - Raptorstoß / Zurechtstutzen erreichbar
