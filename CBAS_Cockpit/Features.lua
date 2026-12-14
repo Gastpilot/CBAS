@@ -38,10 +38,10 @@ FE.LIST = {
     -- Gilde
     { id = "guildPlus", group = "Gilde", new = true, need = "GuildPlus",
       name = "Gildenfenster erweitert", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01",
-      desc = "Neuer Reiter „CBAS“ im Gildenfenster (J): alle Mitglieder mit Spec aus der Notiz, Berufen, Itemlevel, zuletzt online und Notiz – mit Suche und Berufe-Filter. Dazu Berufs-Symbole und mehr Tooltip in Blizzards Liste.",
+      desc = "Blizzards Mitgliederliste (J) zeigt pro Zeile kleine Symbole: Spec aus der Notiz, Berufe und Itemlevel. Der Tooltip nennt alles ausführlich. Rechtsklick auf ein Mitglied › „CBAS: Beruf eintragen“.",
       get = function() return S().guildPlus and true or false end,
       set = function(v) ns.GuildPlus.SetEnabled(v) end,
-      more = { label = "Gildenfenster öffnen ›", fn = function() ns.GuildPlus.Open() end },   -- oeffnet J mit Reiter CBAS
+      more = { label = "Gildenfenster öffnen ›", fn = function() ns.GuildPlus.Open() end },
       status = function() return ns.GuildPlus.StatusText() end },
     { id = "guildShare", group = "Gilde", new = true, need = "GuildPlus",
       name = "Eigene Berufe in der Gilde teilen", icon = "Interface\\Icons\\INV_Letter_15",
