@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.69.3 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.69.4 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -1176,7 +1176,6 @@ COCKPIT › FEATURES (seit 2.66.0, /crap features)
   Oberfläche. "Einstellungen ›" springt zu den Feinheiten.
   Gilde       Gildenfenster erweitert (NEU), eigene Berufe teilen (NEU)
   Welt        Schilder über NPCs: Zeppelin-Ziele, eigene Schilder (NEU)
-  Kampf       Reichweitenring für Jäger: grün schießen, rot Totzone (NEU)
   Chat        Länderflaggen, Infos/Flaggen/Warn-Symbole in der Gruppensuche
   Tooltips    Gildeninfo am Spieler, Ruf am Mob, Flip-Info am Gegenstand
   Alarm       BG-Alarm, BG-Alarm aufs Handy, Layerwechsel melden
@@ -1184,7 +1183,8 @@ COCKPIT › FEATURES (seit 2.66.0, /crap features)
               Minimap-Knopf, Minimap-Knöpfe ohne goldene Ringe
 - Ist das Modul einer Funktion aus (z. B. CBAS_Chat), sagt die Karte das.
 
-REICHWEITENRING FÜR JÄGER (seit 2.69.0, Cockpit › Features › Kampf, an)
+REICHWEITENRING FÜR JÄGER (seit 2.69.0, an; Schalter und Knöpfe seit 2.69.4 unter
+Jäger › Einstellungen › Reichweitenring)
 - Echte Kreise auf dem Boden kann kein Addon zeichnen. CBAS legt deshalb
   drei flache Ringe an deine Füße, sobald du als Jäger ein Ziel hast, das du
   angreifen kannst: innen gelb (Nahkampf), Mitte rot (Totzone), außen grün

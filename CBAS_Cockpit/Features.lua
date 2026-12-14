@@ -15,7 +15,7 @@ local function S() return ns.db.settings end
 local function T() return ns.T end
 local function Hx(k) return ns.T.HEX[k] end
 
-FE.GROUPS = { "Gilde", "Welt", "Kampf", "Chat", "Tooltips", "Alarm", "Oberfläche" }
+FE.GROUPS = { "Gilde", "Welt", "Chat", "Tooltips", "Alarm", "Oberfläche" }   -- klassenneutral: Klassen-Sachen gehoeren in ihren Reiter
 
 -- Einstellungen eines Bereichs oeffnen (Kern-Einstellungen oder Reiter eines Moduls)
 local function OpenSettings(cat)

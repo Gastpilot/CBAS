@@ -42,10 +42,19 @@ print(run('SlashCmdList["CBAS"]("ring groesse 140")'), ev('CBAS.db.settings.hunt
 print(run('SlashCmdList["CBAS"]("ring verschieben")'), ev(RG+'.unlocked'), ev('CBASHunterRing:IsShown()'))
 run('SlashCmdList["CBAS"]("ring verschieben")')
 print(run('SlashCmdList["CBAS"]("ring zurueck")'), ev('CBAS.db.settings.hunterRingSize'))
-run('SlashCmdList["CBAS"]("features")')
-run('for _,ch in ipairs(CBAS.Features.UI.chips) do if ch.group=="Kampf" then ch:GetScript("OnClick")(ch) end end')
-print("Karte:", ev('CBAS.Features.UI.cards[1].name:GetText()'), "|", ev('CBAS.Features.UI.cards[1].status:GetText()'))
-assert ev('CBAS.Features.UI.cards[1].f.id')=="hunterRing"
+# 2.69.4: keine Cockpit-Karte mehr (Cockpit klassenneutral), Einstellungen unter Jaeger › Einstellungen
+print("Cockpit-Karte weg:", ev('(function() for _,f in ipairs(CBAS.Features.All()) do if f.id=="hunterRing" then return false end end return true end)()'))
+assert ev('(function() for _,f in ipairs(CBAS.Features.All()) do if f.id=="hunterRing" then return false end end return true end)()')
+print("Gruppen:", ev('table.concat(CBAS.Features.GROUPS, ", ")')); assert "Kampf" not in ev('table.concat(CBAS.Features.GROUPS, ",")')
+run('CBAS.Suite:Select("set_jaeger")')
+labels=ev('(function() local t={} for _,c in ipairs(CBAS.Settings.CATS or {}) do if c.id=="hunter" then for _,e in ipairs(c) do t[#t+1]=(e.section or e.label or "") end end end return table.concat(t," | ") end)()')
+print("Jäger-Einstellungen:", labels)
+assert "Reichweitenring" in labels and "Reichweitenring an den Füßen" in labels
+y=ev('CBAS.Settings.HunterRingBlock(CreateFrame("Frame"), -10)'); print("Knopf-Block baut bis y =", y); assert y < -10
+# Schalter in den Einstellungen wirkt
+lua.execute('for _,c in ipairs(CBAS.Settings.CATS) do if c.id=="hunter" then for _,e in ipairs(c) do if e.label=="Reichweitenring an den Füßen" then e.set(false) end end end end')
+print("über Einstellungen aus:", ev(RG+'.On()')); assert not ev(RG+'.On()')
+lua.execute('for _,c in ipairs(CBAS.Settings.CATS) do if c.id=="hunter" then for _,e in ipairs(c) do if e.label=="Reichweitenring an den Füßen" then e.set(true) end end end end')
 print("Version:", ev('CBAS.VERSION'))
 # 2.69.1: drei Ringe, aktive Zone hell
 lua.execute('RANGE[75]=false RANGE[2973]=false RANGE[2974]=false CLOSE=true')

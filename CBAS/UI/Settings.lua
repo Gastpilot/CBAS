@@ -151,6 +151,18 @@ local CATS = {
         { label = "Jäger-Zeile in der Lage", desc = "Der wichtigste nächste Schritt aus Jäger › Übersicht: Munition, Begleiter, Talentpunkte, Lehrer, Aspekt, Reparatur, auf 60 der Treffer-Cap. Nur auf Jägern.",
           get = function() return ns.Hunter and ns.Hunter.db().home end,
           set = function(v) if ns.Hunter then ns.Hunter.db().home = v; ns.Hunter.Dirty() end end },
+        -- Reichweitenring (seit 2.69.4 hier statt in Cockpit › Features: Cockpit bleibt klassenneutral)
+        { section = "Reichweitenring" },
+        { label = "Reichweitenring an den Füßen", desc = "Sobald du ein Ziel hast: Ringe für Nahkampf (gelb, 5 m), Totzone (rot, 8 m) und Schussreichweite (grün, 35 m); der weiße Ring zeigt den Abstand des Mobs.",
+          get = function() return ns.HunterRing and ns.HunterRing.On() end,
+          set = function(v) if ns.HunterRing then ns.HunterRing.SetEnabled(v) end end },
+        { label = "Warnton beim Betreten der Totzone", desc = "Ein kurzer Ton, wenn du zu nah zum Schießen kommst.",
+          get = function() return S().hunterRingSound and true or false end,
+          set = function(v) if v then S().hunterRingSound = true else S().hunterRingSound = nil end end },
+        { label = "Zoom-Ausgleich", desc = "Nach dem Eichen wachsen und schrumpfen die Ringe mit dem Kamera-Zoom, damit sie 1:1 bleiben.",
+          get = function() return S().hunterRingZoom ~= false end,
+          set = function(v) if v then S().hunterRingZoom = nil else S().hunterRingZoom = false end; if ns.HunterRing then ns.HunterRing.Place() end end },
+        { build = function(page, y) return Settings.HunterRingBlock(page, y) end },
         { section = "Hinweis" },
         { build = function(page, y)
             local T = ns.T
@@ -385,6 +397,36 @@ local function BuildPage(p, cat, x)
 end
 
 -- Bereiche, die seit 2.46.0 im eigenen Reiter stehen (Unterpunkt "Einstellungen")
+-- Jaeger › Einstellungen › Reichweitenring: Knoepfe Eichen / Verschieben / Eichung loeschen + Stand
+function Settings.HunterRingBlock(page, y)
+    local T = ns.T
+    local RG = ns.HunterRing
+    if not RG then return y end
+    local st = page:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    st:SetPoint("TOPLEFT", 0, y)
+    st:SetWidth(CW)
+    st:SetJustifyH("LEFT")
+    local function Stand()
+        local ppy = RG.PxPerYard and RG.PxPerYard()
+        st:SetText(ppy and string.format("Geeicht: %.1f Bildpunkte je Meter (1:1). Eichen geht in der Draufsicht – Anleitung erscheint im Chat.", ppy)
+            or "Noch nicht geeicht: die Ringe zeigen die Zonen im richtigen Verhältnis, aber nicht 1:1. Eichen geht in der Draufsicht – Anleitung erscheint im Chat.")
+    end
+    Stand()
+    y = y - 30
+    local x = 0
+    local function btn(text, kind, fn)
+        local b = T.Button(page, text, 150, 22, kind)
+        b:SetPoint("TOPLEFT", x, y)
+        b:SetScript("OnClick", function() fn(); Stand() end)
+        x = x + 158
+        return b
+    end
+    btn("1:1 eichen", "primary", function() RG.Slash("eichen") end)
+    btn("Verschieben", nil, function() RG.Slash("verschieben") end)
+    btn("Eichung löschen", "quiet", function() RG.Slash("vergiss") end)
+    return y - 34
+end
+
 Settings.TAB = { gscout = "gscout", geier = "geier", flipper = "flipper", mage = "mage", tank = "warri", hunter = "jaeger" }
 Settings.TAB_ORDER = { "gscout", "geier", "flipper", "mage", "tank", "hunter" }
 function Settings.Cat(id)

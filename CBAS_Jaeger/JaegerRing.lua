@@ -14,7 +14,7 @@
 -- 2.69.3: Eichen 1:1 in der Draufsicht (/crap ring eichen), Zoom-Ausgleich ueber GetCameraZoom.
 -- 2.69.2: Radar im Massstab 5/8/35/40 m + weisser Mob-Ring (geschaetzter Abstand, live).
 -- 2.69.1: drei Ringe (Nahkampf/Totzone/Schuss), aktive Zone hell; Standard an den Fuessen (CENTER 0/-165).
--- Schalter: Cockpit › Features › Kampf (settings.hunterRing, nil = an). /crap ring [an|aus|verschieben|groesse N|zurueck]
+-- Schalter: Jaeger › Einstellungen › Reichweitenring (settings.hunterRing, nil = an). /crap ring [an|aus|verschieben|groesse N|zurueck]
 local ADDON = ...
 local ns = _G.CBAS
 local S = ns.S
@@ -452,17 +452,8 @@ function RG.StatusText()
     return H.ok .. "An|r" .. H.dim .. " – sobald du ein Ziel hast, das du angreifen kannst|r"
 end
 
-if ns.Feature then
-    ns.Feature({
-        id = "hunterRing", group = "Kampf", new = true,
-        name = "Reichweitenring (Jäger)", icon = "Interface\\Icons\\Ability_Hunter_SniperShot",
-        desc = "Flacher Ring unter deinem Char, sobald du ein Ziel hast: grün = schießen, rot = Totzone (zu nah), gelb = Nahkampf, grau = zu weit.",
-        get = function() return RG.On() end,
-        set = function(v) RG.SetEnabled(v) end,
-        more = { label = "Verschieben ›", fn = function() RG.Slash("verschieben") end },
-        status = function() return RG.StatusText() end,
-    })
-end
+-- Einstellungen: Jaeger › Einstellungen › Reichweitenring (CBAS/UI/Settings.lua). Seit 2.69.4 keine Cockpit-Karte
+-- mehr - das Cockpit bleibt klassenneutral (Spielerwunsch).
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_TARGET_CHANGED", "UNIT_FLAGS", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
