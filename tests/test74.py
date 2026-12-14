@@ -130,7 +130,7 @@ print(run('SlashCmdList["CBAS"]("raid ony an")'))
 print(run('SlashCmdList["CBAS"]("raid ony")'))
 print("Feature-Karte:", ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()'))
 assert ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()')=="Alarm"
-print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION')=="2.71.3"
+print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION')=="2.71.4"
 print("Lua-Falle im Code: keine")
 
 # 2.71.1: Fläschchen ohne "Fläschchen" im Buff-Namen, Arkane Brillanz kein Elixier, alle Elixiere sichtbar
@@ -171,3 +171,23 @@ end''')()
 print("Tooltip ok")
 print("Lua-Falle Ansicht: keine")
 print("alter Eintrag 'Arkane Brillanz' ausgefiltert:", "Brillanz" not in txt[0]); assert "Brillanz" not in txt[0]
+
+# 2.71.4: Namen aus dem Spiel (C_Spell.GetSpellName), unbekannte Buffs gemerkt
+lua.execute('''
+C_Spell = C_Spell or {}
+local N = { [17626]="Fläschchen der Titanen", [17627]="Destillierte Weisheit", [17628]="Oberste Macht", [17629]="Chromatischer Widerstand",
+  [17624]="Versteinerung", [11328]="Beweglichkeit", [11349]="Rüstung", [24361]="Regeneration", [11390]="Arkanes Elixier",
+  [16323]="Juju-Macht", [24382]="Geist von Zanza" }
+C_Spell.GetSpellName = function(id) return N[id] end
+CBAS.Raid.byName = nil CBAS.Raid.namesTried = nil
+''')
+for name,want in [("Oberste Macht","flask"),("Beweglichkeit","elixir"),("Rüstung","elixir"),("Regeneration","elixir"),
+                  ("Arkanes Elixier","elixir"),("Juju-Macht","other"),("Geist von Zanza","other"),("Arkane Brillanz",None),("Machtwort: Seelenstärke",None)]:
+    got=lua.eval('function(n) return CBAS.Raid.Classify(n) end')(name); print("  Spielname", name, "->", got); assert got==want,(name,got)
+lua.execute('''
+C_UnitAuras = { GetAuraDataByIndex = function(u, i) local L = { {name="Arkane Brillanz", spellId=23028}, {name="Oberste Macht"}, {name="Satt"} } return L[i] end }
+''')
+r=ev('CBAS.Raid.ScanUnit("player")')
+print("Scan:", list(r.flask.values()), "| unbekannt:", dict(ev('CBAS.db.raid.unknownBuffs')))
+assert list(r.flask.values())==["Oberste Macht"] and ev('CBAS.db.raid.unknownBuffs["Arkane Brillanz"]')==1
+print(run('SlashCmdList["CBAS"]("raid buffs")'))

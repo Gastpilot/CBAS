@@ -558,16 +558,24 @@ function R.Slash(rest)
     local set = R.db().set
     if cmd == "" then ns.Suite:Toggle("raid")
     elseif cmd == "sr" or cmd == "softres" then ns.Suite:Toggle("raidsr")
-    elseif cmd == "cons" or cmd == "buffs" then ns.Suite:Toggle("raidcons")
+    elseif cmd == "cons" then ns.Suite:Toggle("raidcons")
     elseif cmd == "check" or cmd == "prüfen" then local n, l = R.ScanRaid("Befehl"); ns.Print("Raid: " .. n .. " geprüft, " .. l .. " gesperrt.")
     elseif cmd == "fenster" or cmd == "rolls" then PU.Toggle()
+    elseif cmd == "buffs" or cmd == "unbekannt" then
+        local u, t = R.db().unknownBuffs or {}, {}
+        for n, c in pairs(u) do t[#t + 1] = { n, c } end
+        table.sort(t, function(a, b) return a[2] > b[2] end)
+        ns.Print("Raid: Buffs, die CBAS keiner Consumable-Gruppe zuordnet (häufigste zuerst) – ist ein Fläschchen/Elixier dabei, sag Bescheid:")
+        for i = 1, math.min(40, #t) do ns.Print(string.format("  %s ×%d", t[i][1], t[i][2])) end
+        if #t == 0 then ns.Print("  (noch keine)") end
+        return
     elseif cmd == "ony" or cmd == "onyxia" or cmd == "atem" then if R.Ony then R.Ony.Slash(arg) end; return
     elseif cmd == "popup" or cmd == "tooltip" or cmd == "auto" then
         local key = ({ popup = "rollPopup", tooltip = "tooltip", auto = "autoScan" })[cmd]
         set[key] = not set[key]
         ns.Print("Raid: " .. cmd .. " " .. (set[key] and "an" or "aus"))
     else
-        ns.Print("Raid: /crap raid [sr | cons | check | fenster | popup | tooltip | auto | ony]  (kurz: /cbraid ...)")
+        ns.Print("Raid: /crap raid [sr | cons | check | fenster | popup | tooltip | auto | ony | buffs]  (kurz: /cbraid ...)")
     end
     R.Refresh()
 end

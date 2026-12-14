@@ -451,7 +451,35 @@ R.FLASK_IDS = { [17626] = true, [17627] = true, [17628] = true, [17629] = true, 
 -- Schattenmacht, Große Feuermacht, Frostmacht, Großes Arkanelixier, Weise
 R.ELIXIR_IDS = { [17538] = true, [11405] = true, [11348] = true, [11349] = true, [11334] = true, [11396] = true,
     [3593] = true, [17537] = true, [24361] = true, [24363] = true, [11474] = true, [26276] = true, [21920] = true,
-    [17539] = true, [17535] = true }
+    [17539] = true, [17535] = true, [11390] = true, [11328] = true, [7844] = true, [11406] = true }
+-- Sonstiges (Classic-Zauber-IDs): Zanza (Geist/Schnelligkeit/Schimmer), R.O.I.D.S./Skorpok/Lungensaft/Großhirnrinde/
+-- Muskelmagen-Kaugummi, Jujus (Macht, Stärke, Raserei, List, Kälte, Glut), Winterfell-Feuerwasser, Gr. Steinschild,
+-- Gr. Schutztränke (Feuer, Frost, Natur, Schatten, Arkan), Gordoks Grüner Grog, Rumsey Rum, Gesegnete Sonnenfrucht,
+-- Geschenk von Arthas
+R.OTHER_IDS = { [24382] = true, [24383] = true, [24417] = true, [10667] = true, [10669] = true, [10668] = true,
+    [10692] = true, [10693] = true, [16323] = true, [16329] = true, [16322] = true, [16327] = true, [16325] = true,
+    [16326] = true, [17038] = true, [17540] = true, [17543] = true, [17544] = true, [17546] = true, [17548] = true,
+    [17549] = true, [22789] = true, [25804] = true, [18125] = true, [11371] = true }
+-- 2.71.4: Namen kommen aus dem Spiel selbst (C_Spell.GetSpellName in der Client-Sprache) -> kein Tippfehler bei
+-- deutschen Buff-Namen ("Oberste Macht" statt "Höchste Macht"), und es klappt auch, wenn die Aura-ID gesperrt ist.
+R.byName = nil
+local function SpellName(id)
+    local n
+    if C_Spell and C_Spell.GetSpellName then n = S(P(C_Spell.GetSpellName, id)) end
+    if not n and GetSpellInfo then n = S(P(GetSpellInfo, id)) end
+    return type(n) == "string" and n ~= "" and n or nil
+end
+function R.BuildNames()
+    local map, n = {}, 0
+    for _, set in ipairs({ { R.FLASK_IDS, "flask" }, { R.ELIXIR_IDS, "elixir" }, { R.OTHER_IDS, "other" }, { R.WORLD_IDS, "world" } }) do
+        for id in pairs(set[1]) do
+            local nm = SpellName(id)
+            if nm and not map[nm:lower()] then map[nm:lower()] = set[2]; n = n + 1 end
+        end
+    end
+    if n > 0 then R.byName = map end
+    return n
+end
 R.CAT_WORDS = {
     { "flask", { "flask", "fläschchen", "distilled wisdom", "destillierte weisheit", "supreme power", "höchste macht", "oberste macht", "obersten macht",
         "chromatic resistance", "chromatischer widerstand", "petrification", "versteinerung" } },
@@ -471,8 +499,11 @@ function R.Classify(name, spellId)
     if spellId and R.WORLD_IDS[spellId] then return "world" end
     if spellId and R.FLASK_IDS[spellId] then return "flask" end
     if spellId and R.ELIXIR_IDS[spellId] then return "elixir" end
+    if spellId and R.OTHER_IDS[spellId] then return "other" end
     if type(name) ~= "string" then return nil end
     local l = name:lower()
+    if not R.byName and (R.namesTried or -999) < now() - 30 then R.namesTried = now(); R.BuildNames() end
+    if R.byName and R.byName[l] then return R.byName[l] end
     -- Klassen-Basis kennt Forever-Fläschchen/Elixiere beim Namen
     for _, c in ipairs(R.CAT_WORDS) do
         for _, w in ipairs(c[2]) do if l:find(w, 1, true) then return c[1] end end
@@ -523,6 +554,14 @@ function R.ScanUnit(unit)
         local name = S(a.name)
         if a.name ~= nil and name == nil then return nil end   -- gesperrt
         local cat = R.Classify(name, N(a.spellId))
+        if not cat and name then
+            local u = R.db().unknownBuffs
+            if not u then u = {}; R.db().unknownBuffs = u end
+            if u[name] or R.unknownN == nil or R.unknownN < 300 then
+                if not u[name] then R.unknownN = (R.unknownN or 0) + 1 end
+                u[name] = (u[name] or 0) + 1
+            end
+        end
         if cat then
             local label = (cat == "world" and R.WORLD_IDS[N(a.spellId) or 0]) or name
             local dup = false
