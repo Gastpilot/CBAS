@@ -69,6 +69,17 @@ function O.Diag()
     return lg.diag
 end
 function O.Note(k) local d = O.Diag(); d[k] = (d[k] or 0) + 1 end
+-- Zeichenfehler merken (2.75.3): im Speicher, damit sie nach /reload in den SavedVariables lesbar sind
+function O.Err(where, err)
+    local msg = tostring(where) .. ": " .. tostring(err)
+    O.lastErr = msg
+    local ok, d = pcall(O.Diag)
+    if not ok or type(d) ~= "table" then return end
+    d.errs = d.errs or {}
+    for _, e in ipairs(d.errs) do if e.m == msg then e.n = (e.n or 1) + 1; return end end
+    table.insert(d.errs, 1, { m = msg:sub(1, 300), v = ns.VERSION, t = time(), n = 1 })
+    while #d.errs > 5 do table.remove(d.errs) end
+end
 
 ---------------------------------------------------------------------------
 -- Wo bin ich? (Weltkoordinaten Norden/Westen) – UnitPosition, sonst ueber die Karte
@@ -214,10 +225,13 @@ local RING = "Interface\\AddOns\\CBAS\\Media\\Ring"
 local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local function Mask(f, tex, target)
     if not (target.AddMaskTexture and f.CreateMaskTexture) then return end
-    local m = f:CreateMaskTexture()
-    m:SetAllPoints(target)
-    m:SetTexture(tex, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    target:AddMaskTexture(m)
+    local ok, err = pcall(function()
+        local m = f:CreateMaskTexture()
+        m:SetAllPoints(target)
+        m:SetTexture(tex, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        target:AddMaskTexture(m)
+    end)
+    if not ok and O.Err then O.Err("Maske", err) end
 end
 -- Ony: rundes Drachen-Symbol auf dunkler Scheibe mit pinkem Ring (wie der Einhorn-Knopf)
 local function OnyMarker(f, size)
@@ -256,6 +270,19 @@ local function GoalMarker(f, size)
     return m
 end
 -- Bahn: breiter Schleier in Akzentfarbe, weisse Mittellinie, Pfeil in Hell-Pink
+-- Marker sicher anlegen: klappt das runde Symbol nicht, das einfache von frueher
+local function OldDot(f, size, tex)
+    local t = f:CreateTexture(nil, "OVERLAY", nil, 7)
+    t:SetSize(size, size)
+    t:SetTexture(tex)
+    return t
+end
+local function SafeMarkers(f, onySize, goalSize)
+    local ok, m = pcall(OnyMarker, f, onySize)
+    if ok and m then f.ony = m else O.Err("Ony-Symbol", m); f.ony = OldDot(f, onySize - 4, "Interface\\Icons\\INV_Misc_Head_Dragon_Black") end
+    ok, m = pcall(GoalMarker, f, goalSize)
+    if ok and m then f.goal = m else O.Err("Ziel-Symbol", m); f.goal = OldDot(f, goalSize, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7") end
+end
 local function Lines(f)
     f.band = NewLine(f, ACC[1], ACC[2], ACC[3], 0.28, "ARTWORK")
     f.core = NewLine(f, 1, 1, 1, 0.95, "OVERLAY")
@@ -272,10 +299,9 @@ function O.MapFrame()
     f:SetAllPoints(mm)
     f:SetFrameLevel((P(mm.GetFrameLevel, mm) or 1) + 20)
     Lines(f)
-    f.ony = OnyMarker(f, 22)
-    f.goal = GoalMarker(f, 12)
-    f:Hide()
     O.mf = f
+    SafeMarkers(f, 22, 12)
+    f:Hide()
     return f
 end
 
@@ -299,24 +325,25 @@ function O.RadarFrame()
     ring:SetVertexColor(ACC[1], ACC[2], ACC[3], 0.9)
     -- Fadenkreuz Nord-Sued / Ost-West, ganz dezent
     local ln = C("line", { 1, 1, 1, 0.08 })
-    for _, v in ipairs({ { 0, 1 }, { 1, 0 } }) do
-        local l = NewLine(f, ln[1], ln[2], ln[3], (ln[4] or 0.08) * 1.5, "BORDER")
-        if l then
-            l:SetStartPoint("CENTER", f, -v[1] * (O.RADAR / 2 - 10), -v[2] * (O.RADAR / 2 - 10))
-            l:SetEndPoint("CENTER", f, v[1] * (O.RADAR / 2 - 10), v[2] * (O.RADAR / 2 - 10))
-            l:SetThickness(1)
+    pcall(function()
+        for _, v in ipairs({ { 0, 1 }, { 1, 0 } }) do
+            local l = NewLine(f, ln[1], ln[2], ln[3], (ln[4] or 0.08) * 1.5, "BORDER")
+            if l then
+                l:SetStartPoint("CENTER", f, -v[1] * (O.RADAR / 2 - 10), -v[2] * (O.RADAR / 2 - 10))
+                l:SetEndPoint("CENTER", f, v[1] * (O.RADAR / 2 - 10), v[2] * (O.RADAR / 2 - 10))
+                l:SetThickness(1)
+            end
         end
-    end
+    end)
     local nl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     nl:SetPoint("TOP", 0, 14); nl:SetText("N")
     nl:SetTextColor(ACCHI[1], ACCHI[2], ACCHI[3])
     local t = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     t:SetPoint("TOP", f, "BOTTOM", 0, -4); t:SetText("ONYXIAS HORT · NORDEN OBEN")
     Lines(f)
-    f.ony = OnyMarker(f, 26)
-    f.goal = GoalMarker(f, 14)
-    f:Hide()
     O.rf = f
+    SafeMarkers(f, 26, 14)
+    f:Hide()
     return f
 end
 
@@ -388,7 +415,8 @@ end
 function O.Draw()
     local a = O.active
     if not a then return end
-    local wf = O.WarnFrame()
+    local okW, wf = pcall(O.WarnFrame)
+    if not okW then O.Err("Warnkarte", wf); wf = nil end
     local ax, ay, bx, by = O.Path()
     local px, py = O.PlayerPos()
     local mapOk = false
@@ -409,11 +437,14 @@ function O.Draw()
             else
                 for _, k in ipairs({ "band", "core", "ah1", "ah2" }) do if mf[k] then mf[k]:Hide() end end
             end
-            mf.ony:ClearAllPoints(); mf.ony:SetPoint("CENTER", mf, "CENTER", x1, y1)
-            mf.ony:SetShown(x1 * x1 + y1 * y1 <= r * r)
-            mf.goal:ClearAllPoints(); mf.goal:SetPoint("CENTER", mf, "CENTER", x2, y2)
-            mf.goal:SetShown(x2 * x2 + y2 * y2 <= r * r)
             mf:Show()
+            local okM, eM = pcall(function()
+                mf.ony:ClearAllPoints(); mf.ony:SetPoint("CENTER", mf, "CENTER", x1, y1)
+                mf.ony:SetShown(x1 * x1 + y1 * y1 <= r * r)
+                mf.goal:ClearAllPoints(); mf.goal:SetPoint("CENTER", mf, "CENTER", x2, y2)
+                mf.goal:SetShown(x2 * x2 + y2 * y2 <= r * r)
+            end)
+            if not okM then O.Err("Minimap-Symbole", eM) end
             mapOk = true
         end
     end
@@ -429,11 +460,14 @@ function O.Draw()
         PlaceLine(rf.band, x1, y1, x2, y2, rf, O.WIDTH * ppy)
         PlaceLine(rf.core, x1, y1, x2, y2, rf, 2)
         PlaceArrow(rf, x1, y1, x2, y2, 14)
-        rf.ony:ClearAllPoints(); rf.ony:SetPoint("CENTER", rf, "CENTER", x1, y1)
-        rf.goal:ClearAllPoints(); rf.goal:SetPoint("CENTER", rf, "CENTER", x2, y2)
         rf:Show()
+        pcall(function()
+            rf.ony:ClearAllPoints(); rf.ony:SetPoint("CENTER", rf, "CENTER", x1, y1)
+            rf.goal:ClearAllPoints(); rf.goal:SetPoint("CENTER", rf, "CENTER", x2, y2)
+        end)
     end
     -- Text
+    if not wf then return end
     local left = math.max(0, math.ceil((a.until_ or 0) - now()))
     if a.from then
         wf.t1:SetText(string.format("DEEP BREATH: %s → %s  (%d)", O.NAMES[a.from], O.NAMES[a.to], left))
@@ -498,13 +532,14 @@ function O.Start(from, src, test)
         acc = 0
         if not O.active or now() > (O.active.until_ or 0) then O.Hide(); return end
         local ok, err = pcall(O.Draw)
-        if not ok then O.lastErr = tostring(err) end
+        if not ok then O.Err("Zeichnen", err) end
     end)
     local ok, err = pcall(O.Draw)
-    if not ok then O.lastErr = tostring(err) end
+    if not ok then O.Err("Zeichnen", err) end
     -- Beim Test sagen, was gezeichnet wurde (2.75.1: Spieler sah beim Test keinen Strich auf der Minimap)
     if test then
         local px, py, how = O.PlayerPos()
+        if O.lastErr then ns.Print("|cffff5555Ony-Test: Fehler –|r " .. O.lastErr) end
         if not ok then
             ns.Print("|cffff5555Ony-Test: Fehler beim Zeichnen:|r " .. tostring(err))
         elseif px and O.mf and O.mf:IsShown() then
@@ -587,6 +622,11 @@ function O.Status()
         or "Eigene Position: |cffffd100gesperrt|r – dann zeigt ein Raum-Radar neben der Minimap die Bahn (Norden oben)."
     lines[#lines + 1] = string.format("Minimap: %.0f m Radius, %s", O.MapRadiusYards(), Rotating() and "drehend" or "Norden oben")
     if O.lastErr then lines[#lines + 1] = "|cffff5555Letzter Zeichenfehler:|r " .. O.lastErr end
+    local dg = Log().diag
+    for i, e in ipairs(dg and dg.errs or {}) do
+        if i > 3 then break end
+        lines[#lines + 1] = string.format("  Fehler (%s, %s, ×%d): %s", tostring(e.v), date("%d.%m. %H:%M", e.t or 0), e.n or 1, e.m)
+    end
     local lg = Log()
     local d = lg.diag
     if d and d.visits > 0 then

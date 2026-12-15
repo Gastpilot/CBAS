@@ -227,3 +227,17 @@ n=lua.eval('''function()
   T=500 for i=1,50 do CBAS.Raid.Refresh() end
   CBAS.Raid.ConsRows=orig return c end''')()
 print("50 Nachrichten hintereinander -> neu gezeichnet:", n, "mal"); assert n <= 1
+
+# 2.75.3: scheitert das runde Ony-Symbol (z. B. Maske), bleibt der Strich - und der Fehler wird gespeichert
+lua.execute('''
+CBAS.Raid.Ony.Hide()
+if CBASOnyBreathMap then CBASOnyBreathMap:Hide() end
+CBAS.Raid.Ony.mf=nil
+local cf=CreateFrame
+CreateFrame=function(t,n,p,...) local f=cf(t,n,p,...) f.CreateMaskTexture=function() error("Maske kaputt") end return f end
+POS={ -23.6, -215.4 }
+CBAS.Raid.Ony.Start("N","Test2")
+CreateFrame=cf
+''')
+print("Strich trotz kaputtem Symbol:", ev('CBAS.Raid.Ony.mf:IsShown()'), ev('CBAS.Raid.Ony.mf.core._shown'), "| Fehler:", ev('CBAS.db.raid.ony.diag.errs[1].m'))
+assert ev('CBAS.Raid.Ony.mf:IsShown()') and "Maske kaputt" in ev('CBAS.db.raid.ony.diag.errs[1].m') and ev('CBAS.Raid.Ony.mf.ony~=nil')
