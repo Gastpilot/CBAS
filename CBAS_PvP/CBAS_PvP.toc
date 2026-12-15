@@ -3,7 +3,7 @@
 ## Notes: Rang, Ehre und Field of Honor
 ## Notes-deDE: Rang, Ehre und Field of Honor
 ## Author: Craphunt
-## Version: 2.75.4
+## Version: 2.75.5
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## OptionalDeps: CBAS_Cockpit

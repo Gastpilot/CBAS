@@ -598,11 +598,25 @@ function O.OnCast(unit, spellID)
         O.Start(nil, "Zaubername")
     end
 end
+-- Forever sperrt im Kampf den Emote-Text (DBM-Raids-Vanilla macht es auf Forever genauso: "can't check message
+-- itself, but it's the only event on the fight that triggers this emote"). Ein gesperrtes Boss-Emote WAEHREND des
+-- Onyxia-Kampfs = Deep Breath, Richtung unbekannt. Ausserhalb des Kampfs nicht (Onyxia-Welpe als Haustier emotet auch).
+function O.InFight()
+    if O.fight then return true end
+    return InCombatLockdown and S(InCombatLockdown()) == true or false
+end
+function O.SecretEmote()
+    O.Note("emoteSecret")
+    if O.InLair() and O.InFight() then
+        O.Note("emoteBreath")
+        return O.Start(nil, "Emote (Text gesperrt)")
+    end
+end
 function O.OnEmote(msg)
     O.Note("emotes")
     local raw = msg
     msg = S(msg)
-    if type(msg) ~= "string" then if raw ~= nil then O.Note("emoteSecret") end return end
+    if type(msg) ~= "string" then if raw ~= nil then O.SecretEmote() end return end
     local d = O.Diag()
     local short = msg:sub(1, 80)
     local dup
@@ -638,6 +652,7 @@ function O.Status()
             date("%d.%m. %H:%M", d.last or 0), tostring(d.ver or "?"), d.pos or "?")
         lines[#lines + 1] = string.format("  Boss-Zauber gesehen: %d (mit ID %d, ID gesperrt %d) · Emotes: %d (gesperrt %d)",
             d.casts or 0, d.castIds or 0, d.castSecret or 0, d.emotes or 0, d.emoteSecret or 0)
+        lines[#lines + 1] = string.format("  Onyxia-Kämpfe: %d · Atem-Warnungen über gesperrtes Emote: %d", d.fights or 0, d.emoteBreath or 0)
         for _, t in ipairs(d.texts or {}) do lines[#lines + 1] = "  Emote: " .. t end
     else
         lines[#lines + 1] = "Protokoll: noch kein Besuch in Onys Hort mit dieser Version."
@@ -682,7 +697,9 @@ end
 local ev = CreateFrame("Frame")
 ns.TimeFrame(ev, "Raid-Ony")
 O.ev = ev
-local LIVE = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "CHAT_MSG_RAID_BOSS_EMOTE", "CHAT_MSG_MONSTER_EMOTE" }
+local LIVE = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "CHAT_MSG_RAID_BOSS_EMOTE", "CHAT_MSG_MONSTER_EMOTE",
+    "ENCOUNTER_START", "ENCOUNTER_END" }
+O.ENCOUNTER = 1084   -- Onyxia (Encounter-ID wie in DBM-Raids-Vanilla)
 function O.Zone()
     local on = O.InLair()
     if on == O.listening then return end
@@ -707,6 +724,13 @@ ev:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
     if ns.Off(event) then return end
     if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then return O.Zone() end
+    if event == "ENCOUNTER_START" or event == "ENCOUNTER_END" then
+        local id, name = N(a1), S(a2)
+        local ony = id == O.ENCOUNTER or (type(name) == "string" and name:lower():find("onyxia", 1, true) ~= nil)
+        if ony or event == "ENCOUNTER_END" then O.fight = (event == "ENCOUNTER_START") and ony or nil end
+        if ony and event == "ENCOUNTER_START" then O.Note("fights") end
+        return
+    end
     if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
         O.OnCast(a1, a3)
     else

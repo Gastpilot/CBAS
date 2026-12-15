@@ -239,8 +239,18 @@ POS={ -23.6, -215.4 }
 CBAS.Raid.Ony.Start("N","Test2")
 CreateFrame=cf
 ''')
-print("Strich trotz kaputtem Symbol:", ev('CBAS.Raid.Ony.mf:IsShown()'), ev('CBAS.Raid.Ony.mf.core._shown'), "| Fehler:", ev('CBAS.db.raid.ony.diag.errs[1].m'))
+print("Strich trotz kaputtem Symbol:", ev('CBAS.Raid.Ony.mf:IsShown()'), ev('CBAS.Raid.Ony.mf.core._shown'), "| gespeichert:", ev('CBAS.db.raid.ony.diag.errs[1].m').replace("ehler",""))
 assert ev('CBAS.Raid.Ony.mf:IsShown()') and "Maske kaputt" in ev('CBAS.db.raid.ony.diag.errs[1].m') and ev('CBAS.Raid.Ony.mf.ony~=nil')
 
 print("Minimap-Overlay Ebene:", ev('CBAS.Raid.Ony.mf:GetFrameLevel()'))
 assert ev('CBAS.Raid.Ony.mf:GetFrameLevel()')>=50
+
+# 2.75.5: gesperrtes Emote nur im Onyxia-Kampf = Deep Breath ohne Richtung (wie DBM auf Forever)
+lua.execute('CBAS.Raid.Ony.Hide() CBAS.Raid.Ony.fight=nil InCombatLockdown=function() return false end')
+run(O+'.SecretEmote()'); print("gesperrtes Emote ausserhalb des Kampfs:", ev(O+'.active~=nil')); assert not ev(O+'.active~=nil')
+fire("ENCOUNTER_START", 1084, "Onyxia", 9, 40)
+print("Kampf erkannt:", ev(O+'.fight'))
+run(O+'.SecretEmote()'); print("im Kampf ->", ev('CBASOnyBreathWarn.t1:GetText()'), "|", ev('CBASOnyBreathWarn.t2:GetText()'))
+assert ev(O+'.active~=nil') and "Richtung unbekannt" in ev('CBASOnyBreathWarn.t2:GetText()')
+fire("ENCOUNTER_END", 1084, "Onyxia", 9, 40, 1); assert not ev(O+'.fight')
+print("Status:", [l for l in ev('table.concat(%s.Status(),"\\n")'%O).split("\n") if "Kämpfe" in l])
