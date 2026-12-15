@@ -5,8 +5,9 @@
 -- Verzauberungen und - falls der Client sie liefert - die Talentverteilung.
 -- Seitenleiste rechts am Betrachten-Fenster + kleine Zahlen/Warnzeichen auf den Item-Plaetzen.
 -- Nur lesen: Blizzards Fenster wird nicht veraendert, nur ergaenzt (HookScript).
-local ADDON, ns = ...
-local S = ns.S or function(v) return v end
+local ADDON = ...
+local ns = _G.CBAS            -- Kern-Namensraum! "..." waere hier der private Speicher von CBAS_Cockpit (2.74.3)
+local S = ns.S
 
 local IP = {}
 ns.InspectPlus = IP
@@ -84,8 +85,8 @@ end
 function IP.Scan(unit)
     local r = { items = {}, stats = {}, missing = {}, n = 0 }
     if not (unit and GetInventoryItemLink) then return r end
-    local _, class = UnitClass and UnitClass(unit)
-    class = S(class)
+    local class
+    if UnitClass then class = S(select(2, UnitClass(unit))) end
     local sum, cnt, twoHand = 0, 0, false
     local tot = {}
     for _, s in ipairs(IP.SLOTS) do

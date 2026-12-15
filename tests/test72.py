@@ -124,3 +124,9 @@ for fn in glob.glob('/home/claude/cbas/CBAS*/**/*.lua', recursive=True):
     for i,l in enumerate(open(fn,encoding='utf-8'),1):
         if re.search(r'and\s+false\s+or\s+nil|and\s+nil\s+or\s+', l): bad.append(f"{fn}:{i}")
 print("Lua-Falle im Code:", bad or "keine"); assert not bad
+# Wache (2.74.3): Dateien ausserhalb des Kern-Ordners CBAS/ muessen den Kern ueber _G.CBAS holen.
+# "local X, ns = ..." waere dort der private Speicher des Teil-Addons (im Test faellt das nicht auf).
+badns=[]
+for fn in glob.glob('/home/claude/cbas/CBAS_*/**/*.lua', recursive=True):
+    if re.search(r'^local\s+\w+\s*,\s*ns\s*=\s*\.\.\.', open(fn,encoding='utf-8').read(), re.M): badns.append(fn.split('cbas/')[1])
+print("Teil-Addons mit falschem Namensraum:", badns or "keine"); assert not badns
