@@ -297,7 +297,11 @@ function O.MapFrame()
     if not mm then return nil end
     local f = CreateFrame("Frame", "CBASOnyBreathMap", mm)
     f:SetAllPoints(mm)
-    f:SetFrameLevel((P(mm.GetFrameLevel, mm) or 1) + 20)
+    -- eigene, hohe Ebene (2.75.4): als normales Kind der Minimap lag der Strich je nach Ort unter Blizzards
+    -- Kartenebenen (Spieler: "liegt er zu tief?") - kein Zeichenfehler gespeichert, also verdeckt
+    f:SetFrameStrata("HIGH")
+    f:SetFrameLevel(math.max(50, (P(mm.GetFrameLevel, mm) or 1) + 20))
+    if f.SetIgnoreParentAlpha then f:SetIgnoreParentAlpha(true) end
     Lines(f)
     O.mf = f
     SafeMarkers(f, 22, 12)

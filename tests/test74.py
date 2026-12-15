@@ -241,3 +241,6 @@ CreateFrame=cf
 ''')
 print("Strich trotz kaputtem Symbol:", ev('CBAS.Raid.Ony.mf:IsShown()'), ev('CBAS.Raid.Ony.mf.core._shown'), "| Fehler:", ev('CBAS.db.raid.ony.diag.errs[1].m'))
 assert ev('CBAS.Raid.Ony.mf:IsShown()') and "Maske kaputt" in ev('CBAS.db.raid.ony.diag.errs[1].m') and ev('CBAS.Raid.Ony.mf.ony~=nil')
+
+print("Minimap-Overlay Ebene:", ev('CBAS.Raid.Ony.mf:GetFrameLevel()'))
+assert ev('CBAS.Raid.Ony.mf:GetFrameLevel()')>=50
