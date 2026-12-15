@@ -207,12 +207,60 @@ local function NewLine(f, r, g, b, a, layer)
     l:SetColorTexture(r, g, b, a)
     return l
 end
-local function Dot(f, size, tex, r, g, b)
-    local t = f:CreateTexture(nil, "OVERLAY", nil, 7)
-    t:SetSize(size, size)
-    t:SetTexture(tex)
-    if r then t:SetVertexColor(r, g, b) end
-    return t
+-- CBAS-Farben (2.75.2, Spieler: "Pfeil, Overlay und Ony-Symbol passend zum Addon-Design")
+local function C(k, fb) local T = ns.T; local c = T and T.C and T.C[k]; return c or fb end
+local ACC, ACCHI = C("accent", { 1, 0.25, 0.63 }), C("accentHi", { 1, 0.45, 0.74 })
+local RING = "Interface\\AddOns\\CBAS\\Media\\Ring"
+local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local function Mask(f, tex, target)
+    if not (target.AddMaskTexture and f.CreateMaskTexture) then return end
+    local m = f:CreateMaskTexture()
+    m:SetAllPoints(target)
+    m:SetTexture(tex, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    target:AddMaskTexture(m)
+end
+-- Ony: rundes Drachen-Symbol auf dunkler Scheibe mit pinkem Ring (wie der Einhorn-Knopf)
+local function OnyMarker(f, size)
+    local m = CreateFrame("Frame", nil, f)
+    m:SetSize(size, size)
+    m:SetFrameLevel((f:GetFrameLevel() or 1) + 3)
+    local disc = m:CreateTexture(nil, "BACKGROUND")
+    disc:SetAllPoints()
+    disc:SetColorTexture(0.047, 0.051, 0.063, 1)
+    Mask(m, ROUND, disc)
+    local ic = m:CreateTexture(nil, "ARTWORK")
+    ic:SetPoint("TOPLEFT", 3, -3); ic:SetPoint("BOTTOMRIGHT", -3, 3)
+    ic:SetTexture("Interface\\Icons\\INV_Misc_Head_Dragon_Black")
+    if ic.SetTexCoord then ic:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    Mask(m, ROUND, ic)
+    local ring = m:CreateTexture(nil, "OVERLAY")
+    ring:SetAllPoints()
+    ring:SetTexture(RING)
+    ring:SetVertexColor(ACC[1], ACC[2], ACC[3], 1)
+    return m
+end
+-- Ziel: schlichter Ring mit Punkt in Akzentfarbe
+local function GoalMarker(f, size)
+    local m = CreateFrame("Frame", nil, f)
+    m:SetSize(size, size)
+    m:SetFrameLevel((f:GetFrameLevel() or 1) + 2)
+    local ring = m:CreateTexture(nil, "OVERLAY")
+    ring:SetAllPoints()
+    ring:SetTexture(RING)
+    ring:SetVertexColor(ACCHI[1], ACCHI[2], ACCHI[3], 1)
+    local dot = m:CreateTexture(nil, "OVERLAY", nil, 1)
+    dot:SetSize(math.max(3, math.floor(size / 3)), math.max(3, math.floor(size / 3)))
+    dot:SetPoint("CENTER")
+    dot:SetColorTexture(1, 1, 1, 1)
+    Mask(m, ROUND, dot)
+    return m
+end
+-- Bahn: breiter Schleier in Akzentfarbe, weisse Mittellinie, Pfeil in Hell-Pink
+local function Lines(f)
+    f.band = NewLine(f, ACC[1], ACC[2], ACC[3], 0.28, "ARTWORK")
+    f.core = NewLine(f, 1, 1, 1, 0.95, "OVERLAY")
+    f.ah1 = NewLine(f, ACCHI[1], ACCHI[2], ACCHI[3], 1, "OVERLAY")
+    f.ah2 = NewLine(f, ACCHI[1], ACCHI[2], ACCHI[3], 1, "OVERLAY")
 end
 
 -- auf der Minimap
@@ -223,18 +271,15 @@ function O.MapFrame()
     local f = CreateFrame("Frame", "CBASOnyBreathMap", mm)
     f:SetAllPoints(mm)
     f:SetFrameLevel((P(mm.GetFrameLevel, mm) or 1) + 20)
-    f.band = NewLine(f, 1, 0.15, 0.05, 0.45, "ARTWORK")
-    f.core = NewLine(f, 1, 0.85, 0.2, 0.95, "OVERLAY")
-    f.ah1 = NewLine(f, 1, 0.85, 0.2, 1, "OVERLAY")
-    f.ah2 = NewLine(f, 1, 0.85, 0.2, 1, "OVERLAY")
-    f.ony = Dot(f, 18, "Interface\\Icons\\INV_Misc_Head_Dragon_Black")
-    f.goal = Dot(f, 12, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7")
+    Lines(f)
+    f.ony = OnyMarker(f, 22)
+    f.goal = GoalMarker(f, 12)
     f:Hide()
     O.mf = f
     return f
 end
 
--- Raum-Radar (falls keine eigene Position): neben der Minimap, Norden oben
+-- Raum-Radar (falls keine eigene Position): neben der Minimap, Norden oben - dunkle Scheibe, pinker Rand
 O.RADAR = 150
 function O.RadarFrame()
     if O.rf then return O.rf end
@@ -243,46 +288,59 @@ function O.RadarFrame()
     local mm = _G.Minimap
     if mm then f:SetPoint("TOPRIGHT", mm, "TOPLEFT", -12, 0) else f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -220, -20) end
     f:SetFrameStrata("HIGH")
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetTexture("Interface\\AddOns\\CBAS\\Media\\Ring")
-    bg:SetVertexColor(0.8, 0.8, 0.85, 0.9)
+    local bg = C("bg", { 0.071, 0.075, 0.090, 0.97 })
     local fill = f:CreateTexture(nil, "BACKGROUND", nil, -1)
-    fill:SetPoint("TOPLEFT", 8, -8); fill:SetPoint("BOTTOMRIGHT", -8, 8)
-    fill:SetColorTexture(0, 0, 0, 0.55)
-    if fill.CreateMaskTexture then
-        local m = f:CreateMaskTexture()
-        m:SetAllPoints(fill)
-        m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        fill:AddMaskTexture(m)
+    fill:SetAllPoints()
+    fill:SetColorTexture(bg[1], bg[2], bg[3], 0.9)
+    Mask(f, ROUND, fill)
+    local ring = f:CreateTexture(nil, "BORDER")
+    ring:SetAllPoints()
+    ring:SetTexture(RING)
+    ring:SetVertexColor(ACC[1], ACC[2], ACC[3], 0.9)
+    -- Fadenkreuz Nord-Sued / Ost-West, ganz dezent
+    local ln = C("line", { 1, 1, 1, 0.08 })
+    for _, v in ipairs({ { 0, 1 }, { 1, 0 } }) do
+        local l = NewLine(f, ln[1], ln[2], ln[3], (ln[4] or 0.08) * 1.5, "BORDER")
+        if l then
+            l:SetStartPoint("CENTER", f, -v[1] * (O.RADAR / 2 - 10), -v[2] * (O.RADAR / 2 - 10))
+            l:SetEndPoint("CENTER", f, v[1] * (O.RADAR / 2 - 10), v[2] * (O.RADAR / 2 - 10))
+            l:SetThickness(1)
+        end
     end
-    local nl = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    nl:SetPoint("TOP", 0, 12); nl:SetText("N")
-    local t = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    t:SetPoint("TOP", f, "BOTTOM", 0, -2); t:SetText("Onyxias Hort (Norden oben)")
-    f.band = NewLine(f, 1, 0.15, 0.05, 0.5, "ARTWORK")
-    f.core = NewLine(f, 1, 0.85, 0.2, 1, "OVERLAY")
-    f.ah1 = NewLine(f, 1, 0.85, 0.2, 1, "OVERLAY")
-    f.ah2 = NewLine(f, 1, 0.85, 0.2, 1, "OVERLAY")
-    f.ony = Dot(f, 22, "Interface\\Icons\\INV_Misc_Head_Dragon_Black")
-    f.goal = Dot(f, 14, "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7")
+    local nl = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    nl:SetPoint("TOP", 0, 14); nl:SetText("N")
+    nl:SetTextColor(ACCHI[1], ACCHI[2], ACCHI[3])
+    local t = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    t:SetPoint("TOP", f, "BOTTOM", 0, -4); t:SetText("ONYXIAS HORT · NORDEN OBEN")
+    Lines(f)
+    f.ony = OnyMarker(f, 26)
+    f.goal = GoalMarker(f, 14)
     f:Hide()
     O.rf = f
     return f
 end
 
--- grosse Warnung oben in der Mitte
+-- Warnung oben in der Mitte: dunkle CBAS-Karte, pinke Kante links
 function O.WarnFrame()
     if O.wf then return O.wf end
+    local T = ns.T
     local f = CreateFrame("Frame", "CBASOnyBreathWarn", UIParent)
-    f:SetSize(600, 70)
+    f:SetSize(560, 64)
     f:SetPoint("TOP", UIParent, "TOP", 0, -150)
     f:SetFrameStrata("HIGH")
-    f.t1 = f:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-    f.t1:SetPoint("TOP")
-    f.t1:SetTextColor(1, 0.35, 0.15)
-    f.t2 = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    f.t2:SetPoint("TOP", f.t1, "BOTTOM", 0, -6)
+    if T and T.Box then T.Box(f, C("bg", { 0.071, 0.075, 0.090, 0.97 }), C("line", { 1, 1, 1, 0.08 })) end
+    local bar = f:CreateTexture(nil, "ARTWORK")
+    bar:SetPoint("TOPLEFT"); bar:SetPoint("BOTTOMLEFT"); bar:SetWidth(3)
+    bar:SetColorTexture(ACC[1], ACC[2], ACC[3], 1)
+    f.t1 = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    f.t1:SetPoint("TOPLEFT", 16, -11)
+    f.t1:SetPoint("RIGHT", -16, 0)
+    f.t1:SetJustifyH("LEFT")
+    f.t1:SetTextColor(ACCHI[1], ACCHI[2], ACCHI[3])
+    f.t2 = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    f.t2:SetPoint("TOPLEFT", f.t1, "BOTTOMLEFT", 0, -7)
+    f.t2:SetPoint("RIGHT", -16, 0)
+    f.t2:SetJustifyH("LEFT")
     f:Hide()
     O.wf = f
     return f
@@ -346,8 +404,8 @@ function O.Draw()
             local c1, d1, c2, d2 = O.Clip(x1, y1, x2, y2, r)
             if c1 then
                 PlaceLine(mf.band, c1, d1, c2, d2, mf, O.WIDTH * ppy)
-                PlaceLine(mf.core, c1, d1, c2, d2, mf, 3)
-                PlaceArrow(mf, c1, d1, c2, d2, 12)
+                PlaceLine(mf.core, c1, d1, c2, d2, mf, 2)
+                PlaceArrow(mf, c1, d1, c2, d2, 13)
             else
                 for _, k in ipairs({ "band", "core", "ah1", "ah2" }) do if mf[k] then mf[k]:Hide() end end
             end
@@ -369,7 +427,7 @@ function O.Draw()
         local x1, y1 = O.ToMap(ax - cx, ay - cy, ppy)
         local x2, y2 = O.ToMap(bx - cx, by - cy, ppy)
         PlaceLine(rf.band, x1, y1, x2, y2, rf, O.WIDTH * ppy)
-        PlaceLine(rf.core, x1, y1, x2, y2, rf, 3)
+        PlaceLine(rf.core, x1, y1, x2, y2, rf, 2)
         PlaceArrow(rf, x1, y1, x2, y2, 14)
         rf.ony:ClearAllPoints(); rf.ony:SetPoint("CENTER", rf, "CENTER", x1, y1)
         rf.goal:ClearAllPoints(); rf.goal:SetPoint("CENTER", rf, "CENTER", x2, y2)
@@ -388,10 +446,10 @@ function O.Draw()
         if dist and dist < O.WIDTH / 2 + O.SAFE then
             local need = math.ceil(O.WIDTH / 2 + O.SAFE - dist)
             local rel = O.Relative(nx, ny, O.Facing())
-            msg = string.format("|cffff3030DU STEHST IN DER BAHN!|r  Lauf %s%s (~%d m)",
+            msg = string.format("|cffff5555DU STEHST IN DER BAHN!|r  Lauf %s%s (~%d m)",
                 rel and (rel .. " / ") or "", O.NAMES[O.Compass(nx, ny)], need)
         elseif dist then
-            msg = string.format("|cff40ff40Sicher|r – %d m neben der Bahn. Nicht reinlaufen!", math.floor(dist - O.WIDTH / 2))
+            msg = string.format("|cff55dc78Sicher|r – %d m neben der Bahn. Nicht reinlaufen!", math.floor(dist - O.WIDTH / 2))
         end
     elseif a.from then
         msg = "Ony fliegt von " .. O.NAMES[a.from] .. " nach " .. O.NAMES[a.to] .. " – raus aus der Linie, zur Seite!"
