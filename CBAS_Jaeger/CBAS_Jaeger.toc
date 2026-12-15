@@ -3,7 +3,7 @@
 ## Notes: Jäger: Dashboard, Leveln, Tipps, Ausrüstung (baut auf CBAS_Klassen auf)
 ## Notes-deDE: Jäger: Dashboard, Leveln, Tipps, Ausrüstung (baut auf CBAS_Klassen auf)
 ## Author: Craphunt
-## Version: 2.75.0
+## Version: 2.75.1
 ## Category: Craphunt
 ## Dependencies: CBAS, CBAS_Klassen
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn

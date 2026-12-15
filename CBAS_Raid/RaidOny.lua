@@ -439,9 +439,26 @@ function O.Start(from, src, test)
         if acc < 0.05 then return end
         acc = 0
         if not O.active or now() > (O.active.until_ or 0) then O.Hide(); return end
-        pcall(O.Draw)
+        local ok, err = pcall(O.Draw)
+        if not ok then O.lastErr = tostring(err) end
     end)
-    pcall(O.Draw)
+    local ok, err = pcall(O.Draw)
+    if not ok then O.lastErr = tostring(err) end
+    -- Beim Test sagen, was gezeichnet wurde (2.75.1: Spieler sah beim Test keinen Strich auf der Minimap)
+    if test then
+        local px, py, how = O.PlayerPos()
+        if not ok then
+            ns.Print("|cffff5555Ony-Test: Fehler beim Zeichnen:|r " .. tostring(err))
+        elseif px and O.mf and O.mf:IsShown() then
+            local core = O.mf.core
+            ns.Print(string.format("Ony-Test: Strich auf der Minimap (Position %.0f / %.0f über %s, Minimap %.0f m Radius%s).",
+                px, py, how, O.MapRadiusYards(), core and "" or ", |cffff5555Linien nicht verfügbar|r"))
+        elseif px then
+            ns.Print("|cffff5555Ony-Test: Position da, aber kein Minimap-Strich|r – Minimap nicht gefunden?")
+        else
+            ns.Print("Ony-Test: |cffffd100deine Position ist gesperrt|r – darum Raum-Radar links neben der Minimap statt Strich darauf.")
+        end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -511,6 +528,7 @@ function O.Status()
     lines[#lines + 1] = px and string.format("Eigene Position: %.1f / %.1f (%s) – Strich auf der Minimap möglich.", px, py, how)
         or "Eigene Position: |cffffd100gesperrt|r – dann zeigt ein Raum-Radar neben der Minimap die Bahn (Norden oben)."
     lines[#lines + 1] = string.format("Minimap: %.0f m Radius, %s", O.MapRadiusYards(), Rotating() and "drehend" or "Norden oben")
+    if O.lastErr then lines[#lines + 1] = "|cffff5555Letzter Zeichenfehler:|r " .. O.lastErr end
     local lg = Log()
     local d = lg.diag
     if d and d.visits > 0 then
