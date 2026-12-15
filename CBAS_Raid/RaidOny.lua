@@ -594,10 +594,18 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3)
     end
 end)
 
-if ns.Feature then
-    ns.Feature({ id = "onyBreath", group = "Alarm", name = "Onyxia: Deep Breath auf der Minimap",
-        icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black",
-        desc = "Zeigt bei Onyxias tiefem Atem ihre Position und die Feuerbahn auf der Minimap – und ob du drinstehst. Test: /crap raid ony test",
-        get = function() return O.Set("onyBreath") and true or false end,
-        set = function(v) R.db().set.onyBreath = v and true or false end })
+-- im Raid-Modul › Encounter (2.75.0; vorher Cockpit-Karte unter "Alarm")
+if R.AddEncounter then
+    R.AddEncounter({ raid = "Onyxias Hort", boss = "Onyxia", icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black",
+        desc = "Phase 2: Onyxia fliegt und atmet quer durch die Höhle (Deep Breath).",
+        items = {
+            { key = "onyBreath", name = "Deep Breath auf der Minimap",
+              desc = "Ony-Symbol am Startpunkt, Feuerbahn mit Pfeil in Flugrichtung, oben die Warnung, ob du drinstehst und wohin raus." },
+            { key = "onySound", name = "Ton beim Deep Breath", desc = "Raidwarnungs-Ton, sobald sie Luft holt." },
+        },
+        actions = {
+            { label = "Test", tip = "Zeigt einen Deep Breath in zufälliger Richtung – auch außerhalb der Höhle.", fn = function() O.Slash("test") end },
+        },
+        status = function() return O.Status() end,
+    })
 end

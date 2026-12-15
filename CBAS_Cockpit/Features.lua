@@ -15,7 +15,7 @@ local function S() return ns.db.settings end
 local function T() return ns.T end
 local function Hx(k) return ns.T.HEX[k] end
 
-FE.GROUPS = { "Gilde", "Welt", "Chat", "Tooltips", "Alarm", "Oberfläche" }   -- klassenneutral: Klassen-Sachen gehoeren in ihren Reiter
+FE.GROUPS = { "Oberfläche", "Welt", "Chat", "Tooltips", "Alarm" }   -- klassenneutral: Klassen-Sachen gehoeren in ihren Reiter
 
 -- Einstellungen eines Bereichs oeffnen (Kern-Einstellungen oder Reiter eines Moduls)
 local function OpenSettings(cat)
@@ -35,15 +35,15 @@ local function BG() return ns.BGAlarm and ns.BGAlarm.db() end
 -- more = Einstellungs-Bereich | { label, fn }, status() -> Text, dep() -> Text wenn gerade wirkungslos
 ---------------------------------------------------------------------------
 FE.LIST = {
-    -- Gilde
-    { id = "guildPlus", group = "Gilde", new = true, need = "GuildPlus",
+    -- Oberflaeche: Gildenfenster & Co. (seit 2.75.0 keine eigene Gruppe "Gilde" mehr)
+    { id = "guildPlus", group = "Oberfläche", new = true, need = "GuildPlus",
       name = "Gildenfenster erweitert", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01",
       desc = "Blizzards Mitgliederliste (J) zeigt pro Zeile kleine Symbole: Spec aus der Notiz, Berufe und Itemlevel. Der Tooltip nennt alles ausführlich. Rechtsklick auf ein Mitglied › „CBAS: Beruf eintragen“.",
       get = function() return S().guildPlus and true or false end,
       set = function(v) ns.GuildPlus.SetEnabled(v) end,
       more = { label = "Gildenfenster öffnen ›", fn = function() ns.GuildPlus.Open() end },
       status = function() return ns.GuildPlus.StatusText() end },
-    { id = "guildShare", group = "Gilde", new = true, need = "GuildPlus",
+    { id = "guildShare", group = "Oberfläche", new = true, need = "GuildPlus",
       name = "Eigene Berufe in der Gilde teilen", icon = "Interface\\Icons\\INV_Letter_15",
       desc = "CBAS-Nutzer deiner Gilde sehen deine Berufe samt Stufe – und du ihre. Unsichtbare Addon-Nachricht an die Gilde, höchstens alle 10 Minuten, nichts im Chat.",
       get = function() return S().guildShare ~= false end,
@@ -112,18 +112,8 @@ FE.LIST = {
       set = function(v) S().layerChat = v and true or false end,
       more = "layer" },
     -- Oberflaeche
-    { id = "ahHelp", group = "Oberfläche", need = "Flip",
-      name = "Kaufhilfe am Auktionshaus", icon = "Interface\\Icons\\INV_Misc_Bag_10",
-      desc = "Neben dem Kauf-Fenster: Menge, Kosten und erwarteter Gewinn.",
-      get = function() return S().flipAHHelp ~= false end,
-      set = function(v) S().flipAHHelp = v and true or false end,
-      more = "flipper" },
-    { id = "cihiPopup", group = "Oberfläche", need = "Geier",
-      name = "Can I have it beim Würfelfenster", icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up",
-      desc = "Neben dem Würfelfenster: darfst du Bedarf würfeln? Mit Begründung zum Einfügen.",
-      get = function() local c = S().cihi return not c or c.popup ~= false end,
-      set = function(v) S().cihi = S().cihi or {}; S().cihi.popup = v end,
-      more = "geier" },
+    -- (2.75.0) Kaufhilfe am AH -> Flipper › Einstellungen, Can-I-have-it beim Wuerfelfenster -> Geierwacht › Einstellungen:
+    -- Modul-Sachen gehoeren in ihr Modul, nicht ins Cockpit (Spieler, 15.12.2026)
     { id = "inspectPlus", group = "Oberfläche", new = true, need = "InspectPlus",
       name = "Betrachten-Fenster erweitert", icon = "Interface\\Icons\\INV_Misc_Spyglass_02",
       desc = "Beim Betrachten anderer Spieler: Seitenleiste mit Ø-Itemlevel, Talentverteilung, fehlenden Verzauberungen und den zusammengezählten Werten der Ausrüstung. Auf jedem Platz steht das Itemlevel, ein rotes ! zeigt eine fehlende Verzauberung.",

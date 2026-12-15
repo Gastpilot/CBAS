@@ -754,4 +754,28 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
     if R.Refresh then pcall(R.Refresh) end
 end)
 
+---------------------------------------------------------------------------
+-- Encounter-Hilfen (2.75.0, Spieler: "Raid-Sachen ins Raidmodul, geordnet nach Raid / Encountern in einem Reiter").
+-- Jede Boss-Hilfe traegt sich hier ein; der Reiter "Encounter" zeigt sie nach Raid gruppiert.
+-- R.AddEncounter{ raid, boss, icon, desc, items = { {key, name, desc} }, actions = { {label, fn} }, status = fn }
+-- items schalten R.db().set[key] (Standard aus R.DEFAULTS).
+---------------------------------------------------------------------------
+R.ENC = R.ENC or {}
+function R.AddEncounter(e)
+    if type(e) ~= "table" or not e.raid or not e.boss then return end
+    for i, x in ipairs(R.ENC) do if x.raid == e.raid and x.boss == e.boss then R.ENC[i] = e; return e end end
+    R.ENC[#R.ENC + 1] = e
+    return e
+end
+-- Raids in Reihenfolge des ersten Eintrags: { {name, list = {encounter...}} }
+function R.EncRaids()
+    local out, by = {}, {}
+    for _, e in ipairs(R.ENC) do
+        local r = by[e.raid]
+        if not r then r = { name = e.raid, list = {} }; by[e.raid] = r; out[#out + 1] = r end
+        r.list[#r.list + 1] = e
+    end
+    return out
+end
+
 ns.CockpitRow(function() return R.CockpitRow() end)

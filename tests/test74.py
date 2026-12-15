@@ -135,8 +135,22 @@ run(O+'.Hide()'); lua.execute('INST = 249'); fire("ZONE_CHANGED_NEW_AREA"); lua.
 fire("UNIT_SPELLCAST_START","boss1","guid",17086); print("aus -> keine Anzeige:", ev(O+'.active')); assert ev(O+'.active') is None
 print(run('SlashCmdList["CBAS"]("raid ony an")'))
 print(run('SlashCmdList["CBAS"]("raid ony")'))
-print("Feature-Karte:", ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()'))
-assert ev('(function() for _,f in ipairs(CBAS.FEATURES) do if f.id=="onyBreath" then return f.group end end end)()')=="Alarm"
+# 2.75.0: keine Cockpit-Karte mehr, sondern Raid › Encounter
+print("Cockpit-Karte weg:", ev('(function() for _,f in ipairs(CBAS.FEATURES or {}) do if f.id=="onyBreath" then return false end end return true end)()'))
+assert ev('(function() for _,f in ipairs(CBAS.FEATURES or {}) do if f.id=="onyBreath" then return false end end return true end)()')
+print("Encounter:", ev('CBAS.Raid.EncRaids()[1].name'), "/", ev('CBAS.Raid.EncRaids()[1].list[1].boss'))
+assert ev('CBAS.Raid.EncRaids()[1].list[1].boss')=="Onyxia"
+lua.execute('''
+ENCP=CreateFrame("Frame") ENCP:SetSize(900,560) ENCP:Show()
+CBAS.Raid.EncUI:Create(ENCP)
+''')
+box=ev('CBAS.Raid.EncUI.boxes[CBAS.Raid.ENC[1]]')
+print("Reiter: Raid-Knopf", ev('CBAS.Raid.EncUI.raidBtns[1]:GetText()'), "| Schalter", ev('#CBAS.Raid.EncUI.boxes[CBAS.Raid.ENC[1]].toggles'), "| Status:", ev('CBAS.Raid.EncUI.boxes[CBAS.Raid.ENC[1]].status:GetText()')[:80])
+assert ev('#CBAS.Raid.EncUI.boxes[CBAS.Raid.ENC[1]].toggles')==2
+lua.execute('local cb=CBAS.Raid.EncUI.boxes[CBAS.Raid.ENC[1]].toggles[1] cb:SetChecked(false) cb:GetScript("OnClick")(cb)')
+print("Schalter aus -> onyBreath:", ev('CBAS.db.raid.set.onyBreath'))
+lua.execute('CBAS.db.raid.set.onyBreath=true')
+print("/crap raid encounter:", run('SlashCmdList["CBAS"]("raid encounter")'))
 print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION').startswith("2.")
 print("Lua-Falle im Code: keine")
 

@@ -572,6 +572,7 @@ function R.Slash(rest)
     if cmd == "" then ns.Suite:Toggle("raid")
     elseif cmd == "sr" or cmd == "softres" then ns.Suite:Toggle("raidsr")
     elseif cmd == "cons" then ns.Suite:Toggle("raidcons")
+    elseif cmd == "encounter" or cmd == "enc" or cmd == "boss" or cmd == "bosse" then ns.Suite:Toggle("raidenc")
     elseif cmd == "check" or cmd == "prüfen" then local n, l = R.ScanRaid("Befehl"); ns.Print("Raid: " .. n .. " geprüft, " .. l .. " gesperrt.")
     elseif cmd == "fenster" or cmd == "rolls" then PU.Toggle()
     elseif cmd == "buffs" or cmd == "unbekannt" then
@@ -588,7 +589,8 @@ function R.Slash(rest)
         set[key] = not set[key]
         ns.Print("Raid: " .. cmd .. " " .. (set[key] and "an" or "aus"))
     else
-        ns.Print("Raid: /crap raid [sr | cons | check | fenster | popup | tooltip | auto | ony | buffs]  (kurz: /cbraid ...)")
+        ns.Print("Raid: /crap raid [sr | cons | encounter | check | fenster | popup | tooltip | auto | ony | buffs]  (kurz: /cbraid ...)")
+        ns.Print("  encounter = Boss-Hilfen je Raid")
     end
     R.Refresh()
 end
@@ -608,6 +610,130 @@ end
 ---------------------------------------------------------------------------
 -- Anmelden
 ---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- Ansicht "Encounter" (2.75.0): links die Raids, rechts je Boss seine Hilfen (Schalter, Test, Status)
+---------------------------------------------------------------------------
+local EV = { boxes = {} }
+R.EncUI = EV
+function EV:Create(p)
+    self.panel = p
+    local T = ns.T
+    self.left = Card(p, "Raids")
+    self.right = Card(p, "Encounter")
+    self.raidBtns = {}
+    self.empty = FS(self.right, "GameFontDisable")
+    self.empty:SetText("Noch keine Boss-Hilfen.")
+    self:Layout(p:GetWidth(), p:GetHeight())
+end
+-- ein Block je Encounter: Kopf, Beschreibung, Schalter, Knoepfe, Status
+function EV:Box(e)
+    local b = self.boxes[e]
+    if b then return b end
+    local T = ns.T
+    b = { toggles = {}, btns = {} }
+    b.icon = self.right:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(28, 28)
+    b.icon:SetTexture(e.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+    if b.icon.SetTexCoord then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    b.title = FS(self.right, "GameFontHighlightLarge")
+    b.title:SetText(e.boss)
+    b.desc = FS(self.right, "GameFontDisableSmall")
+    b.desc:SetText(e.desc or "")
+    for i, it in ipairs(e.items or {}) do
+        local cb = T.Toggle(self.right, it.name, it.desc, function(c)
+            R.db().set[it.key] = c:GetChecked() and true or false
+        end, 520)
+        b.toggles[i] = cb
+    end
+    for i, a in ipairs(e.actions or {}) do
+        local bt = T.Button(self.right, a.label, 90, 22, i == 1 and "primary" or "normal")
+        bt:SetScript("OnClick", function() pcall(a.fn); EV:Refresh() end)
+        if a.tip and T.Tip then T.Tip(bt, a.label, a.tip) end
+        b.btns[i] = bt
+    end
+    b.status = FS(self.right, "GameFontHighlightSmall")
+    b.status:SetSpacing(3)
+    self.boxes[e] = b
+    return b
+end
+function EV:Layout(w, h)
+    if not self.panel then return end
+    if not w or w < 300 then w = 860 end
+    if not h or h < 300 then h = 545 end
+    self.w, self.h = w, h
+    local pad, y = 12, -30
+    local lw = math.max(150, math.floor((w - 3 * pad) * 0.24))
+    self.lw = lw
+    self.left:ClearAllPoints(); self.left:SetPoint("TOPLEFT", pad, y); self.left:SetSize(lw, h + y - 8)
+    self.right:ClearAllPoints(); self.right:SetPoint("TOPLEFT", pad * 2 + lw, y); self.right:SetSize(w - 3 * pad - lw, h + y - 8)
+    self:Refresh()
+end
+function EV:Refresh()
+    if not self.panel or not self.panel:IsVisible() then return end
+    local T = ns.T
+    local raids = R.EncRaids()
+    if not self.sel or not (function() for _, r in ipairs(raids) do if r.name == self.sel then return true end end end)() then
+        self.sel = raids[1] and raids[1].name
+    end
+    -- Raid-Liste
+    for i, r in ipairs(raids) do
+        local bt = self.raidBtns[i]
+        if not bt then
+            bt = T.Button(self.left, "", self.lw - 24, 24, "quiet")
+            self.raidBtns[i] = bt
+        end
+        bt.raidName = r.name
+        bt:SetScript("OnClick", function(s) EV.sel = s.raidName; EV:Refresh() end)
+        bt:SetText(r.name .. "  " .. T.HEX.dim .. #r.list .. "|r")
+        bt:SetWidth(self.lw - 24)
+        bt:ClearAllPoints(); bt:SetPoint("TOPLEFT", 12, -32 - (i - 1) * 28)
+        if T.SetActive then T.SetActive(bt, r.name == self.sel) end
+        bt:Show()
+    end
+    for i = #raids + 1, #self.raidBtns do self.raidBtns[i]:Hide() end
+    -- Encounter des gewaehlten Raids untereinander
+    local rw = (self.w or 860) - 3 * 12 - (self.lw or 200)
+    self.right.cap:SetText(T.Upper("Encounter" .. (self.sel and (" · " .. self.sel) or "")))
+    self.empty:ClearAllPoints(); self.empty:SetPoint("TOPLEFT", 12, -34)
+    self.empty:SetShown(#raids == 0)
+    local y = -34
+    for _, e in ipairs(R.ENC) do
+        local b = self:Box(e)
+        local show = e.raid == self.sel
+        local all = { b.icon, b.title, b.desc, b.status }
+        for _, x in ipairs(b.toggles) do all[#all + 1] = x end
+        for _, x in ipairs(b.btns) do all[#all + 1] = x end
+        for _, x in ipairs(all) do x:SetShown(show) end
+        if show then
+            b.icon:ClearAllPoints(); b.icon:SetPoint("TOPLEFT", 12, y)
+            b.title:ClearAllPoints(); b.title:SetPoint("TOPLEFT", 48, y - 2)
+            b.desc:ClearAllPoints(); b.desc:SetPoint("TOPLEFT", 48, y - 20); b.desc:SetWidth(rw - 64)
+            y = y - 46
+            for i, it in ipairs(e.items or {}) do
+                local cb = b.toggles[i]
+                cb:SetChecked(R.db().set[it.key] and true or false)
+                cb:ClearAllPoints(); cb:SetPoint("TOPLEFT", 16, y)
+                if cb.desc then cb.desc:SetWidth(math.max(200, rw - 80)) end
+                y = y - 40
+            end
+            for i, bt in ipairs(b.btns) do
+                bt:ClearAllPoints(); bt:SetPoint("TOPLEFT", 16 + (i - 1) * 98, y)
+            end
+            if #b.btns > 0 then y = y - 32 end
+            local lines = {}
+            if e.status then
+                local ok, t = pcall(e.status)
+                if ok and type(t) == "table" then
+                    for i, l in ipairs(t) do if i > 1 then lines[#lines + 1] = l end end   -- Zeile 1 = an/aus, steht schon in den Schaltern
+                end
+            end
+            b.status:SetText(table.concat(lines, "\n"))
+            b.status:ClearAllPoints(); b.status:SetPoint("TOPLEFT", 16, y); b.status:SetWidth(rw - 32)
+            y = y - math.max(16, (b.status:GetStringHeight() or 0)) - 22
+        end
+    end
+end
+
 local function Ticked(panel, obj, sec)
     local acc = 0
     local t = CreateFrame("Frame", nil, panel)
@@ -628,6 +754,13 @@ ns.Suite:RegisterModule({
     create = function(p) SV:Create(p) end,
     onShow = function() SV:Refresh() end,
     onResize = function(p, w, h) SV:Layout(w, h) end,
+})
+ns.Suite:RegisterModule({
+    id = "raidenc", parent = "raid", name = "Encounter",
+    desc = "Boss-Hilfen nach Raid geordnet – z. B. Onyxias Deep Breath auf der Minimap",
+    create = function(p) EV:Create(p); Ticked(p, EV, 2) end,
+    onShow = function() EV:Refresh() end,
+    onResize = function(p, w, h) EV:Layout(w, h) end,
 })
 ns.Suite:RegisterModule({
     id = "raidcons", parent = "raid", name = "Consumables",

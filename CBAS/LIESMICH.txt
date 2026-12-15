@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.74.3 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.75.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -1374,6 +1374,9 @@ RAID (CBAS_Raid, seit 2.67.0)  -  /crap raid  (kurz: /cbraid)
   gewürfelt hat, steht darunter. Ein kleines Würfelfenster geht von selbst auf.
 - Beute: wer was bekommen hat (ab blau), mit Wurf und Softres-Abgleich
   ("ging an Nicht-SR").
+- Encounter (/crap raid encounter): Boss-Hilfen nach Raid geordnet – links der
+  Raid, rechts je Boss Schalter, Test-Knopf und Status. Bisher: Onyxias Hort ›
+  Onyxia › Deep Breath auf der Minimap (Bahn mit Pfeil in Flugrichtung).
 - Consumables: Fläschchen, Elixiere, Essen und Sonstiges aller
   Mitspieler – beim Bereitschaftscheck, auf Knopfdruck und jede Minute außerhalb
   des Kampfes. Je Spieler: was er zuletzt drin hatte und eine Quote über alle
