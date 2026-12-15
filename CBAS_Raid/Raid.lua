@@ -24,7 +24,7 @@ local function now() return GetTime and GetTime() or 0 end
 ---------------------------------------------------------------------------
 -- Speicher
 ---------------------------------------------------------------------------
-R.DEFAULTS = { rollPopup = true, tooltip = true, autoScan = true, minQuality = 3 }
+R.DEFAULTS = { rollPopup = true, tooltip = true, autoScan = true, minQuality = 3, gargulSR = true }
 function R.db()
     local d = ns.db.raid or {}
     ns.db.raid = d
@@ -166,6 +166,85 @@ function R.ImportSoftres(text, title)
     d.active = 1
     R.srCache = nil
     return list
+end
+
+---------------------------------------------------------------------------
+-- Softres aus Gargul (2.76.0). Gargul verteilt die softres.it-Liste im Raid: der Leiter/Plündermeister
+-- importiert sie ("Gargul"-Knopf auf softres.it) und sendet sie, jeder Gargul-Nutzer fragt sie beim
+-- Gruppenbeitritt an. Gargul speichert sie in GargulDB.SoftRes { MetaData{id, url, importedAt, updatedAt},
+-- SoftReserves{ {name, class, note, plusOnes, Items{itemID...}} } } und loescht sie nach 10 Std. selbst.
+-- CBAS liest nur (aendert nichts an Gargul) und uebernimmt die Liste als eigene, damit sie auch danach bleibt.
+---------------------------------------------------------------------------
+function R.GargulData()
+    local G = _G.Gargul
+    local sr = (type(G) == "table" and type(G.DB) == "table" and type(G.DB.SoftRes) == "table" and G.DB.SoftRes)
+        or (type(_G.GargulDB) == "table" and type(_G.GargulDB.SoftRes) == "table" and _G.GargulDB.SoftRes)
+    if not sr then return nil, (G or _G.GargulDB) and "leer" or "fehlt" end
+    local meta = type(sr.MetaData) == "table" and sr.MetaData or {}
+    local res = type(sr.SoftReserves) == "table" and sr.SoftReserves or nil
+    if not res or next(res) == nil then return nil, "leer" end
+    return sr, meta
+end
+function R.GargulSig(sr, meta)
+    local n = 0
+    for _, e in pairs(sr.SoftReserves) do n = n + #(type(e.Items) == "table" and e.Items or {}) end
+    return table.concat({ tostring(meta.id or "?"), tostring(meta.updatedAt or 0), tostring(meta.importedAt or 0), n }, ":")
+end
+function R.FromGargul(sr, meta)
+    local list = { t = tonumber(meta.importedAt) or time(), src = "gargul", gid = meta.id, url = meta.url,
+        items = {}, players = {}, n = 0 }
+    list.title = "Gargul" .. (meta.id and (" · softres.it/" .. tostring(meta.id)) or "")
+    for _, e in pairs(sr.SoftReserves) do
+        local name = type(e) == "table" and S(e.name)
+        local key = R.Key(name)
+        if key and key ~= "" then
+            -- Gargul schreibt Namen klein -> fuer die Anzeige gross
+            local shown = name:gsub("(%a)([%w']*)", function(a, b) return a:upper() .. b end)
+            local p = list.players[key] or { name = shown, class = type(e.class) == "string" and e.class:upper() or nil,
+                spec = "", note = e.note or "", items = {}, plus = tonumber(e.plusOnes) or 0 }
+            for _, id in pairs(type(e.Items) == "table" and e.Items or {}) do
+                id = tonumber(id)
+                if id and id > 0 then
+                    list.players[key] = p
+                    local it = list.items[id] or { by = {} }
+                    list.items[id] = it
+                    it.by[#it.by + 1] = key
+                    p.items[#p.items + 1] = id
+                    list.n = list.n + 1
+                end
+            end
+        end
+    end
+    if list.n == 0 then return nil end
+    return list
+end
+-- neue/geaenderte Gargul-Liste uebernehmen; true wenn etwas uebernommen wurde
+function R.SyncGargul(force)
+    if not R.Set("gargulSR") and not force then return false end
+    local sr, meta = R.GargulData()
+    R.gargulState = sr and "da" or meta
+    if not sr then return false end
+    local d = R.db()
+    local sig = R.GargulSig(sr, meta)
+    if sig == d.gargulSig and not force then return false end
+    local list = R.FromGargul(sr, meta)
+    if not list then return false end
+    d.gargulSig = sig
+    list.sig = sig
+    -- gleiche softres-Liste aus Gargul ersetzen, sonst vorne einfuegen
+    local at
+    for i, l in ipairs(d.lists) do if l.src == "gargul" and l.gid == list.gid then at = i; break end end
+    if at then table.remove(d.lists, at) end
+    table.insert(d.lists, 1, list)
+    while #d.lists > R.MAX_LISTS do table.remove(d.lists) end
+    d.active = 1
+    R.srCache = nil
+    local np = 0
+    for _ in pairs(list.players) do np = np + 1 end
+    ns.Print("Raid: Softres aus Gargul übernommen – " .. list.n .. " Reservierungen von " .. np .. " Spielern"
+        .. (list.gid and (" (softres.it/" .. tostring(list.gid) .. ")") or "") .. ".")
+    if R.Refresh then pcall(R.Refresh) end
+    return true
 end
 
 function R.SR()
@@ -717,6 +796,16 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
         if TooltipDataProcessor and Enum and Enum.TooltipDataType then
             ns.TooltipPostCall("Raid", Enum.TooltipDataType.Item, function(tt, data) if ns.off then return end pcall(OnItemTooltip, tt, data) end)
         end
+        -- Gargul: eigenes Ereignis nutzen, wenn vorhanden; sonst/zusaetzlich alle 10 s in der Gruppe nachsehen (billig)
+        local G = _G.Gargul
+        if type(G) == "table" and type(G.Events) == "table" and G.Events.register then
+            pcall(G.Events.register, G.Events, "CBASRaidSoftRes", "GL.SOFTRES_IMPORTED", function() ns.After("Raid", 0.5, function() pcall(R.SyncGargul) end) end)
+        end
+        ns.After("Raid", 5, function() pcall(R.SyncGargul) end)
+        ns.NewTicker("Raid", 10, function()
+            if ns.off or not (IsInGroup and S(IsInGroup())) then return end
+            pcall(R.SyncGargul)
+        end)
         -- alle 60 s ausserhalb des Kampfes Buffs pruefen (nur im Raid)
         ns.NewTicker("Raid", 60, function()
             if ns.off or not R.Set("autoScan") then return end

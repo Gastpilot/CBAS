@@ -206,6 +206,16 @@ function SV:Create(p)
     imp.help = FS(imp, "GameFontHighlightSmall", C.dim)
     imp.help:SetPoint("TOPLEFT", 12, -26)
     imp.help:SetText("softres.it > dein Raid > „CSV“ > alles markieren und kopieren > hier ins Feld klicken > Strg+V > „Laden“.")
+    imp.gargul = FS(imp, "GameFontHighlightSmall")
+    imp.gargul:SetPoint("TOPLEFT", imp.help, "BOTTOMLEFT", 0, -2)
+    imp.gbtn = T.Button(imp, "Aus Gargul holen", 120, 18, "quiet")
+    imp.gbtn:SetScript("OnClick", function()
+        if not R.SyncGargul(true) then
+            local st = R.gargulState
+            ns.Print("Raid: " .. (st == "fehlt" and "Gargul ist nicht geladen." or "Gargul hat gerade keine Softres-Liste."))
+        end
+        SV:Refresh()
+    end)
     local eb = CreateFrame("EditBox", "CBASRaidSRInput", imp)
     imp.eb = eb
     eb:SetMultiLine(true)
@@ -260,15 +270,17 @@ function SV:Layout(w, h)
     if not h or h < 300 then h = 545 end
     local pad, y = 12, -30
     local inner = w - 2 * pad
-    self.imp:ClearAllPoints(); self.imp:SetPoint("TOPLEFT", pad, y); self.imp:SetSize(inner, 132)
-    self.imp.help:SetWidth(inner - 24)
-    self.imp.eb:ClearAllPoints(); self.imp.eb:SetPoint("TOPLEFT", 12, -44); self.imp.eb:SetWidth(inner - 120)
-    self.imp.load:ClearAllPoints(); self.imp.load:SetPoint("TOPRIGHT", -12, -44)
+    self.imp:ClearAllPoints(); self.imp:SetPoint("TOPLEFT", pad, y); self.imp:SetSize(inner, 146)
+    self.imp.help:SetWidth(inner - 160)
+    self.imp.gargul:SetWidth(inner - 160)
+    self.imp.gbtn:ClearAllPoints(); self.imp.gbtn:SetPoint("TOPRIGHT", -12, -22)
+    self.imp.eb:ClearAllPoints(); self.imp.eb:SetPoint("TOPLEFT", 12, -58); self.imp.eb:SetWidth(inner - 120)
+    self.imp.load:ClearAllPoints(); self.imp.load:SetPoint("TOPRIGHT", -12, -58)
     self.imp.prev:ClearAllPoints(); self.imp.prev:SetPoint("BOTTOMLEFT", 12, 8)
     self.imp.which:ClearAllPoints(); self.imp.which:SetPoint("LEFT", self.imp.prev, "RIGHT", 6, 0); self.imp.which:SetWidth(inner - 200)
     self.imp.next:ClearAllPoints(); self.imp.next:SetPoint("BOTTOMRIGHT", -110, 8)
     self.imp.del:ClearAllPoints(); self.imp.del:SetPoint("BOTTOMRIGHT", -12, 8)
-    y = y - 140
+    y = y - 154
     local colH = h + y - 8
     local w1 = math.floor((inner - 8) * 0.62)
     self.list:ClearAllPoints(); self.list:SetPoint("TOPLEFT", pad, y); self.list:SetSize(w1, colH)
@@ -285,6 +297,24 @@ function SV:Refresh()
     local list = R.SR()
     self.imp.which:SetText(list and ((d.active or 1) .. "/" .. #d.lists .. "  " .. list.title .. Hx.dim .. "  ·  " .. list.n .. " Reservierungen · geladen " .. date("%d.%m. %H:%M", list.t) .. "|r") or (Hx.dim .. "Noch keine Liste geladen.|r"))
     self.imp.del:SetShown(list ~= nil)
+    local st = R.gargulState
+    if st == nil then
+        local ok, a, b = pcall(R.GargulData)
+        st = ok and (a and "da" or b) or "fehlt"
+    end
+    local gtxt
+    if list and list.src == "gargul" then
+        gtxt = Hx.ok .. "Diese Liste kommt automatisch aus Gargul.|r" .. Hx.dim .. " Neue Reservierungen übernimmt CBAS von selbst.|r"
+    elseif st == "fehlt" then
+        gtxt = Hx.dim .. "Ohne Einfügen: Gargul installieren – dann übernimmt CBAS die Liste, sobald der Raidleiter sie in Gargul sendet.|r"
+    elseif st == "da" then
+        gtxt = Hx.dim .. "Gargul hat eine Liste – CBAS übernimmt sie gleich (oder „Aus Gargul holen“).|r"
+    else
+        gtxt = Hx.dim .. "Gargul ist bereit: sobald der Raidleiter die Liste in Gargul importiert und sendet, erscheint sie hier von selbst.|r"
+    end
+    if not R.Set("gargulSR") then gtxt = Hx.dim .. "Gargul-Übernahme ist aus (/crap raid gargul).|r" end
+    self.imp.gargul:SetText(gtxt)
+    self.imp.gbtn:SetShown(st ~= "fehlt")
     if not list then
         self.list.txt:SetText(Hx.dim .. "Hier erscheinen danach alle Spieler mit ihren Reservierungen. Gegenstände zeigen im Tooltip, wer sie reserviert hat.|r")
         self.side.txt:SetText("")
@@ -575,6 +605,12 @@ function R.Slash(rest)
     elseif cmd == "encounter" or cmd == "enc" or cmd == "boss" or cmd == "bosse" then ns.Suite:Toggle("raidenc")
     elseif cmd == "check" or cmd == "prüfen" then local n, l = R.ScanRaid("Befehl"); ns.Print("Raid: " .. n .. " geprüft, " .. l .. " gesperrt.")
     elseif cmd == "fenster" or cmd == "rolls" then PU.Toggle()
+    elseif cmd == "gargul" then
+        local set = R.db().set
+        set.gargulSR = not set.gargulSR
+        ns.Print("Raid: Softres aus Gargul übernehmen " .. (set.gargulSR and "an" or "aus") .. ".")
+        if set.gargulSR then pcall(R.SyncGargul, true) end
+        return
     elseif cmd == "buffs" or cmd == "unbekannt" then
         local u, t = R.db().unknownBuffs or {}, {}
         for n, c in pairs(u) do t[#t + 1] = { n, c } end
@@ -589,7 +625,7 @@ function R.Slash(rest)
         set[key] = not set[key]
         ns.Print("Raid: " .. cmd .. " " .. (set[key] and "an" or "aus"))
     else
-        ns.Print("Raid: /crap raid [sr | cons | encounter | check | fenster | popup | tooltip | auto | ony | buffs]  (kurz: /cbraid ...)")
+        ns.Print("Raid: /crap raid [sr | cons | encounter | check | fenster | popup | tooltip | auto | ony | buffs | gargul]  (kurz: /cbraid ...)")
         ns.Print("  encounter = Boss-Hilfen je Raid")
     end
     R.Refresh()
