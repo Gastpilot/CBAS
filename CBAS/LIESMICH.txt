@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.77.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.78.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -1261,6 +1261,14 @@ SCHILDER ÜBER NPCS (seit 2.68.0, Schalter in Cockpit › Features › Welt, an)
     Durotar:  Frezza -> Unterstadt, Snurk Bucksquick -> Grom'gol
     Tirisfal: Zapetta -> Orgrimmar, Hin Denburg -> Grom'gol
     Grom'gol: Nez'raz -> Orgrimmar, Squibby Overspeck -> Unterstadt
+    Schiff:   Grimble (Ratschet) -> Beutebucht, Grizzlowe (Beutebucht) -> Ratschet
+- Alle anderen Dock-NPCs lernt CBAS selbst (seit 2.78.0): Sie rufen bei jeder
+  Ankunft ihr Ziel aus („Der Zeppelin nach … ist eingetroffen“, „bound for
+  Dalaran City“). CBAS merkt sich das je NPC und meldet einmal „Schild
+  gelernt“. Das gilt für alle Zeppeline, Schiffe und Himmelsschiffe, auch die
+  neuen Forever-Routen (Zephras/Valanaar, Himmelswacht, Dalaran, Dampfdruck-
+  und Pulverzünder-Hafen). Ein Mal am Dock warten, bis das Gefährt ankommt.
+  /crap schild liste zeigt die gelernten.
 - Das Schild hängt über der Namensplakette. Freundliche NPCs haben meist
   keine; CBAS schaltet sie deshalb nur in der Nähe eines Turms ein (nicht im
   Kampf) und danach wieder auf deinen Wert zurück. Solange sind auch andere

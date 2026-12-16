@@ -30,7 +30,14 @@ SG.BUILTIN = {
     ["hin denburg"]       = { text = "nach Grom'gol", sub = "Schlingendorntal", kind = "zep" },
     ["nez'raz"]           = { text = "nach Orgrimmar", sub = "Durotar", kind = "zep" },
     ["squibby overspeck"] = { text = "nach Unterstadt", sub = "Tirisfal", kind = "zep" },
+    -- Schiff Beutebucht <-> Ratschet (Hafenmeister, Namen sind in allen Sprachen gleich)
+    ["grimble"]           = { text = "nach Beutebucht", sub = "Schlingendorntal", kind = "ship" },
+    ["grizzlowe"]         = { text = "nach Ratschet", sub = "Brachland", kind = "ship" },
 }
+-- Alle anderen Dock-NPCs (neue Forever-Routen: Zephras/Valanaar, Himmelswacht, Dalaran, Pulverzuender-Hafen,
+-- Dampfdruckhafen, die Allianz-Schiffe ...) lernt CBAS aus ihrem Ankunftsruf (2.78.0, Spieler: "ins neue Gebiet
+-- geflogen, da stand nichts ueber dem Kopf"). Beispiel: "The skycutter bound for Dalaran City has just arrived.
+-- All aboard for Dalaran City!" -> Schild "nach Dalaran City". Gemerkt je NPC-Nummer, gilt in jeder Sprache.
 -- Startwerte fuer die Tuerme (Classic-Karten; werden beim ersten Sehen durch echte Werte ersetzt)
 SG.SEED = {
     { m = 1411, n = "Durotar", x = 0.508, y = 0.136 },
@@ -43,6 +50,8 @@ local function DB()
     if type(d) ~= "table" then d = {}; ns.db.signs = d end
     d.own = d.own or {}      -- [npcID] = { text, name }
     d.pos = d.pos or {}      -- [name] = { m, x, y, t }
+    d.learned = d.learned or {}   -- [npcID] = { text, name, kind, t }  (aus Ankunftsrufen)
+    d.learnedN = d.learnedN or {} -- [name klein] = npcID  (falls die Plakette keine GUID liefert)
     return d
 end
 SG.DB = DB
@@ -65,9 +74,68 @@ function SG.For(unit)
     if type(name) ~= "string" then return nil end
     local okG, guid = pcall(UnitGUID, unit)
     local id = okG and NpcID(guid)
-    local own = id and DB().own[id]
+    local d = DB()
+    local own = id and d.own[id]
     if own then return { text = own.text, kind = "own" }, name, id end
-    return SG.BUILTIN[name:lower()], name, id
+    local lr = id and d.learned[id]
+    if lr then return lr, name, id end
+    local b = SG.BUILTIN[name:lower()]
+    if b then return b, name, id end
+    local lid = d.learnedN[name:lower()]
+    if lid and d.learned[lid] then return d.learned[lid], name, id end
+    return nil, name, id
+end
+
+---------------------------------------------------------------------------
+-- Ziel aus dem Ankunftsruf lernen
+---------------------------------------------------------------------------
+SG.TRANSPORT = { "zeppelin", "schiff", "ship", "boat", "boot", "skycutter", "cutter", "kutter", "himmel", "sky",
+    "fähre", "faehre", "ferry", "aboard", "an bord", "luftschiff", "airship" }
+-- zuerst die genauen Formen (Stadt), dann "alle an Bord nach <Gebiet>"
+SG.YELL = {
+    "bound for ([^!%.]-) has ", "bound for ([^!%.]-) is ", "bound for ([^!%.]+)", " to ([^!%.]-) has just arrived", " to ([^!%.]-) is now boarding",
+    "nach ([^!%.]-) ist", "[Zz]iel ([^!%.]-) ist", "[Rr]ichtung ([^!%.]-) ist", "nach ([^!%.]-) legt",
+    "[Aa]ll aboard for ([^!%.]+)", "[Aa]lle an [Bb]ord[^!%.]-nach ([^!%.]+)", "[Aa]lle an [Bb]ord[^!%.]-[Rr]ichtung ([^!%.]+)",
+}
+function SG.ParseYell(text)
+    text = S(text)
+    if type(text) ~= "string" or #text > 200 then return nil end
+    local low = text:lower()
+    local hit
+    for _, k in ipairs(SG.TRANSPORT) do if low:find(k, 1, true) then hit = true; break end end
+    if not hit then return nil end
+    for _, pat in ipairs(SG.YELL) do
+        local dest = text:match(pat)
+        if dest then
+            dest = dest:gsub("^%s+", ""):gsub("%s+$", ""):gsub("^the ", ""):gsub("^The ", "")
+            dest = dest:gsub(" has .*$", ""):gsub(" is .*$", ""):gsub(" ist .*$", ""):gsub(" legt .*$", "")
+            if #dest >= 3 and #dest <= 30 then
+                return dest, (low:find("zeppelin", 1, true) and "zep" or "ship")
+            end
+        end
+    end
+end
+
+function SG.OnYell(text, sender, guid)
+    local dest, kind = SG.ParseYell(text)
+    if not dest then return end
+    local id = NpcID(guid)
+    sender = S(sender)
+    if type(sender) ~= "string" then sender = nil end
+    if not (id or sender) then return end
+    local d = DB()
+    if sender and SG.BUILTIN[sender:lower()] then return end   -- feste Einträge nicht überschreiben
+    local entry = { text = "nach " .. dest, name = sender, kind = kind, t = time() }
+    local key = id or ("n:" .. sender:lower())
+    local old = d.learned[key]
+    if old and old.text == entry.text then old.t = entry.t; return end
+    d.learned[key] = entry
+    if sender then d.learnedN[sender:lower()] = key end
+    -- grobe Position (Ruf hoert man nur in der Naehe) - wird praezise, sobald die Plakette zu sehen ist
+    if sender and not d.pos[sender] then SG.Learn(sender) end
+    if not old then ns.Print(string.format("Schild gelernt: %s – %s.", sender or "Dock-NPC", entry.text)) end
+    pcall(SG.Tick)
+    SG.RefreshAll()
 end
 
 ---------------------------------------------------------------------------
@@ -108,9 +176,8 @@ function SG.Show(unit)
     f:ClearAllPoints()
     local ok = pcall(f.SetPoint, f, "BOTTOM", plate, "TOP", 0, -4)
     if not ok then f:Hide(); SG.retry = true; return end
-    local zep = sign.kind == "zep"
     f.text:SetText(sign.text)
-    if zep then f.text:SetTextColor(1, 0.82, 0) else f.text:SetTextColor(1, 0.45, 0.75) end
+    if sign.kind == "own" then f.text:SetTextColor(1, 0.45, 0.75) else f.text:SetTextColor(1, 0.82, 0) end
     -- Gebiet (sign.sub) bewusst nicht anzeigen: die zweite Zeile verdeckte den Namen des NPCs (Spielerwunsch 2.68.1)
     f.sub:SetText("")
     f:Show()
@@ -176,8 +243,9 @@ function SG.Nearest()
             if not best or d < best then best = d end
         end
     end
-    for name, p in pairs(DB().pos) do
-        if SG.BUILTIN[name:lower()] or SG.OwnName(name) then check(p.m, nil, p.x, p.y) end
+    local d = DB()
+    for name, p in pairs(d.pos) do
+        if SG.BUILTIN[name:lower()] or d.learnedN[name:lower()] or SG.OwnName(name) then check(p.m, nil, p.x, p.y) end
     end
     for _, s in ipairs(SG.SEED) do check(s.m, s.n, s.x, s.y) end
     return best
@@ -226,13 +294,16 @@ function SG.Slash(rest)
     local low = rest:lower()
     local d = DB()
     if low == "" or low == "hilfe" then
-        ns.Print("Schilder: NPC anvisieren, dann /crap schild <Text> (z. B. /crap schild Reparieren)  ·  /crap schild weg  ·  /crap schild liste. Zeppelinmeister haben ihr Schild schon.")
+        ns.Print("Schilder: NPC anvisieren, dann /crap schild <Text> (z. B. /crap schild Reparieren)  ·  /crap schild weg  ·  /crap schild liste. Zeppelinmeister haben ihr Schild schon, andere Dock-NPCs lernt CBAS aus ihrem Ankunftsruf.")
         return
     end
     if low == "liste" then
         local n = 0
         for id, o in pairs(d.own) do n = n + 1; ns.Print(string.format("  %s (NPC %d): %s", o.name or "?", id, o.text)) end
         ns.Print(n == 0 and "Noch keine eigenen Schilder." or (n .. " eigene Schilder."))
+        local l = 0
+        for key, o in pairs(d.learned) do l = l + 1; ns.Print(string.format("  gelernt: %s (%s): %s", o.name or "?", tostring(key), o.text)) end
+        if l > 0 then ns.Print(l .. " Dock-NPCs aus Ankunftsrufen gelernt.") end
         return
     end
     local okG, guid = pcall(UnitGUID, "target")
@@ -242,6 +313,7 @@ function SG.Slash(rest)
     if not id then ns.Print("Erst einen NPC anvisieren (Spieler gehen nicht).") return end
     if low == "weg" or low == "aus" or low == "löschen" then
         d.own[id] = nil
+        if d.learned[id] then d.learned[id] = nil; if name then d.learnedN[name:lower()] = nil end end
         ns.Print((name or "NPC") .. ": eigenes Schild entfernt.")
     else
         d.own[id] = { text = rest:sub(1, 40), name = name }
@@ -254,9 +326,10 @@ end
 function SG.StatusText()
     local H = ns.T.HEX
     if not SG.On() then return H.dim .. "Aus|r" end
-    local own = 0
+    local own, lr = 0, 0
     for _ in pairs(DB().own) do own = own + 1 end
-    return string.format("%sAn|r%s – 6 Zeppelinmeister · %d eigene Schilder|r", H.ok, H.dim, own)
+    for _ in pairs(DB().learned) do lr = lr + 1 end
+    return string.format("%sAn|r%s – 8 fest · %d gelernt · %d eigene|r", H.ok, H.dim, lr, own)
 end
 
 function SG.SetEnabled(v)
@@ -269,7 +342,7 @@ if ns.Feature then
     ns.Feature({
         id = "npcSigns", group = "Welt", new = true,
         name = "Schilder über NPCs", icon = "Interface\\Icons\\INV_Misc_Map02",
-        desc = "Über den Zeppelinmeistern steht, wohin ihr Zeppelin fliegt. Eigene Schilder: NPC anvisieren, /crap schild <Text>.",
+        desc = "Über Zeppelinmeistern und Dock-NPCs (Schiffe, Himmelsschiffe) steht, wohin es geht. Neue Docks lernt CBAS aus dem Ankunftsruf. Eigene Schilder: NPC anvisieren, /crap schild <Text>.",
         get = function() return SG.On() end,
         set = function(v) SG.SetEnabled(v) end,
         more = { label = "Eigene Schilder ›", fn = function() SG.Slash("liste"); SG.Slash("hilfe") end },
@@ -282,12 +355,22 @@ end
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_REGEN_ENABLED",
-    "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
+    "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
+    "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_SAY" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 ns.TimeFrame(ev, "Schilder")
-ev:SetScript("OnEvent", function(_, event, unit)
+ev:SetScript("OnEvent", function(_, event, unit, ...)
     if ns.Off(event) then return end
+    if event == "CHAT_MSG_MONSTER_YELL" or event == "CHAT_MSG_MONSTER_SAY" then
+        if not SG.On() then return end
+        local inInst = IsInInstance and S(IsInInstance())
+        if inInst then return end
+        local sender = ...
+        local guid = select(10, ...)   -- 12. Argument: GUID des Rufers
+        pcall(SG.OnYell, unit, sender, guid)
+        return
+    end
     if event == "PLAYER_LOGIN" then
         -- nach Absturz/Disconnect: von uns eingeschaltete Plaketten zuruecknehmen, sobald wir weit weg sind
         if C_Timer and C_Timer.NewTicker then

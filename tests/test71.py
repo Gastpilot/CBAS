@@ -66,3 +66,25 @@ for fid,key in (("guildShare","guildShare"),("mobRep","mobRep")):
     lua.execute('for _,f in ipairs(CBAS.Features.All()) do if f.id=="%s" then CBAS.Features.Set(f,true) end end'%fid)
     on=ev('CBAS.db.settings.%s'%key)
     print(fid,"aus ->",off,"| an ->",on); assert off==False and on is None
+# 2.78.0: Ziele aus Ankunftsrufen lernen (alle Zeppeline, Schiffe, Himmelsschiffe)
+P=lambda t: ev('(function() local d,k=CBAS.Signs.ParseYell(%r) return d and (d.."|"..k) or "-" end)()' % t)
+cases={
+ "The skycutter bound for Dalaran City has just arrived. All aboard for Dalaran City!":"Dalaran City|ship",
+ "The zeppelin to Orgrimmar has just arrived! All aboard for Durotar!":"Orgrimmar|zep",
+ "Der Zeppelin nach Orgrimmar ist soeben eingetroffen! Alle an Bord nach Durotar!":"Orgrimmar|zep",
+ "Alle an Bord nach Pulverzünder-Hafen! Das Schiff legt gleich ab.":"Pulverzünder-Hafen|ship",
+ "Frische Fische, holt euch frische Fische!":"-",
+}
+for t,want in cases.items():
+    got=P(t); print("Ruf:", t[:50], "->", got); assert got==want, (t,got)
+lua.execute('''
+DOCKU={} UnitName=(function(o) return function(u) if u=="nameplate9" then return "High Order Dockmaster" end return o(u) end end)(UnitName)
+UnitGUID=(function(o) return function(u) if u=="nameplate9" then return "Creature-0-1-1-1-275269-0000" end return o(u) end end)(UnitGUID)
+''')
+run('CBAS.Signs.OnYell("The skycutter bound for Dalaran City has just arrived. All aboard for Dalaran City!", "High Order Dockmaster", "Creature-0-1-1-1-275269-0000")')
+print("gelernt:", ev('CBAS.db.signs.learned[275269] and CBAS.db.signs.learned[275269].text'))
+assert ev('CBAS.db.signs.learned[275269].text')=="nach Dalaran City"
+print("Schild für die Plakette:", ev('(function() local s=CBAS.Signs.For("nameplate9") return s and s.text end)()'))
+assert ev('(function() local s=CBAS.Signs.For("nameplate9") return s and s.text end)()')=="nach Dalaran City"
+print("fest: Grizzlowe ->", ev('CBAS.Signs.BUILTIN["grizzlowe"].text'))
+print("Status:", ev('CBAS.Signs.StatusText()'))
