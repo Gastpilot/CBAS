@@ -462,12 +462,17 @@ end
 local function Quality(link, id)
     local q = id and C_Item and C_Item.GetItemQualityByID and N(P(C_Item.GetItemQualityByID, id))
     if q then return q end
+    -- Forever-Links: "|cnIQ4:|Hitem:..." (Qualitaet direkt im Code)
+    local iq = link and tonumber(link:match("|cnIQ(%d):"))
+    if iq then return iq end
     local col = link and link:match("|c(%x%x%x%x%x%x%x%x)")
     local map = { ff9d9d9d = 0, ffffffff = 1, ff1eff00 = 2, ff0070dd = 3, ffa335ee = 4, ffff8000 = 5 }
     return col and map[col:lower()] or 1
 end
 
-function R.OnLoot(msg)
+R.Quality = Quality
+-- Beutezeile zerlegen: wer, Link, Item-ID, Qualitaet (oder nil)
+function R.ParseLoot(msg)
     msg = S(msg)
     if type(msg) ~= "string" then return nil end
     local who, link
@@ -485,14 +490,23 @@ function R.OnLoot(msg)
         end
     end
     if not link or not who then return nil end
-    link = link:match("(|c%x+|Hitem:.-|h.-|h|r)") or link
+    link = link:match("(|c%w+:?|Hitem:.-|h.-|h|r)") or link
     local id = tonumber(link:match("|Hitem:(%d+)"))
-    if not id or Quality(link, id) < (R.Set("minQuality") or 3) then return nil end
+    if not id then return nil end
+    return who, link, id, Quality(link, id)
+end
+
+function R.OnLoot(msg)
+    local who, link, id, q = R.ParseLoot(msg)
+    if not who then return nil end
+    if q < (R.Set("minQuality") or 3) then return nil end
+    -- 2.81.0: nur im Raid (vorher landete Dungeon-Beute nach dem Raid-Abend noch 6 Std. im Raid)
+    if not ((IsInRaid and S(IsInRaid())) or R.InRaidInstance()) then return nil end
     local raid = R.Cur(true)
     if not raid then return nil end
     local key = R.Key(who)
     local sr = R.SRFor(id)
-    local e = { t = time(), id = id, link = link:match("(|c%x+|Hitem:.-|h.-|h|r)") or link, key = key, name = S(who), sr = sr and #sr or 0 }
+    local e = { t = time(), id = id, link = link, key = key, name = S(who), q = q, sr = sr and #sr or 0 }
     if sr and #sr > 0 then
         e.srOk = R.HasSR(id, key)
         if not e.srOk then
