@@ -602,6 +602,10 @@ function R.Slash(rest)
     if cmd == "" then ns.Suite:Toggle("raid")
     elseif cmd == "sr" or cmd == "softres" then ns.Suite:Toggle("raidsr")
     elseif cmd == "cons" then ns.Suite:Toggle("raidcons")
+    elseif cmd == "buffcheck" or cmd == "fehlt" or cmd == "erinnerung" or cmd == "reminder" then
+        if R.Buffs then R.Buffs.Slash(arg) end
+        return
+    elseif cmd == "buffliste" or cmd == "klassenbuffs" then ns.Suite:Toggle("raidbuffs")
     elseif cmd == "encounter" or cmd == "enc" or cmd == "boss" or cmd == "bosse" then ns.Suite:Toggle("raidenc")
     elseif cmd == "check" or cmd == "prüfen" then local n, l = R.ScanRaid("Befehl"); ns.Print("Raid: " .. n .. " geprüft, " .. l .. " gesperrt.")
     elseif cmd == "fenster" or cmd == "rolls" then PU.Toggle()
@@ -625,7 +629,7 @@ function R.Slash(rest)
         set[key] = not set[key]
         ns.Print("Raid: " .. cmd .. " " .. (set[key] and "an" or "aus"))
     else
-        ns.Print("Raid: /crap raid [sr | cons | encounter | check | fenster | popup | tooltip | auto | ony | buffs | gargul]  (kurz: /cbraid ...)")
+        ns.Print("Raid: /crap raid [sr | cons | encounter | check | fenster | popup | tooltip | auto | ony | buffs | gargul | fehlt [raid|gruppe|an|aus] | buffliste]  (kurz: /cbraid ...)")
         ns.Print("  encounter = Boss-Hilfen je Raid")
     end
     R.Refresh()
