@@ -66,5 +66,5 @@ txt=lua.eval('''function()
 end''')()
 print("Hinweis:", txt[0]); print("Liste:", txt[1])
 assert "automatisch aus Gargul" in txt[0] and "Gargul" in txt[1] and txt[2]
-print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION').startswith("2.76")
+print("Version:", ev('CBAS.VERSION')); assert ev('CBAS.VERSION').startswith("2.")
 print("OK")

@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.75.5 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.77.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -1312,9 +1312,10 @@ GILDENFENSTER ERWEITERT (seit 2.66.0, Schalter in Cockpit › Features)
 BEFEHLE
 /crap                 Fenster öffnen/schließen
 /crap features        Cockpit › Features (alle Zusatz-Funktionen)
-/crap gildenfenster   Gildenfenster mit CBAS-Gildenliste öffnen
+/crap gildenfenster   Gildenfenster (J) öffnen – Spec, Berufe, iLvl in der Mitgliederliste
 /crap beruf <Name> <Beruf> [Stufe]   Beruf eines Gildenmitglieds eintragen
 /crap schild <Text>   dem anvisierten NPC ein Schild geben (weg · liste)
+/crap kopieren        aktuellen Chat als Text öffnen – markieren, Strg+C (auch Knopf oben rechts im Chatfenster)
 /crap ring            Jäger-Reichweitenring (an|aus · verschieben · groesse N)
 /crap scan            Weiter scannen (nächste sinnvolle /who-Abfrage)
 /crap liste           Liste scannen (nächste Gilde der Liste per /who)

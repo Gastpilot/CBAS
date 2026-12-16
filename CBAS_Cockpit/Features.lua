@@ -50,6 +50,11 @@ FE.LIST = {
       set = function(v) if v then S().guildShare = nil else S().guildShare = false end; if v then pcall(ns.GuildPlus.Share, true) end end,
       dep = function() if not S().guildPlus then return "Wirkt erst mit „Gildenfenster erweitert“." end end },
     -- Chat
+    { id = "chatCopy", group = "Chat", new = true, need = "ChatCopy",
+      name = "Chat kopieren", icon = "Interface\\Buttons\\UI-GuildButton-PublicNote-Up",
+      desc = "Kleiner Knopf oben rechts in jedem Chatfenster: öffnet den Verlauf als Text zum Markieren und Kopieren (Strg+C). Auch per /crap kopieren.",
+      get = function() return S().chatCopy ~= false end,
+      set = function(v) ns.ChatCopy.SetEnabled(v) end },
     { id = "chatFlags", group = "Chat", need = "ChatFlags",
       name = "Länderflaggen im Chat", icon = "Interface\\AddOns\\CBAS\\Flags\\de",
       desc = "Vor jedem Spielernamen steht die Flagge seines Landes, sobald CBAS es kennt. Englisch wird als EN gekennzeichnet.",

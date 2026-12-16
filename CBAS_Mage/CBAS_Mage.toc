@@ -3,7 +3,7 @@
 ## Notes: Portale, Wasser und Essen verkaufen (nur Magier)
 ## Notes-deDE: Portale, Wasser und Essen verkaufen (nur Magier)
 ## Author: Craphunt
-## Version: 2.76.0
+## Version: 2.77.0
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
