@@ -30,6 +30,7 @@ CBAS ist in einen Kern und einzelne Addons aufgeteilt. Alle stecken in einer Zip
 | `CBAS_Warri` | Krieger: Tank, Fury, Kampftafel, Overlay, Pre-BiS-Listen, Fury-Coach mit Kampf-Analyse (braucht `CBAS_Klassen`) |
 | `CBAS_Jaeger` | Jäger: Dashboard, Leveln, Tipps, Pre-BiS-Liste (braucht `CBAS_Klassen`) |
 | `CBAS_PvP` | Rang, Ehre, Field of Honor |
+| `CBAS_Titel` | Alle Titel in Forever nach Herkunft (Berufe, PvP, Ruf, Welt, Schlachtzüge, Vermächtnis), mit Stand je Char; Klick = tragen |
 | `CBAS_Raid` | Softres.it-Liste (automatisch aus Gargul oder CSV einfügen), Würfe mit SR-Abgleich, Beute, Consumables aller Mitspieler – gespeichert je Raid · Onyxia: Deep Breath als Strich auf der Minimap (`/crap raid ony test`) |
 | `CBAS_Mara` | Maraudon-Goldfarm für Krieger: Coach, Nächste Taste, Mob-Tooltip, Bereit-Check, Auswertung |
 | `CBAS_Leistung` | Welche Addons bremsen (Profiler, Ruckler, Speicher) |

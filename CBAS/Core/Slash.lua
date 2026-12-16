@@ -28,11 +28,12 @@ needs("Signs", { "schild", "schilder" })
 needs("ChatCopy", { "kopieren", "copy", "chatcopy" })
 needs("HunterRing", { "ring", "reichweite" })
 needs("Perf", { "leistung", "fps" })
+needs("Titel", { "titel", "titles", "title" })
 
 local MODNAME = { Flip = "CBAS_Flipper", UI = "CBAS_GScout", GuildChart = "CBAS_GScout", Geier = "CBAS_Geierwacht",
     CanIHave = "CBAS_Geierwacht", ChatFlags = "CBAS_Chat", Mage = "CBAS_Mage", Warri = "CBAS_Warri", Klassen = "CBAS_Klassen", Hunter = "CBAS_Jaeger", PvP = "CBAS_PvP",
     Cockpit = "CBAS_Cockpit", Tracker = "CBAS_Cockpit", Inis = "CBAS_Cockpit", Chars = "CBAS_Cockpit", Features = "CBAS_Cockpit", GuildPlus = "CBAS_Cockpit", Signs = "CBAS_Cockpit", ChatCopy = "CBAS_Chat", HunterRing = "CBAS_Jaeger", Perf = "CBAS_Leistung",
-    Mara = "CBAS_Mara", Raid = "CBAS_Raid" }
+    Mara = "CBAS_Mara", Raid = "CBAS_Raid", Titel = "CBAS_Titel" }
 ns.MODNAME = MODNAME
 
 -- Welche Module sind geladen?
@@ -47,6 +48,7 @@ ns.MODULES = {
     { "CBAS_Warri", "Warri", "Warri", "Krieger: Tank + Fury" },
     { "CBAS_Jaeger", "Hunter", "Jäger", "Jäger: Coach, Leveln, BiS" },
     { "CBAS_PvP", "PvP", "PvP", "Rang, Ehre, BG" },
+    { "CBAS_Titel", "Titel", "Titel", "Alle Titel in Forever" },
     { "CBAS_Raid", "Raid", "Raid", "Softres, Würfe, Beute, Consumables" },
     { "CBAS_Mara", "Mara", "Mara-Farm", "Maraudon-Goldfarm (Krieger)" },
     { "CBAS_Leistung", "Perf", "Leistung", "Welche Addons bremsen" },
@@ -285,6 +287,8 @@ SlashCmdList["CBAS"] = function(msg)
         ns.Suite:Toggle("warri")
     elseif cmd == "pvp" or cmd == "rang" or cmd == "ehre" or cmd == "hkf" then
         ns.Suite:Toggle("pvp")
+    elseif cmd == "titel" or cmd == "titles" or cmd == "title" then
+        ns.Suite:Toggle("titel")
     elseif cmd == "leistung" or cmd == "fps" then
         ns.Suite:Toggle("perf")
     elseif cmd == "bg" or cmd == "bgalarm" then

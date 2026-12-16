@@ -65,6 +65,7 @@ function STD.ShowMenu(owner)
         if ns.Warri and ns.Klassen and (ns.Klassen.IsWarrior() or ns.Klassen.HasShield()) then root:CreateButton("Warri", function() S:Toggle("warri") end) end
         if ns.Hunter and ns.Hunter.IsHunter() then root:CreateButton("Jäger", function() S:Toggle("jaeger") end) end
         if ns.PvP then root:CreateButton("PvP", function() S:Toggle("pvp") end) end
+        if ns.Titel then root:CreateButton("Titel", function() S:Toggle("titel") end) end
         if ns.Perf then root:CreateButton("Leistung", function() S:Toggle("perf") end) end
         root:CreateDivider()
         root:CreateTitle("Optionen")

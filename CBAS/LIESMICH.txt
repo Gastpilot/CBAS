@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.78.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.79.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -51,6 +51,7 @@ lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
   CBAS_Jaeger). Warri und Jäger brauchen nur CBAS_Klassen, nicht einander. Eine neue Klasse
   oder Spec bringt nur ihre eigene Liste und Ansicht mit.
   CBAS_PvP          Rang, Ehre, Field of Honor
+  CBAS_Titel        Alle Titel in Forever nach Herkunft (seit 2.79.0)
   CBAS_Raid         Softres, Würfe, Beute, Consumables im Raid (seit 2.67.0)
   CBAS_Mara         Maraudon-Goldfarm für Krieger (seit 2.67.0 in der Suite)
   CBAS_Leistung     Welche Addons das Spiel bremsen (seit 2.63.0 eigenes Modul)
@@ -1167,6 +1168,20 @@ EINSTELLUNGEN IM REITER & EINBLENDEN (neu in 2.47.0)
   Aktualisieren derselben Ansicht nicht erneut. Abschalten: Einstellungen >
   Allgemein > "Ansichten animiert aufbauen".
 
+TITEL (neu in 2.79.0, /crap titel, Teil-Addon CBAS_Titel)
+- Alle 40 Titel, die es in Forever gibt, sortiert nach Herkunft:
+  Berufe (6: Alchemist, Schmied, Verzauberer, Ingenieur, Lederer, Schneider -
+  Zertifizierung für 80 Merchant's Favor, anzeigen ab Skill 300), PvP (14 Ränge je
+  Fraktion), Ruf (Blutsegeladmiral, Magram, Gelkis), Welt & Events (Meisterangler,
+  Wettangeln im Schlingendorntal), Noch unbekannt (Nightclaw, Harbinger of Darkness).
+- Schlachtzüge und Vermächtnis stehen als eigene Gruppen da, sind aber leer:
+  Barrow Deeps, Hyjal und Onyxia geben keinen Titel, der Vermächtnis-Pfad gibt
+  Spielzeug, Haustier, Wappenrock und Reittier (Stand 16.12.2026).
+- Je Titel: hast du / hat ein anderer Char / Bedingung erfüllt (blau) / dein Stand
+  (Beruf-Skill, PvP-Rang, Ruf). Klick auf einen Titel, den du hast = tragen.
+- Namen kommen aus dem Spiel (Spielsprache). Kennt das Spiel einen Titel, der nicht in
+  der Liste steht, erscheint er unter "Sonstige" - so fällt neuer Inhalt sofort auf.
+
 PVP (neu in 2.50.0, /crap pvp)
 - Dein Weg zum höchsten PvP-Titel (Rang 14: Hochkriegsfürst / Großmarschall).
 - Kopf: aktueller Rang, Rangpunkte, Balken über alle 14 Ränge. Gelb = Wochengrenze
@@ -1262,7 +1277,7 @@ SCHILDER ÜBER NPCS (seit 2.68.0, Schalter in Cockpit › Features › Welt, an)
     Tirisfal: Zapetta -> Orgrimmar, Hin Denburg -> Grom'gol
     Grom'gol: Nez'raz -> Orgrimmar, Squibby Overspeck -> Unterstadt
     Schiff:   Grimble (Ratschet) -> Beutebucht, Grizzlowe (Beutebucht) -> Ratschet
-- Alle anderen Dock-NPCs lernt CBAS selbst (seit 2.78.0): Sie rufen bei jeder
+- Alle anderen Dock-NPCs lernt CBAS selbst (seit 2.79.0): Sie rufen bei jeder
   Ankunft ihr Ziel aus („Der Zeppelin nach … ist eingetroffen“, „bound for
   Dalaran City“). CBAS merkt sich das je NPC und meldet einmal „Schild
   gelernt“. Das gilt für alle Zeppeline, Schiffe und Himmelsschiffe, auch die
@@ -1339,6 +1354,7 @@ BEFEHLE
 /crap hud             Tank-Overlay an/aus
 /crap leistung        Reiter Leistung (welche Addons bremsen)
 /crap pvp             Reiter PvP (Weg zu Rang 14, auch /crap rang)
+/crap titel           Reiter Titel (alle Titel in Forever, nach Herkunft)
 /crap bg [test]       BG-Alarm-Einstellungen (test = Probealarm)
 /crap mini <Zahl>     GScout "Ohne Mini": Grenze für kleine Gilden (Standard 10)
 /crap jäger           Jäger-Übersicht (leveln, start = Erste Schritte, gear = Ausrüstung)

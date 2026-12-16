@@ -47,7 +47,7 @@ n=lua.eval('#CBAS.COCKPIT_ROWS'); rows=lua.eval('(function() local t={} for _,r 
 print("Lage-Zeilen von Modulen:", n, "|", rows); assert n>=5, n
 CMDS.extend(["leistung"])
 tip=lua.eval('(function() local t={} GameTooltip.AddLine=function(_,a) t[#t+1]=tostring(a) end GameTooltip.AddDoubleLine=function(_,a,b) t[#t+1]=tostring(a).."="..tostring(b) end CBAS_OnCompartmentEnter(nil, UIParent) return table.concat(t,"|") end)()')
-assert "Module (13 von 13 an)" in tip, tip
+assert "Module (14 von 14 an)" in tip, tip
 print("Tooltip:", tip[:300])
 lua2=boot(["CBAS_Klassen","CBAS_Jaeger"], "HUNTER")
 print("Jaeger-Skillung (ohne Talente):", lua2.eval('(function() local s=CBAS.Klassen.Spec(true) return s and s.role or "nil" end)()'), "| Krieger-Rollen da:", lua2.eval('CBAS.Klassen.ROLES.tank~=nil'))

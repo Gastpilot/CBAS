@@ -625,7 +625,7 @@ function Suite:Create()
         self:RegisterSettings()
     end
     -- feste Reihenfolge der Fenster (Module melden sich aus eigenen Addons an)
-    local RANK = { home = 1, gscout = 2, geier = 3, raid = 3.5, flipper = 4, mage = 5, warri = 6, mara = 6.5, jaeger = 7, pvp = 8, perf = 9, settings = 99 }
+    local RANK = { home = 1, gscout = 2, geier = 3, raid = 3.5, flipper = 4, mage = 5, warri = 6, mara = 6.5, jaeger = 7, pvp = 8, titel = 8.5, perf = 9, settings = 99 }
     local idx, byId0 = {}, {}
     for i, m in ipairs(self.modules) do idx[m] = i; byId0[m.id] = m end
     local function root(m) local r = m; local n = 0 while r.parent and byId0[r.parent] and n < 5 do r = byId0[r.parent]; n = n + 1 end return r end

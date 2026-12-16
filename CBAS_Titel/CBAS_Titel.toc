@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: |cff33ccffCBAS|r - Titel
+## Notes: Alle Titel in Forever nach Herkunft, mit deinem Stand
+## Notes-deDE: Alle Titel in Forever nach Herkunft, mit deinem Stand
+## Author: Craphunt
+## Version: 2.79.0
+## Category: Craphunt
+## Dependencies: CBAS
+## OptionalDeps: CBAS_Cockpit, CBAS_PvP
+## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
+
+Titel.lua
+TitelUI.lua
