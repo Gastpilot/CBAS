@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.79.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.82.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -834,6 +834,15 @@ LAGE › INIS: BOSSE FÜR LORENHALL-REALS (seit 2.51.0, /crap inis)
   Seit 2.51.2 auch kompakt im Tracker (Heute): eine Zeile "Dungeon-Bosse
   (Reals)" mit geholt/gesamt, darunter die Dungeons mit offenen Reals.
   Klick öffnet Inis.
+  SEIT 2.82.0: Laufzeit je Dungeon. CBAS misst vom Betreten bis zum
+  letzten Boss; Zeit draußen (Reparieren, Geist laufen) zählt nicht, wer
+  binnen 15 Min. wieder reingeht, bleibt im selben Lauf. Reset der Ini
+  erkennt CBAS daran, dass ein schon gelegter Boss wieder fällt. Jede
+  Karte zeigt rechts "Ø 23 Min." (letzte 10 Läufe), drinnen die laufende
+  Zeit. Maus über den Kartenkopf: Ø, Ø nur komplette Läufe, Bestzeit und
+  die letzten Läufe. Läufe nach /reload drin zählen nicht (Start unbekannt).
+  Terrasse des Formers: Die Kristall-Bosse Snowtalon, Cinder, Bolt und
+  Vitrix geben seit dem Blizzard-Hotfix vom 15.12. auch Reals.
 
 MINIMAP-KNÖPFE OHNE GOLDRING (seit 2.36.0)
   CBAS blendet bei allen Addon-Knöpfen am Kartenrand den goldenen Ring aus

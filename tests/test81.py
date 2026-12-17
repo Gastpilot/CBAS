@@ -1,0 +1,49 @@
+# 2.82.0: Lorenhall Reals - Laufzeit je Dungeon + Kristall-Bosse der Terrasse
+exec(open('/tmp/test30.py').read().split('print("Einstellungen:"')[0])
+la.execute('''
+NOW=1000000 time=function() return NOW end
+RESET=NOW+20*3600 GetQuestResetTime=function() local d=RESET-NOW while d<=0 do d=d+86400 end return d end
+UnitLevel=function() return 60 end GetLocale=function() return "deDE" end
+INST=nil IsInInstance=function() return INST ~= nil end
+GetInstanceInfo=function() return "X","party",1,"",5,0,false,INST end
+UnitIsDead=function() return true end
+TGT=nil UnitGUID=function() return TGT end
+UnitName=function(u) if u=="target" then return TNAME end return "Anna","Treoninka" end
+function ENTER(z, login, reload) INST=z FIRE("PLAYER_ENTERING_WORLD", login or false, reload or false) end
+function KILLNPC(npc, name) TGT="Creature-0-1-1-1-"..npc.."-000" TNAME=name FIRE("UNIT_HEALTH","target") end
+''')
+I='CBAS.Inis'
+print("Terrasse Bosse:", la.eval('#%s.byKey.nanaya.d.bosses'%I), la.eval('%s.Value(%s.byKey.cinder)'%(I,I)))
+# Lauf Terrasse: rein, Kristall-Boss (deutscher Name gelernt), Nanaya per Encounter
+print("rein:", run('ENTER(3001)'), la.eval('%s.db().run.zone'%I))
+print("Cinder:", run('NOW=NOW+300 KILLNPC(261974, "Glut")'), la.eval('%s.DoneAt(%s.byKey.cinder) ~= nil'%(I,I)), la.eval('%s.Name(%s.byKey.cinder)'%(I,I)))
+print("nochmal UNIT_HEALTH:", run('NOW=NOW+5 KILLNPC(261974, "Glut")'), la.eval('%s.db().run.kills.cinder.e'%I))
+print("Lage drin:", la.eval('%s.HomeRow().detail'%I))
+# raus zum Reparieren (5 Min., zaehlt nicht), wieder rein
+print("raus/rein:", run('NOW=NOW+60 ENTER(nil) NOW=NOW+300 ENTER(3001)'), la.eval('%s.db().run.out'%I))
+print("Nanaya:", run('NOW=NOW+600 FIRE("ENCOUNTER_END", 3502, "Nanaya", 1, 5, 1)'), la.eval('%s.db().run.kills.nanaya.e'%I))
+print("raus, 20 Min. warten:", run('NOW=NOW+30 ENTER(nil) NOW=NOW+1200 ENTER(nil)'), la.eval('%s.db().run == nil'%I))
+print("gespeichert:", la.eval('#%s.db().times.shaper'%I), la.eval('%s.db().times.shaper[1].s'%I), la.eval('%s.db().times.shaper[1].n'%I))
+# zweiter Lauf: Reset der Instanz -> gleicher Boss nach erneutem Betreten = neuer Lauf
+la.execute('NOW=NOW+86400')
+print("Lauf 2:", run('ENTER(3001) NOW=NOW+400 KILLNPC(261974,"Glut") NOW=NOW+20 ENTER(nil) NOW=NOW+40 ENTER(3001) NOW=NOW+500 KILLNPC(261974,"Glut")'),
+      "alt:", la.eval('%s.db().times.shaper[1].s'%I), "neu laeuft ab:", la.eval('%s.db().run.kills.cinder.e'%I))
+# Komplett (alle 11 Bosse) -> beim Verlassen sofort abgeschlossen
+la.execute('''for i,b in ipairs(CBAS.Inis.byKey.nanaya.d.bosses) do NOW=NOW+60 CBAS.Inis.RunKill(b) end''')
+print("alle Bosse, raus:", run('ENTER(nil)'), la.eval('%s.db().run == nil'%I), la.eval('#%s.db().times.shaper'%I))
+t=la.eval('%s.Times("shaper")'%I)
+print("Times:", t.avg, t.cnt, t.full, t.fullN, t.best, t.n)
+# geteilte Zone Duesterbruch: Ost + West in einem Lauf
+print("DM:", run('NOW=NOW+3600 ENTER(429) NOW=NOW+600 KILLNPC(11492,"Alzzin") NOW=NOW+900 KILLNPC(11486,"Tortheldrin") NOW=NOW+10 ENTER(nil) NOW=NOW+1000 FIRE("PLAYER_LOGIN")'),
+      la.eval('%s.db().times.dme[1].s'%I), la.eval('%s.db().times.dmw[1].s'%I))
+# Reload drin -> zaehlt nicht
+print("Reload:", run('ENTER(229, false, true) NOW=NOW+300 KILLNPC(9568,"Wyrmthalak") NOW=NOW+10 ENTER(nil) NOW=NOW+1000 ENTER(nil)'), la.eval('%s.db().times.lbrs == nil'%I))
+# Ansicht
+print("Ansicht:", run('UIParent._w=1920 UIParent._h=1080 CBAS.Suite:Toggle("inis")'))
+for i in range(1,5):
+    print("  Karte:", la.eval('CBAS.Inis.UI.order[%d].name:GetText()'%i), "|", la.eval('CBAS.Inis.UI.order[%d].avg:GetText()'%i))
+print("Kopf-Tooltip:", run('for _,c in ipairs(CBAS.Inis.UI.order) do c.head:GetScript("OnEnter")(c.head) end'))
+print("Boss-Tooltip:", run('for _,c in ipairs(CBAS.Inis.UI.order) do for _,r in ipairs(c.rows) do if r.b and r.b.k=="vitrix" then r:GetScript("OnEnter")(r) end end end'))
+# (Karten haben ein Feld h = Hoehe -> FIRE des Mocks geht danach nicht mehr; direkt aufrufen)
+print("laeuft-Anzeige:", run('INST=3001 CBAS.Inis.RunEnter(3001) NOW=NOW+125 CBAS.Inis.UI:Refresh()'), la.eval('(function() for _,c in ipairs(CBAS.Inis.UI.order) do if c.e.d.key=="shaper" then return c.avg:GetText() end end end)()'))
+print("Begrenzung:", run('local IN=CBAS.Inis for i=1,40 do IN.db().run=nil IN.RunEnter(109) NOW=NOW+200 IN.RunKill(IN.byKey.avatar) NOW=NOW+5 IN.RunLeave() NOW=NOW+1000 IN.RunCheck() end'), la.eval('#%s.db().times.st'%I))

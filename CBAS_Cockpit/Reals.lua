@@ -16,7 +16,7 @@ local IN = {}
 ns.Inis = IN
 
 IN.CAP = 165
-IN.SOURCE = "Method.gg (Reals je Boss), Encounter-IDs aus DBM"
+IN.SOURCE = "Method.gg (Reals je Boss), Blizzard-Hotfix 15.12. (Kristall-Bosse Terrasse), Encounter-IDs aus DBM"
 
 -- k = Schluessel, en = englisch, de = deutsch (wo bekannt), n = Reals (nil = unbestaetigt), enc = Encounter-IDs, npc = NPC-IDs
 IN.DUNGEONS = {
@@ -97,6 +97,11 @@ IN.DUNGEONS = {
         { k = "direhorn", en = "Direhorn Matriarch", de = "Terrorhornmatriarchin", n = 1, enc = { 3507 } },
         { k = "ravasaur", en = "Izha'Rel and Tor'Rel", de = "Ravasaurusjäger", alt = { "Ravasaur Hunters" }, n = 1, enc = { 3499 } },
         { k = "kingop", en = "King Op", de = "König Op", n = nil, enc = { 3504 } },
+        -- Kristall-Bosse: geben seit dem Hotfix vom 15.12.2026 auch Reals (Menge unbestaetigt -> 1, lernt beim Looten)
+        { k = "snowtalon", en = "Snowtalon", n = 1, npc = { 262297 }, how = "Kristall-Boss: blaue Kristalle am Kontrollpult hinter dem Wasserfall (Tribunal der Zeitalter)" },
+        { k = "cinder", en = "Cinder", n = 1, npc = { 261974 }, how = "Kristall-Boss: 15 rote Kristalle am Kontrollpult südlich vom Pfad des Formers" },
+        { k = "bolt", en = "Bolt", n = 1, npc = { 262081 }, how = "Kristall-Boss: 15 gelbe Kristalle" },
+        { k = "vitrix", en = "Vitrix", n = 1, npc = { 272561 }, how = "Kristall-Boss: 15 grüne Kristalle am Kontrollpult im Vestibül des Nachwuchses" },
         { k = "nanaya", en = "Nanaya", n = 1, enc = { 3502 } },
     } },
     { key = "stratl", name = "Stratholme (lebendig)", zone = 329, bosses = {
@@ -154,6 +159,7 @@ function IN.db()
     t.names = t.names or {}            -- gelernte Bossnamen im Client (Schluessel -> Name)
     t.hide = t.hide                    -- Erledigte ausblenden
     t.reals = t.reals or {}            -- [Boss] = { n, how = "gelernt"/"hand", t } - selbst gesehene/gesetzte Reals
+    t.times = t.times or {}            -- [Dungeon] = { {s Sekunden, t Start, n Bosse, of Bosse gesamt}, ... } neueste zuerst
     return t
 end
 
@@ -300,6 +306,7 @@ function IN.OnEncounter(id, name, ok)
     local b = (id and byEnc[id]) or byName[Low(name)] or (name and IN.LearnedByName(name))
     if not b then return nil end
     if type(name) == "string" and name ~= "" and name ~= b.en then IN.db().names[b.k] = name end
+    IN.RunKill(b)
     IN.Mark(b, "auto")
     return b
 end
@@ -328,6 +335,7 @@ function IN.OnTargetDead()
     -- Name im Client merken (z. B. deutscher Bossname)
     local nm = S(UnitName("target"))
     if type(nm) == "string" and nm ~= "" and nm ~= b.en and not b.enc then IN.db().names[b.k] = nm end
+    IN.RunKill(b)
     IN.Mark(b, "auto")
     return b
 end
@@ -399,6 +407,146 @@ function IN.Dur(s)
     return math.floor(s / 60) .. " Min."
 end
 
+-- 23:05 bzw. 1:02:05
+function IN.Clock(s)
+    s = math.max(0, math.floor(s or 0))
+    if s >= 3600 then return string.format("%d:%02d:%02d", math.floor(s / 3600), math.floor(s % 3600 / 60), s % 60) end
+    return string.format("%d:%02d", math.floor(s / 60), s % 60)
+end
+
+---------------------------------------------------------------------------
+-- Laufzeiten je Dungeon (2.82.0, Spielerwunsch): Betreten bis zum letzten Boss-Kill.
+-- Zeit draussen (Reparieren, Geist laufen) zaehlt nicht. Wer innerhalb von 15 Min. wieder
+-- reingeht, bleibt im selben Lauf. Faellt ein Boss, der in diesem Lauf schon vor dem
+-- letzten Betreten lag, ist es eine neue Instanz (Reset) -> neuer Lauf ab diesem Betreten.
+-- Geteilte Zonen (Duesterbruch, Schwarzfelsspitze, Strat): die Zeit wird nach den
+-- gelegten Bossen auf die Fluegel verteilt. Ein Lauf nach /reload oder Login drin zaehlt nicht
+-- (Start unbekannt). Gespeichert: 30 Laeufe je Dungeon, accountweit.
+---------------------------------------------------------------------------
+IN.RUN_GAP = 15 * 60
+IN.RUN_MAX = 30
+IN.RUN_AVG = 10                -- Durchschnitt ueber die letzten 10 Laeufe
+local zoneSet = {}
+for _, d in ipairs(IN.DUNGEONS) do zoneSet[d.zone] = true end
+
+function IN.RunEnter(here, late)
+    local t = IN.db()
+    local r, now = t.run, time()
+    if r and r.zone == here and (not r.left or now - r.left <= IN.RUN_GAP) then
+        if r.left then r.out = (r.out or 0) + (now - r.left); r.left = nil end
+        r.entered = now
+        return r
+    end
+    if r then IN.RunFinish() end
+    if here and zoneSet[here] then
+        t.run = { zone = here, start = now, entered = now, out = 0, kills = {}, late = late and true or nil }
+    end
+    return t.run
+end
+
+function IN.RunLeave()
+    local r = IN.db().run
+    if not r or r.left then return end
+    r.left = time()
+    -- alle Bosse der betroffenen Dungeons gelegt -> gleich abschliessen
+    local per = {}
+    for k in pairs(r.kills or {}) do
+        local b = byKey[k]
+        if b then per[b.d.key] = (per[b.d.key] or 0) + 1 end
+    end
+    local any, full = false, true
+    for dk, n in pairs(per) do
+        any = true
+        for _, d in ipairs(IN.DUNGEONS) do if d.key == dk and n < #d.bosses then full = false end end
+    end
+    if any and full then IN.RunFinish() end
+end
+
+function IN.RunKill(b)
+    local t = IN.db()
+    local r = t.run
+    if not r or r.left or not b or b.d.zone ~= r.zone then return end
+    r.kills = r.kills or {}
+    local old = r.kills[b.k]
+    if old then
+        if (old.at or 0) >= (r.entered or 0) then return end   -- derselbe Kill (UNIT_HEALTH feuert oft)
+        -- schon vor dem letzten Betreten gelegt: neue Instanz
+        local entered = r.entered            -- echtes Betreten (sonst gaebe es keinen alten Kill davor)
+        r.left = r.left or time()
+        IN.RunFinish()
+        t.run = { zone = b.d.zone, start = entered, entered = entered, out = 0, kills = {} }
+        r = t.run
+    end
+    local now = time()
+    r.kills[b.k] = { e = now - r.start - (r.out or 0), at = now }
+end
+
+function IN.RunFinish()
+    local t = IN.db()
+    local r = t.run
+    t.run = nil
+    if not r or r.late then return nil end
+    local per = {}
+    for k, e in pairs(r.kills or {}) do
+        local b = byKey[k]
+        local el = type(e) == "table" and e.e
+        if b and type(el) == "number" then
+            local p = per[b.d.key] or { d = b.d, n = 0, last = 0 }
+            p.n = p.n + 1
+            if el > p.last then p.last = el end
+            per[b.d.key] = p
+        end
+    end
+    local segs = {}
+    for _, p in pairs(per) do segs[#segs + 1] = p end
+    table.sort(segs, function(a, b) return a.last < b.last end)
+    local from, saved = 0, {}
+    for _, p in ipairs(segs) do
+        local dur = p.last - from
+        from = p.last
+        if dur >= 60 then
+            local l = t.times[p.d.key] or {}
+            t.times[p.d.key] = l
+            table.insert(l, 1, { s = dur, t = r.start, n = p.n, of = #p.d.bosses })
+            while #l > IN.RUN_MAX do table.remove(l) end
+            saved[#saved + 1] = p.d.key
+        end
+    end
+    if #saved > 0 then IN.Changed() end
+    return saved
+end
+
+-- alter Lauf (draussen > 15 Min. oder > 6 Std. alt) -> abschliessen
+function IN.RunCheck()
+    local r = IN.db().run
+    if not r then return end
+    local now = time()
+    if (r.left and now - r.left > IN.RUN_GAP) or now - (r.start or now) > 6 * 3600 then IN.RunFinish() end
+end
+
+-- laufende Zeit im aktuellen Lauf (nil, wenn keiner laeuft)
+function IN.RunNow(here)
+    local r = IN.db().run
+    if not r or r.left or r.late or (here and r.zone ~= here) then return nil end
+    return time() - r.start - (r.out or 0)
+end
+
+-- Kennzahlen je Dungeon: avg (letzte 10), full (Ø nur komplette), best, n, list
+function IN.Times(key)
+    local l = IN.db().times[key]
+    if not l or #l == 0 then return nil end
+    local sum, cnt, fs, fc, best = 0, 0, 0, 0, nil
+    for i, e in ipairs(l) do
+        if i <= IN.RUN_AVG then sum, cnt = sum + e.s, cnt + 1 end
+        if e.of and e.n >= e.of then
+            if fc < IN.RUN_AVG then fs, fc = fs + e.s, fc + 1 end
+            if not best or e.s < best then best = e.s end
+        end
+    end
+    return { avg = cnt > 0 and sum / cnt or nil, cnt = cnt, full = fc > 0 and fs / fc or nil, fullN = fc,
+        best = best, n = #l, list = l }
+end
+
 function IN.HomeRow()
     if not ns.db then return nil end
     local lvl = UnitLevel and S(UnitLevel("player"))
@@ -425,6 +573,15 @@ function IN.HomeRow()
             r.prio, r.state = 70, "info"
             r.title = "Hier noch " .. #open .. (#open == 1 and " Boss" or " Bosse") .. " mit Reals offen"
             r.detail = table.concat(open, "  ·  ", 1, math.min(6, #open)) .. (#open > 6 and (Hx.dim .. "  …|r") or "")
+            local run = IN.RunNow(here)
+            if run then
+                local avg
+                for _, e in ipairs(s.list) do
+                    local tm = e.d.zone == here and IN.Times(e.d.key)
+                    if tm and tm.avg then avg = tm.avg; break end
+                end
+                r.detail = r.detail .. Hx.dim .. "  ·  Lauf " .. IN.Clock(run) .. (avg and (" (Ø " .. IN.Clock(avg) .. ")") or "") .. "|r"
+            end
             return r
         end
     end
@@ -530,9 +687,53 @@ function UI:Card(i)
     c.sub:SetPoint("TOPLEFT", 12, -24)
     c.sub:SetWidth(CARD_W - 24)
     c.sub:SetJustifyH("LEFT")
+    c.avg = FS(c, "GameFontDisableSmall")
+    c.avg:SetPoint("TOPRIGHT", -10, -24)
+    c.avg:SetJustifyH("RIGHT")
+    -- Kopf: Tooltip mit Laufzeiten
+    c.head = CreateFrame("Frame", nil, c)
+    c.head:SetPoint("TOPLEFT", 0, 0)
+    c.head:SetPoint("TOPRIGHT", 0, 0)
+    c.head:SetHeight(HEAD_H - 4)
+    if c.head.EnableMouse then c.head:EnableMouse(true) end
+    c.head:SetScript("OnEnter", function(h) UI:HeadTip(h, c.e) end)
+    c.head:SetScript("OnLeave", function() GameTooltip_Hide() end)
     c.rows = {}
     self.cards[i] = c
     return c
+end
+
+function UI:HeadTip(owner, e)
+    if not e then return end
+    local C = ns.T.C
+    local d = e.d
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetText(d.name, 1, 1, 1)
+    GameTooltip:AddDoubleLine("Reals heute", e.open .. " offen · " .. (e.total - e.open) .. " geholt", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+    local tm = IN.Times(d.key)
+    if not tm then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Noch keine Laufzeit. CBAS misst vom Betreten bis zum letzten Boss (Zeit draußen zählt nicht).", C.dim[1], C.dim[2], C.dim[3], true)
+    else
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine("Ø Laufzeit", IN.Clock(tm.avg) .. (tm.cnt > 1 and ("  (letzte " .. tm.cnt .. ")") or ""), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        if tm.full then GameTooltip:AddDoubleLine("Ø alle Bosse", IN.Clock(tm.full) .. "  (" .. tm.fullN .. (tm.fullN == 1 and " Lauf" or " Läufe") .. ")", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1) end
+        if tm.best then GameTooltip:AddDoubleLine("Bestzeit alle Bosse", IN.Clock(tm.best), C.dim[1], C.dim[2], C.dim[3], C.ok[1], C.ok[2], C.ok[3]) end
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Letzte Läufe", C.accentHi[1], C.accentHi[2], C.accentHi[3])
+        for i = 1, math.min(6, #tm.list) do
+            local r = tm.list[i]
+            local full = r.of and r.n >= r.of
+            GameTooltip:AddDoubleLine(date("%d.%m. %H:%M", r.t), IN.Clock(r.s) .. "  ·  " .. r.n .. "/" .. (r.of or "?") .. " Bosse",
+                C.dim[1], C.dim[2], C.dim[3], full and C.ok[1] or 1, full and C.ok[2] or 1, full and C.ok[3] or 1)
+        end
+    end
+    local run = IN.RunNow(d.zone)
+    if run and IN.HereZone() == d.zone then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddDoubleLine("Jetzt", "läuft seit " .. IN.Clock(run), C.dim[1], C.dim[2], C.dim[3], C.accent[1], C.accent[2], C.accent[3])
+    end
+    GameTooltip:Show()
 end
 
 function UI:Row(c, j)
@@ -571,6 +772,7 @@ function UI:Row(c, j)
         GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
         GameTooltip:SetText(IN.Name(b), 1, 1, 1)
         if IN.Name(b) ~= b.en then GameTooltip:AddLine(b.en, C.dim[1], C.dim[2], C.dim[3]) end
+        if b.how then GameTooltip:AddLine(b.how, C.dim[1], C.dim[2], C.dim[3], true) end
         local v, how = IN.Value(b)
         local o = IN.db().reals[b.k]
         local src = how == "gelernt" and ("selbst gesehen am " .. date("%d.%m.", o.t)) or (how == "hand" and "von dir gesetzt") or "laut Liste (Method.gg)"
@@ -616,7 +818,7 @@ function UI:Place()
         c:SetWidth(cw)
         for _, r in ipairs(c.rows) do r:SetWidth(cw - 16); r.name:SetWidth(cw - 70) end
         c.name:SetWidth(cw - 90)
-        c.sub:SetWidth(cw - 24)
+        c.sub:SetWidth(cw - 24 - 92)
         c:ClearAllPoints()
         local y = top - colH[best] + (self.scroll or 0)
         c:SetPoint("TOPLEFT", self.panel, "TOPLEFT", 16 + (best - 1) * (cw + GAP), y)
@@ -661,6 +863,11 @@ function UI:Refresh()
         card.name:SetText((e.here == 1 and (Hx.accent .. "› |r") or "") .. e.d.name)
         card.cnt:SetText((fin and Hx.ok or Hx.text) .. e.done .. "/" .. e.n .. "|r")
         card.sub:SetText(fin and (Hx.ok .. "heute alles gelegt|r") or (e.open .. " Reals offen" .. Hx.dim .. " · " .. (e.total - e.open) .. " geholt|r"))
+        card.e = e
+        local tm = IN.Times(e.d.key)
+        local run = e.here == 1 and IN.RunNow(e.d.zone)
+        card.avg:SetText(run and (Hx.accent .. "läuft " .. IN.Clock(run) .. "|r")
+            or (tm and tm.avg and ("Ø " .. IN.Dur(tm.avg)) or ""))
         local sc = e.here == 1 and C.accent or (fin and C.ok or (e.done > 0 and C.warn or C.dim))
         card.stripe:SetVertexColor(sc[1], sc[2], sc[3], 0.9)
         T.Box(card, C.card, e.here == 1 and C.accent or C.line)
@@ -709,7 +916,7 @@ ns.Suite:RegisterModule({
 -- Ereignisse (Kill-Erkennung nur in Instanzen)
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_LOGIN", "ENCOUNTER_END", "BOSS_KILL", "CURRENCY_DISPLAY_UPDATE", "PLAYER_ENTERING_WORLD", "LOOT_OPENED", "LOOT_READY" }) do
+for _, e in ipairs({ "PLAYER_LOGIN", "ENCOUNTER_END", "BOSS_KILL", "CURRENCY_DISPLAY_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "LOOT_OPENED", "LOOT_READY" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_HEALTH", "target") end
@@ -727,6 +934,12 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5) if ns.Off(event) 
         if IN.UI.panel and IN.UI.panel:IsVisible() then IN.UI:Refresh() end
     elseif event == "LOOT_OPENED" or event == "LOOT_READY" then
         if IN.HereZone() then pcall(IN.OnLoot) end
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        -- a1 = Erst-Login, a2 = /reload
+        local here = IN.HereZone()
+        if here then IN.RunEnter(here, S(a1) == true or S(a2) == true) else IN.RunLeave(); IN.RunCheck() end
+    elseif event == "PLAYER_LOGOUT" then
+        IN.RunLeave()
     elseif event == "PLAYER_LOGIN" then
         IN.Cleanup()
     end
@@ -734,6 +947,7 @@ end)
 
 -- alte Chars (60 Tage) und alte Haken (2 Tage) aufraeumen
 function IN.Cleanup()
+    IN.RunCheck()
     local t = IN.db()
     local now = time()
     for k, c in pairs(t.chars) do
