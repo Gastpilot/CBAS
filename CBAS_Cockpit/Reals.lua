@@ -47,7 +47,7 @@ IN.DUNGEONS = {
         { k = "voshgajin", en = "Shadow Hunter Vosh'gajin", n = 1, enc = { 268 }, npc = { 9236 } },
         { k = "voone", en = "War Master Voone", n = 1, enc = { 269 }, npc = { 9237 } },
         { k = "smolderweb", en = "Mother Smolderweb", n = 1, enc = { 270 }, npc = { 10596 } },
-        { k = "urok", en = "Urok Doomhowl", n = 1, enc = { 271 }, npc = { 10584 } },
+        { k = "urok", en = "Urok Doomhowl", n = 1, need = "Kopf + Spieß", how = "Omokks Kopf (von Hochlord Omokk) mit dem Roughshod-Spieß am Tributhaufen von Urok einsetzen. Danach kommen erst Oger-Wellen.", enc = { 271 }, npc = { 10584 } },
         { k = "halycon", en = "Halycon", n = 1, enc = { 274 }, npc = { 10220 } },
         { k = "gizrul", en = "Gizrul the Slavener", n = 1, enc = { 273 }, npc = { 10268 } },
         { k = "wyrmthalak", en = "Overlord Wyrmthalak", n = 3, enc = { 275 }, npc = { 9568 } },
@@ -76,7 +76,7 @@ IN.DUNGEONS = {
         { k = "tortheldrin", en = "Prince Tortheldrin", n = 1, enc = { 361 }, npc = { 11486 } },
     } },
     { key = "scholo", name = "Scholomance", zone = 289, bosses = {
-        { k = "kirtonos", en = "Kirtonos the Herald", n = 1, enc = { 2805, 451 }, npc = { 10506 } },
+        { k = "kirtonos", en = "Kirtonos the Herald", n = 1, need = "Blut", how = "Blut der Unschuldigen im Kohlebecken auf dem Balkon (Kammer der Beschwörung). Das Blut droppt die Blutverwalterin des Kirtonos (und Jandice/Krastinov), sobald du die Quest \"Kirtonos der Herold\" einmal gemacht hast.", enc = { 2805, 451 }, npc = { 10506 } },
         { k = "jandice", en = "Jandice Barov", n = 1, enc = { 2804, 452 }, npc = { 10503 } },
         { k = "rattlegore", en = "Rattlegore", n = 1, enc = { 2811, 453 }, npc = { 11622 } },
         { k = "marduk", en = "Marduk Blackpool", n = 1, enc = { 2809, 454 }, npc = { 10433 } },
@@ -98,10 +98,10 @@ IN.DUNGEONS = {
         { k = "ravasaur", en = "Izha'Rel and Tor'Rel", de = "Ravasaurusjäger", alt = { "Ravasaur Hunters" }, n = 1, enc = { 3499 } },
         { k = "kingop", en = "King Op", de = "König Op", n = nil, enc = { 3504 } },
         -- Kristall-Bosse: geben seit dem Hotfix vom 15.12.2026 auch Reals (Menge unbestaetigt -> 1, lernt beim Looten)
-        { k = "snowtalon", en = "Snowtalon", n = 1, npc = { 262297 }, how = "Kristall-Boss: blaue Kristalle am Kontrollpult hinter dem Wasserfall (Tribunal der Zeitalter)" },
-        { k = "cinder", en = "Cinder", n = 1, npc = { 261974 }, how = "Kristall-Boss: 15 rote Kristalle am Kontrollpult südlich vom Pfad des Formers" },
-        { k = "bolt", en = "Bolt", n = 1, npc = { 262081 }, how = "Kristall-Boss: 15 gelbe Kristalle" },
-        { k = "vitrix", en = "Vitrix", n = 1, npc = { 272561 }, how = "Kristall-Boss: 15 grüne Kristalle am Kontrollpult im Vestibül des Nachwuchses" },
+        { k = "snowtalon", en = "Snowtalon", n = 1, npc = { 262297 }, need = "15x blau", how = "15 blaue Machtkristalle (Un'Goro) am blauen Kontrollpult in der Höhle hinter dem linken Wasserfall, nördlich von Titanosaurus" },
+        { k = "cinder", en = "Cinder", n = 1, npc = { 261974 }, need = "15x rot", how = "15 rote Machtkristalle (Un'Goro) am roten Kontrollpult oben am Bergpfad im Westen (an den Feuerelementaren vorbei)" },
+        { k = "bolt", en = "Bolt", n = 1, npc = { 262081 }, need = "15x gelb", how = "15 gelbe Machtkristalle (Un'Goro) am gelben Kontrollpult direkt hinter Giftkamm, in den Teergruben" },
+        { k = "vitrix", en = "Vitrix", n = 1, npc = { 272561 }, need = "15x grün", how = "15 grüne Machtkristalle (Un'Goro) am grünen Kontrollpult in der Höhle hinter dem Bergtor bei den Raptoren Izha'Rel und Tor'Rel (Norden)" },
         { k = "nanaya", en = "Nanaya", n = 1, enc = { 3502 } },
     } },
     { key = "stratl", name = "Stratholme (lebendig)", zone = 329, bosses = {
@@ -109,7 +109,7 @@ IN.DUNGEONS = {
         { k = "timmy", en = "Timmy the Cruel", n = 1, enc = { 474 }, npc = { 10808 } },
         { k = "malor", en = "Malor the Zealous", alt = { "Commander Malor" }, n = 1, enc = { 476 }, npc = { 11032 } },
         { k = "malown", en = "Postmaster Malown", n = 1, enc = { 1885 }, npc = { 11143 } },
-        { k = "ezra", en = "Ezra Grimm", n = 1 },
+        { k = "ezra", en = "Ezra Grimm", n = 1, need = "Tabak", how = "Premium Grimm Tobacco: damit erscheint Ezra Grimm (seit Hotfix 9.12. zuverlässig)." },
         { k = "willey", en = "Cannon Master Willey", n = 1, enc = { 475 }, npc = { 10997 } },
         { k = "galford", en = "Archivist Galford", n = 1, enc = { 477 }, npc = { 10811 } },
         { k = "balnazzar", en = "Balnazzar", n = 1, enc = { 478 }, npc = { 10813, 10812 } },
@@ -772,7 +772,7 @@ function UI:Row(c, j)
         GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
         GameTooltip:SetText(IN.Name(b), 1, 1, 1)
         if IN.Name(b) ~= b.en then GameTooltip:AddLine(b.en, C.dim[1], C.dim[2], C.dim[3]) end
-        if b.how then GameTooltip:AddLine(b.how, C.dim[1], C.dim[2], C.dim[3], true) end
+        if b.how then GameTooltip:AddLine("Zum Beschwören: " .. b.how, C.warn[1], C.warn[2], C.warn[3], true) end
         local v, how = IN.Value(b)
         local o = IN.db().reals[b.k]
         local src = how == "gelernt" and ("selbst gesehen am " .. date("%d.%m.", o.t)) or (how == "hand" and "von dir gesetzt") or "laut Liste (Method.gg)"
@@ -885,7 +885,8 @@ function UI:Refresh()
                 else
                     r.ic:SetTexture(T.WHITE)
                     r.ic:SetVertexColor(1, 1, 1, 0.18)
-                    r.name:SetText(IN.Name(b))
+                    -- braucht etwas zum Beschwoeren (Spielerwunsch 2.82.1): kurz hinter den Namen
+                    r.name:SetText(IN.Name(b) .. (b.need and (Hx.warn .. "  · " .. b.need .. "|r") or ""))
                 end
                 r.ic:SetSize(done and 12 or 6, done and 12 or 6)
                 local bn, how = IN.Value(b)

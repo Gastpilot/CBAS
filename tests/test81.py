@@ -47,3 +47,8 @@ print("Boss-Tooltip:", run('for _,c in ipairs(CBAS.Inis.UI.order) do for _,r in 
 # (Karten haben ein Feld h = Hoehe -> FIRE des Mocks geht danach nicht mehr; direkt aufrufen)
 print("laeuft-Anzeige:", run('INST=3001 CBAS.Inis.RunEnter(3001) NOW=NOW+125 CBAS.Inis.UI:Refresh()'), la.eval('(function() for _,c in ipairs(CBAS.Inis.UI.order) do if c.e.d.key=="shaper" then return c.avg:GetText() end end end)()'))
 print("Begrenzung:", run('local IN=CBAS.Inis for i=1,40 do IN.db().run=nil IN.RunEnter(109) NOW=NOW+200 IN.RunKill(IN.byKey.avatar) NOW=NOW+5 IN.RunLeave() NOW=NOW+1000 IN.RunCheck() end'), la.eval('#%s.db().times.st'%I))
+# 2.82.1: Beschwoer-Hinweis hinter dem Boss
+print("need:", la.eval('CBAS.Inis.byKey.bolt.need'), la.eval('CBAS.Inis.byKey.kirtonos.need'), la.eval('CBAS.Inis.byKey.urok.need'))
+print("Zeile:", run('CBAS.Inis.db().hide=nil for _,c in ipairs(CBAS.Inis.char and {} or {}) do end CBAS.Inis.Char().k={} CBAS.Inis.UI:Refresh()'),
+      la.eval('(function() for _,c in ipairs(CBAS.Inis.UI.order) do for _,r in ipairs(c.rows) do if r.b and r.b.k=="bolt" and r:IsShown() then return r.name:GetText() end end end end)()'))
+print("Tooltip Kirtonos:", run('for _,c in ipairs(CBAS.Inis.UI.order) do for _,r in ipairs(c.rows) do if r.b and r.b.k=="kirtonos" then r:GetScript("OnEnter")(r) end end end'))
