@@ -94,3 +94,26 @@ for r in ["tank","dd"]:
 print("  Rollen:", [la.eval('CBAS.Inis.TimeRoles("st")[%d]'%i) for i in range(1,4)])
 print("Tooltip:", run('CBAS.Inis.UI:Refresh() for _,c in ipairs(CBAS.Inis.UI.order) do c.head:GetScript("OnEnter")(c.head) end'))
 print("Ø-Zeile:", la.eval('(function() for _,c in ipairs(CBAS.Inis.UI.order) do if c.e.d.key=="st" then return c.avg:GetText() end end end)()'))
+# 2.82.6: Gold je Lauf
+la.execute('''
+MONEY=1000000 GetMoney=function() return MONEY end
+GetItemInfo=function(x) return "Item",x,2,60,60,"","",1,"",0,5000 end
+''')
+print("Parse:", la.eval('select(3, CBAS.Inis.ParseSelfLoot("Ihr erhaltet Beute: |cnIQ2:|Hitem:12345::::|h[Ding]|h|rx3."))'),
+      la.eval('CBAS.Inis.ParseSelfLoot("Turok erhält Beute: |cnIQ2:|Hitem:12345::::|h[Ding]|h|r.") == nil'))
+la.execute('''local IN=CBAS.Inis
+ROLE="fury" IN.db().run=nil INST=109 IN.RunEnter(109)
+NOW=NOW+30 MONEY=MONEY+25000 IN.OnMoney()
+IN.OnLootMsg("Ihr erhaltet Beute: |cnIQ2:|Hitem:12345::::|h[Ding]|h|rx2.")
+IN.moneyBusy=true NOW=NOW+5 MONEY=MONEY+999999 IN.OnMoney() IN.moneyBusy=false
+NOW=NOW+5 MONEY=MONEY-5000 IN.OnMoney()
+for _,b in ipairs(IN.byKey.avatar.d.bosses) do NOW=NOW+50 IN.RunKill(b) end
+NOW=NOW+10 MONEY=MONEY+15000 IN.OnMoney()
+IN.OnLootMsg("Ihr erhaltet Beute: |cnIQ4:|Hitem:777::::|h[Episch]|h|r.")
+NOW=NOW+5 IN.RunLeave()''')
+e=la.eval('CBAS.Inis.db().times.st[1]')
+print("Lauf: gm", e.gm, "gv", e.gv, "gb", e.gb, "items", la.eval('#CBAS.Inis.db().times.st[1].items'))
+g=la.eval('CBAS.Inis.Times("st").gold')
+print("Gold: n", g.n, "avg", g.avg, "perHour", g.perHour, "Text", la.eval('CBAS.Inis.Gold(CBAS.Inis.Times("st").gold.avg)'))
+print("Anzeige:", run('CBAS.Inis.UI:Refresh() for _,c in ipairs(CBAS.Inis.UI.order) do c.head:GetScript("OnEnter")(c.head) end'),
+      la.eval('(function() for _,c in ipairs(CBAS.Inis.UI.order) do if c.e.d.key=="st" then return c.gold:GetText() end end end)()'))

@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.82.5 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.82.6 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -863,6 +863,12 @@ LAGE › INIS: BOSSE FÜR LORENHALL-REALS (seit 2.51.0, /crap inis)
   · DD Ø 18 Min.". Maus drauf: je Rolle Ø, Bestzeit und das Team der
   Bestzeit (Namen in Klassenfarbe mit Rolle). Läufe von vor 2.82.5 haben
   keine Rolle und kein Team ("Ältere Läufe").
+  SEIT 2.82.6: Gold je Lauf. CBAS zählt im Lauf dein gelootetes Geld
+  (nicht am Händler, Briefkasten oder im Handel; Reparaturen zählen nicht
+  mit) und deine eigene Beute ("Ihr erhaltet Beute"). Wert = höherer von
+  Händler- und AH-Preis (Marktwert minus 5 % Gebühr, nur handelbare
+  Sachen). Links: "Gold Ø 45g pro Lauf · 120g/Std."; Maus drauf: Münzen,
+  nur Händlerwert, bester Lauf, wertvollste Drops, Gold/Std. je Rolle.
 
 MINIMAP-KNÖPFE OHNE GOLDRING (seit 2.36.0)
   CBAS blendet bei allen Addon-Knöpfen am Kartenrand den goldenen Ring aus

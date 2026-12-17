@@ -436,11 +436,12 @@ function IN.RunEnter(here, late)
     if r and r.zone == here and (not r.left or now - r.left <= IN.RUN_GAP) then
         if r.left then r.out = (r.out or 0) + (now - r.left); r.left = nil end
         r.entered = now
+        r.mlast = IN.MoneyNow()
         return r
     end
     if r then IN.RunFinish() end
     if here and zoneSet[here] then
-        t.run = { zone = here, start = now, entered = now, out = 0, kills = {}, late = late and true or nil }
+        t.run = { zone = here, start = now, entered = now, out = 0, kills = {}, late = late and true or nil, mlast = IN.MoneyNow(), loot = {} }
     end
     return t.run
 end
@@ -461,6 +462,113 @@ function IN.RunLeave()
         for _, d in ipairs(IN.DUNGEONS) do if d.key == dk and n < #d.bosses then full = false end end
     end
     if any and full then IN.RunFinish() end
+end
+
+-- Gold je Lauf (2.82.6, Spielerwunsch): Geld (PLAYER_MONEY-Zuwachs, nicht am Händler/Briefkasten/Handel)
+-- + eigene Beute (CHAT_MSG_LOOT "Ihr erhaltet Beute"), bewertet beim Abschluss: Händlerpreis und bester Preis
+-- (AH-Marktwert minus Gebühr, falls handelbar und Flipper/Auctionator/TSM da sind; sonst Händler).
+IN.moneyBusy = false
+function IN.MoneyNow() return GetMoney and tonumber(S(GetMoney())) or nil end
+
+local function ActiveRun()
+    local r = IN.db().run
+    if not r or r.left or r.late then return nil end
+    return r
+end
+
+local function AddLoot(r, e)
+    r.loot = r.loot or {}
+    if #r.loot >= 400 then return end
+    e.e = time() - r.start - (r.out or 0)
+    r.loot[#r.loot + 1] = e
+end
+
+function IN.OnMoney()
+    local r = ActiveRun()
+    local m = IN.MoneyNow()
+    if not r or not m then return end
+    local d = m - (r.mlast or m)
+    r.mlast = m
+    if d > 0 and not IN.moneyBusy then AddLoot(r, { m = d }) end
+end
+
+local selfPrefix
+local function SelfPrefixes()
+    if selfPrefix then return selfPrefix end
+    selfPrefix = {}
+    for _, g in ipairs({ "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_SELF" }) do
+        local f = _G[g]
+        local pre = type(f) == "string" and f:match("^(.-)%%")
+        if pre and pre ~= "" then selfPrefix[#selfPrefix + 1] = pre end
+    end
+    selfPrefix[#selfPrefix + 1] = "Ihr erhaltet Beute: "
+    selfPrefix[#selfPrefix + 1] = "You receive loot: "
+    return selfPrefix
+end
+
+-- liefert link, id, Anzahl fuer eigene Beute-Zeilen, sonst nil
+function IN.ParseSelfLoot(msg)
+    msg = S(msg)
+    if type(msg) ~= "string" then return nil end
+    local mine = false
+    for _, pre in ipairs(SelfPrefixes()) do
+        if msg:sub(1, #pre) == pre then mine = true; break end
+    end
+    if not mine then return nil end
+    local link = msg:match("(|c[^|]*|Hitem:.-|h|r)") or msg:match("(|Hitem:.-|h)")
+    local id = link and tonumber(link:match("item:(%d+)"))
+    if not id then return nil end
+    local n = tonumber(msg:match("|rx(%d+)") or msg:match("|r%s*x(%d+)") or msg:match("[x×](%d+)%.?%s*$")) or 1
+    return link, id, n
+end
+
+function IN.OnLootMsg(msg)
+    local r = ActiveRun()
+    if not r then return end
+    local link, id, n = IN.ParseSelfLoot(msg)
+    if link then AddLoot(r, { l = link, id = id, n = n }) end
+end
+
+-- Stueckwert: Kisten-Modul (Haendler/AH) wenn da, sonst Haendlerpreis aus GetItemInfo
+function IN.ItemValue(id, link)
+    local K = ns.Kisten
+    if K and K.ItemValue then
+        local ok, v = pcall(K.ItemValue, id, link)
+        if ok and type(v) == "table" then return v.vendor or 0, v.best or v.vendor or 0 end
+    end
+    local ok, sell = pcall(function() return select(11, GetItemInfo(link or id)) end)
+    sell = ok and tonumber(S(sell)) or 0
+    return sell, sell
+end
+
+function IN.Gold(c)
+    local F = ns.Flip
+    if F and F.Money then return F.Money(c, true) end
+    if not c or c <= 0 then return "-" end
+    local g = math.floor(c / 10000)
+    if g > 0 then return "|cffffd700" .. g .. "g|r" end
+    return "|cffc7c7cf" .. math.floor(c / 100) .. "s|r"
+end
+
+-- Beute-Eintraege eines Zeitfensters zusammenfassen
+local function SumLoot(loot, from, to)
+    local gm, gv, gb, items = 0, 0, 0, {}
+    local byId = {}
+    for _, e in ipairs(loot or {}) do
+        if (e.e or 0) > from and (e.e or 0) <= to then
+            if e.m then gm = gm + e.m
+            elseif e.id then
+                local v, b = IN.ItemValue(e.id, e.l)
+                gv, gb = gv + v * e.n, gb + b * e.n
+                local it = byId[e.id]
+                if not it then it = { l = e.l, id = e.id, n = 0, b = b }; byId[e.id] = it; items[#items + 1] = it end
+                it.n = it.n + e.n
+            end
+        end
+    end
+    table.sort(items, function(a, b) return (a.b or 0) * a.n > (b.b or 0) * b.n end)
+    while #items > 8 do table.remove(items) end
+    return gm, gv, gb, items
 end
 
 -- Rolle (2.82.5, Spielerwunsch: Tank- und DD-Laeufe trennen): Skillung (CBAS_Klassen) > Gruppenrolle > DD
@@ -511,7 +619,7 @@ function IN.RunKill(b)
         local entered = r.entered            -- echtes Betreten (sonst gaebe es keinen alten Kill davor)
         r.left = r.left or time()
         IN.RunFinish()
-        t.run = { zone = b.d.zone, start = entered, entered = entered, out = 0, kills = {} }
+        t.run = { zone = b.d.zone, start = entered, entered = entered, out = 0, kills = {}, mlast = IN.MoneyNow(), loot = {} }
         r = t.run
     end
     local now = time()
@@ -540,13 +648,20 @@ function IN.RunFinish()
     for _, p in pairs(per) do segs[#segs + 1] = p end
     table.sort(segs, function(a, b) return a.last < b.last end)
     local from, saved = 0, {}
-    for _, p in ipairs(segs) do
+    local lootFrom = -1
+    for k, p in ipairs(segs) do
         local dur = p.last - from
         from = p.last
+        -- Beute: bis 60 s nach dem letzten Boss dieses Fluegels, beim letzten Fluegel alles danach
+        local lootTo = (k < #segs) and (p.last + 60) or math.huge
+        local gm, gv, gb, items
+        if r.loot then gm, gv, gb, items = SumLoot(r.loot, lootFrom, lootTo) end   -- Lauf von vor 2.82.6: kein Gold
+        lootFrom = lootTo
         if dur >= 60 then
             local l = t.times[p.d.key] or {}
             t.times[p.d.key] = l
-            table.insert(l, 1, { s = dur, t = r.start, n = p.n, of = #p.d.bosses, role = r.role, team = r.team })
+            table.insert(l, 1, { s = dur, t = r.start, n = p.n, of = #p.d.bosses, role = r.role, team = r.team,
+                gm = gm, gv = gv, gb = gb, items = items })
             while #l > IN.RUN_MAX do table.remove(l) end
             saved[#saved + 1] = p.d.key
         end
@@ -590,8 +705,29 @@ function IN.Times(key, role)
         end
         if not anyE or e.s < anyE.s then anyE = e end
     end
+    -- Gold: nur Laeufe mit Gold-Daten (ab 2.82.6), letzte 10
+    local gN, gSum, gVend, gMon, gSec, gBestE = 0, 0, 0, 0, 0, nil
+    local drops = {}
+    for _, e in ipairs(l) do
+        if e.gm and gN < IN.RUN_AVG then
+            gN = gN + 1
+            local tot = e.gm + (e.gb or 0)
+            gSum, gVend, gMon, gSec = gSum + tot, gVend + e.gm + (e.gv or 0), gMon + e.gm, gSec + e.s
+            if not gBestE or tot > gBestE.gm + (gBestE.gb or 0) then gBestE = e end
+            for _, it in ipairs(e.items or {}) do
+                local d = drops[it.id]
+                if not d then d = { l = it.l, n = 0, v = 0, runs = 0 }; drops[it.id] = d end
+                d.n, d.v, d.runs = d.n + it.n, d.v + (it.b or 0) * it.n, d.runs + 1
+            end
+        end
+    end
+    local top = {}
+    for _, d in pairs(drops) do top[#top + 1] = d end
+    table.sort(top, function(a, b) return a.v > b.v end)
+    local gold = gN > 0 and { n = gN, avg = gSum / gN, avgVendor = gVend / gN, avgMoney = gMon / gN,
+        perHour = gSec > 0 and gSum / gSec * 3600 or nil, bestE = gBestE, top = top } or nil
     return { avg = cnt > 0 and sum / cnt or nil, cnt = cnt, full = fc > 0 and fs / fc or nil, fullN = fc,
-        best = bestE and bestE.s or nil, bestE = bestE, fastE = anyE, n = #l, list = l }
+        best = bestE and bestE.s or nil, bestE = bestE, fastE = anyE, n = #l, list = l, gold = gold }
 end
 
 -- Rollen, fuer die es Laeufe gibt (Reihenfolge Tank, DD, Heiler, dann alte ohne Rolle)
@@ -669,7 +805,7 @@ IN.UI = UI
 -- feste Spalten in den Boss-Zeilen, Zebra-Streifen, fertige Dungeons klein ans Ende.
 local CARD_W, GAP, HEAD_H, ROW_H, N_W = 268, 10, 52, 17, 34
 -- 2.82.4 (Spielerwunsch): jede Instanz eine breite Zeile, links die Instanz, rechts ihre Bosse
-local LEFT_W, LEFT_H, BOSS_COL_MIN = 250, 66, 250
+local LEFT_W, LEFT_H, BOSS_COL_MIN = 250, 80, 250
 local HERO_H = 62
 local TOP = -38 - HERO_H - 12             -- erste Kartenzeile
 
@@ -808,6 +944,9 @@ function UI:Card(i)
     c.avg = FS(c, "GameFontDisableSmall")
     c.avg:SetPoint("TOPLEFT", 12, -50)
     c.avg:SetJustifyH("LEFT")
+    c.gold = FS(c, "GameFontDisableSmall")
+    c.gold:SetPoint("TOPLEFT", 12, -64)
+    c.gold:SetJustifyH("LEFT")
     -- Trennlinie zwischen den Spalten
     c.sep = c:CreateTexture(nil, "ARTWORK")
     c.sep:SetTexture(T.WHITE)
@@ -874,15 +1013,33 @@ function UI:HeadTip(owner, e)
             local team = UI.TeamText(be)
             GameTooltip:AddLine("Team: " .. (team or "|cff8f949fnicht gespeichert (Lauf vor 2.82.5)|r"), 1, 1, 1, true)
         end
+        if tm.gold and tm.gold.perHour then
+            GameTooltip:AddDoubleLine("Gold pro Stunde", IN.Gold(tm.gold.perHour), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        end
     end
     local all = IN.Times(d.key)
+    local g = all and all.gold
+    if g then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine("Gold (letzte " .. g.n .. (g.n == 1 and " Lauf" or " Läufe") .. ", nur deine Beute)", C.accentHi[1], C.accentHi[2], C.accentHi[3])
+        GameTooltip:AddDoubleLine("Ø pro Lauf", IN.Gold(g.avg), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        GameTooltip:AddDoubleLine("  davon Münzen", IN.Gold(g.avgMoney), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        GameTooltip:AddDoubleLine("  nur Händlerpreis", IN.Gold(g.avgVendor), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        if g.perHour then GameTooltip:AddDoubleLine("Ø pro Stunde", IN.Gold(g.perHour), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1) end
+        if g.bestE then GameTooltip:AddDoubleLine("Bester Lauf", IN.Gold(g.bestE.gm + (g.bestE.gb or 0)) .. "  ·  " .. date("%d.%m.", g.bestE.t), C.dim[1], C.dim[2], C.dim[3], C.ok[1], C.ok[2], C.ok[3]) end
+        for i = 1, math.min(4, #g.top) do
+            local it = g.top[i]
+            GameTooltip:AddDoubleLine("  " .. (it.l or "?") .. (it.n > 1 and (" x" .. it.n) or ""), IN.Gold(it.v), 1, 1, 1, 1, 1, 1)
+        end
+        GameTooltip:AddLine("Wert = höherer von Händler- und AH-Preis (minus 5 % Gebühr, nur handelbare Sachen).", C.dim[1], C.dim[2], C.dim[3], true)
+    end
     if all then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("Letzte Läufe", C.accentHi[1], C.accentHi[2], C.accentHi[3])
         for i = 1, math.min(6, #all.list) do
             local r = all.list[i]
             local full = r.of and r.n >= r.of
-            GameTooltip:AddDoubleLine(date("%d.%m. %H:%M", r.t) .. (r.role and ("  " .. IN.ROLES[r.role]) or ""), IN.Clock(r.s) .. "  ·  " .. r.n .. "/" .. (r.of or "?") .. " Bosse",
+            GameTooltip:AddDoubleLine(date("%d.%m. %H:%M", r.t) .. (r.role and ("  " .. IN.ROLES[r.role]) or ""), IN.Clock(r.s) .. "  ·  " .. r.n .. "/" .. (r.of or "?") .. " Bosse" .. (r.gm and ("  ·  " .. IN.Gold(r.gm + (r.gb or 0))) or ""),
                 C.dim[1], C.dim[2], C.dim[3], full and C.ok[1] or 1, full and C.ok[2] or 1, full and C.ok[3] or 1)
         end
     end
@@ -1003,7 +1160,7 @@ function UI:Place()
             FitRow(r, colW - 8)
             r.zebra:SetVertexColor(1, 1, 1, (row % 2 == 1) and 0.03 or 0)
         end
-        c.h = n > 0 and math.max(LEFT_H, 16 + per * ROW_H) or 50
+        c.h = n > 0 and math.max(LEFT_H, 16 + per * ROW_H) or ((c.gold:GetText() or "") ~= "" and 58 or 50)
         c:SetHeight(c.h)
         c:ClearAllPoints()
         local y = TOP - y0 + (self.scroll or 0)
@@ -1087,6 +1244,11 @@ function UI:Refresh()
             or (#parts > 0 and table.concat(parts, Hx.dim .. "  ·  |r") or (Hx.dim .. "noch keine Laufzeit|r")))
         card.avg:ClearAllPoints()
         if fin then card.avg:SetPoint("TOPLEFT", LEFT_W + 14, -28) else card.avg:SetPoint("TOPLEFT", 12, -50) end
+        local ga = IN.Times(e.d.key)
+        ga = ga and ga.gold
+        card.gold:SetText(ga and (Hx.dim .. "Gold Ø |r" .. IN.Gold(ga.avg) .. Hx.dim .. " pro Lauf" .. (ga.perHour and ("  ·  |r" .. IN.Gold(ga.perHour) .. Hx.dim .. "/Std.") or "") .. "|r") or "")
+        card.gold:ClearAllPoints()
+        if fin then card.gold:SetPoint("TOPLEFT", LEFT_W + 14, -42) else card.gold:SetPoint("TOPLEFT", 12, -64) end
         local sc = e.here == 1 and C.accent or (fin and C.ok or (e.done > 0 and C.warn or C.dim))
         card.stripe:SetVertexColor(sc[1], sc[2], sc[3], 0.9)
         T.Box(card, fin and { 1, 1, 1, 0.02 } or C.card, e.here == 1 and C.accent or C.line)
@@ -1139,7 +1301,8 @@ ns.Suite:RegisterModule({
 -- Ereignisse (Kill-Erkennung nur in Instanzen)
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_LOGIN", "ENCOUNTER_END", "BOSS_KILL", "CURRENCY_DISPLAY_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "LOOT_OPENED", "LOOT_READY" }) do
+for _, e in ipairs({ "PLAYER_LOGIN", "ENCOUNTER_END", "BOSS_KILL", "CURRENCY_DISPLAY_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "LOOT_OPENED", "LOOT_READY",
+    "PLAYER_MONEY", "CHAT_MSG_LOOT", "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "TRADE_SHOW", "TRADE_CLOSED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_HEALTH", "target") end
@@ -1161,6 +1324,16 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5) if ns.Off(event) 
         -- a1 = Erst-Login, a2 = /reload
         local here = IN.HereZone()
         if here then IN.RunEnter(here, S(a1) == true or S(a2) == true) else IN.RunLeave(); IN.RunCheck() end
+    elseif event == "PLAYER_MONEY" then
+        if IN.db().run then IN.OnMoney() end
+    elseif event == "CHAT_MSG_LOOT" then
+        if IN.db().run then IN.OnLootMsg(a1) end
+    elseif event == "MERCHANT_SHOW" or event == "MAIL_SHOW" or event == "TRADE_SHOW" then
+        IN.moneyBusy = true
+    elseif event == "MERCHANT_CLOSED" or event == "MAIL_CLOSED" or event == "TRADE_CLOSED" then
+        IN.moneyBusy = false
+        local r = IN.db().run
+        if r then r.mlast = IN.MoneyNow() end
     elseif event == "PLAYER_LOGOUT" then
         IN.RunLeave()
     elseif event == "PLAYER_LOGIN" then
