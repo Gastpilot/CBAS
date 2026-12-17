@@ -54,3 +54,10 @@ print("Zeile:", run('CBAS.Inis.db().hide=nil for _,c in ipairs(CBAS.Inis.char an
 print("Tooltip Kirtonos:", run('for _,c in ipairs(CBAS.Inis.UI.order) do for _,r in ipairs(c.rows) do if r.b and r.b.k=="kirtonos" then r:GetScript("OnEnter")(r) end end end'))
 # 2.82.2: Strat-Hinweise, Hammerschmied
 print("Strat:", la.eval('CBAS.Inis.byKey.ezra.need'), la.eval('CBAS.Inis.byKey.malown.need'), la.eval('CBAS.Inis.byKey.hammersmith.need'), la.eval('CBAS.Inis.Value(CBAS.Inis.byKey.hammersmith)'))
+# 2.82.3: Layout - Kacheln, fertige Dungeons klein am Ende, Beschwoer-Spalte
+print("fertig:", run('local IN=CBAS.Inis for _,b in ipairs(IN.byKey.gandling.d.bosses) do IN.Mark(b,"hand") end IN.UI:Refresh()'))
+la.execute('_O=CBAS.Inis.UI.order')
+n=int(la.eval('#_O'))
+print("  letzte Karte:", la.eval('_O[%d].name:GetText()'%n), "|", la.eval('_O[%d].sub:GetText()'%n), "| h", la.eval('_O[%d].h'%n), "| sep", la.eval('_O[%d].sep:IsShown()'%n))
+print("  Kachel Reals:", la.eval('CBAS.Inis.UI.tiles.reals.val:GetText()'), la.eval('CBAS.Inis.UI.tiles.reals.bar.frac'))
+print("  Bolt-Spalte:", la.eval('(function() for _,c in ipairs(_O) do for _,r in ipairs(c.rows) do if r.b and r.b.k=="bolt" and r:IsShown() then return r.name:GetText().." | "..r.need:GetText().." | "..r.n:GetText() end end end end)()'))

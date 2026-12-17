@@ -609,13 +609,48 @@ end
 ---------------------------------------------------------------------------
 local UI = {}
 IN.UI = UI
-local CARD_W, GAP, HEAD_H, ROW_H = 268, 12, 40, 16
+-- 2.82.3 (Spielerwunsch "uebersichtlicher"): Kennzahl-Kacheln oben, Fortschrittsbalken je Dungeon,
+-- feste Spalten in den Boss-Zeilen, Zebra-Streifen, fertige Dungeons klein ans Ende.
+local CARD_W, GAP, HEAD_H, ROW_H, N_W = 268, 12, 52, 17, 34
+local HERO_H = 62
+local TOP = -38 - HERO_H - 12             -- erste Kartenzeile
 
 local function FS(p, font, col)
     local f = p:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
     if col then f:SetTextColor(col[1], col[2], col[3]) end
     return f
 end
+
+-- duenner Balken: bg + fill; SetFrac(0..1), Breite kommt von aussen (bar.w)
+local function Bar(p, h)
+    local T = ns.T
+    local b = { }
+    b.bg = p:CreateTexture(nil, "ARTWORK")
+    b.bg:SetTexture(T.WHITE)
+    b.bg:SetVertexColor(1, 1, 1, 0.07)
+    b.bg:SetHeight(h or 3)
+    b.fill = p:CreateTexture(nil, "ARTWORK", nil, 1)
+    b.fill:SetTexture(T.WHITE)
+    b.fill:SetHeight(h or 3)
+    b.fill:SetPoint("TOPLEFT", b.bg, "TOPLEFT")
+    b.frac, b.w = 0, 100
+    function b:Place(w) self.w = math.max(1, w or self.w); self.bg:SetWidth(self.w); self:Paint() end
+    function b:Set(frac, col) self.frac = math.max(0, math.min(1, frac or 0)); if col then self.fill:SetVertexColor(col[1], col[2], col[3], 0.95) end; self:Paint() end
+    function b:Paint()
+        local w = math.floor(self.w * self.frac + 0.5)
+        if w < 1 then self.fill:Hide() else self.fill:Show(); self.fill:SetWidth(w) end
+    end
+    function b:Show(on) if on == false then self.bg:Hide(); self.fill:Hide() else self.bg:Show(); self:Paint() end end
+    return b
+end
+UI.Bar = Bar
+
+local TILES = {
+    { k = "reals", cap = "Reals heute", tip = "Wie viele Reals du heute schon geholt hast, von allen, die die Bosse in der Liste zusammen geben." },
+    { k = "bosses", cap = "Bosse heute", tip = "Gelegte Bosse von allen Bossen in der Liste. Gilt je Charakter." },
+    { k = "have", cap = "Bestand", tip = "Deine Reals im Moment. Am Cap (165) gehen neue Reals verloren: vorher bei Pix Xizzix (Beutebucht) ausgeben." },
+    { k = "reset", cap = "Neuer Tag in", tip = "Täglicher Server-Reset: danach geben alle Bosse wieder Reals." },
+}
 
 function UI:Create(p)
     if self.panel then return end
@@ -624,23 +659,29 @@ function UI:Create(p)
     local C = T.C
     local hero = T.Card(p)
     hero:SetPoint("TOPLEFT", 16, -38)
-    hero:SetSize(828, 52)
-    local cap = FS(hero, "GameFontNormalSmall", C.accentHi)
-    cap:SetPoint("TOPLEFT", 14, -9)
-    cap:SetText(T.Upper("Lorenhall-Reals heute"))
-    self.sum = FS(hero, "GameFontHighlightLarge")
-    self.sum:SetPoint("TOPLEFT", 14, -25)
-    self.note = FS(hero, "GameFontDisableSmall")
-    self.note:SetPoint("TOPRIGHT", -150, -10)
-    self.note:SetJustifyH("RIGHT")
-    self.note:SetWidth(340)
+    hero:SetSize(828, HERO_H)
+    self.hero = hero
+    self.tiles = {}
+    for i, d in ipairs(TILES) do
+        local t = CreateFrame("Frame", nil, hero)
+        t:SetSize(150, 44)
+        t.cap = FS(t, "GameFontNormalSmall", C.dim)
+        t.cap:SetPoint("TOPLEFT", 0, 0)
+        t.cap:SetText(T.Upper(d.cap))
+        t.val = FS(t, "GameFontHighlightLarge")
+        t.val:SetPoint("TOPLEFT", 0, -14)
+        t.bar = Bar(t, 3)
+        t.bar.bg:SetPoint("TOPLEFT", 0, -38)
+        if t.EnableMouse then t:EnableMouse(true) end
+        T.Tip(t, d.cap, d.tip)
+        self.tiles[d.k] = t
+        self.tiles[i] = t
+    end
     self.hide = T.Chip(hero, "Erledigte ausblenden")
     self.hide:SetPoint("RIGHT", -12, 0)
     self.hide:SetScript("OnClick", function(b) IN.db().hide = b:GetChecked() and true or nil; self.scroll = 0; self:Refresh() end)
-    T.Tip(self.hide, "Erledigte ausblenden", "Zeigt nur Bosse, die heute noch Reals geben. Fertige Dungeons schrumpfen auf die Kopfzeile.")
-    self.hero = hero
+    T.Tip(self.hide, "Erledigte ausblenden", "Zeigt nur Bosse, die heute noch Reals geben. Fertige Dungeons stehen sowieso klein am Ende.")
 
-    -- Inhalt (wird beim Scrollen verschoben)
     local body = CreateFrame("Frame", nil, p)
     body:SetAllPoints(p)
     self.body = body
@@ -656,12 +697,26 @@ function UI:Create(p)
     self.more:SetPoint("BOTTOMRIGHT", -18, 8)
     self.src = FS(p, "GameFontDisableSmall")
     self.src:SetPoint("BOTTOMLEFT", 18, 8)
-    self.src:SetText("Klick auf einen Boss = von Hand abhaken · Quelle: " .. IN.SOURCE)
+    self.src:SetText("Klick = abhaken · Rechtsklick = Reals setzen · Maus auf Kartenkopf = Laufzeiten · Gelb = zum Beschwören nötig")
     self.ticker = 0
     p:SetScript("OnUpdate", function(_, el)
         self.ticker = self.ticker + el
         if self.ticker > 30 then self.ticker = 0; self:Refresh() end
     end)
+    self:LayoutHero(828)
+end
+
+function UI:LayoutHero(W)
+    local chipW = 170
+    local area = W - 28 - chipW
+    local tw = math.floor((area - 3 * 18) / 4)
+    for i = 1, #TILES do
+        local t = self.tiles[i]
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", self.hero, "TOPLEFT", 14 + (i - 1) * (tw + 18), -10)
+        t:SetWidth(tw)
+        t.bar:Place(tw)
+    end
 end
 
 function UI:Card(i)
@@ -676,22 +731,33 @@ function UI:Card(i)
     c.stripe:SetPoint("TOPLEFT")
     c.stripe:SetPoint("BOTTOMLEFT")
     c.stripe:SetWidth(3)
+    -- Zeile 1: Name | Bosse x/n
     c.name = FS(c, "GameFontNormal", C.text)
-    c.name:SetPoint("TOPLEFT", 12, -8)
-    c.name:SetWidth(CARD_W - 90)
+    c.name:SetPoint("TOPLEFT", 12, -9)
+    c.name:SetWidth(CARD_W - 80)
     c.name:SetJustifyH("LEFT")
     c.name:SetWordWrap(false)
     c.cnt = FS(c, "GameFontHighlightSmall")
-    c.cnt:SetPoint("TOPRIGHT", -10, -9)
+    c.cnt:SetPoint("TOPRIGHT", -10, -10)
     c.cnt:SetJustifyH("RIGHT")
+    -- Zeile 2: Fortschritt (Bosse)
+    c.bar = Bar(c, 3)
+    c.bar.bg:SetPoint("TOPLEFT", 12, -27)
+    -- Zeile 3: Reals offen/geholt | Ø-Zeit
     c.sub = FS(c, "GameFontDisableSmall")
-    c.sub:SetPoint("TOPLEFT", 12, -24)
-    c.sub:SetWidth(CARD_W - 24)
+    c.sub:SetPoint("TOPLEFT", 12, -35)
+    c.sub:SetWidth(CARD_W - 24 - 92)
     c.sub:SetJustifyH("LEFT")
+    c.sub:SetWordWrap(false)
     c.avg = FS(c, "GameFontDisableSmall")
-    c.avg:SetPoint("TOPRIGHT", -10, -24)
+    c.avg:SetPoint("TOPRIGHT", -10, -35)
     c.avg:SetJustifyH("RIGHT")
-    -- Kopf: Tooltip mit Laufzeiten
+    c.sep = c:CreateTexture(nil, "ARTWORK")
+    c.sep:SetTexture(T.WHITE)
+    c.sep:SetVertexColor(1, 1, 1, 0.06)
+    c.sep:SetHeight(1)
+    c.sep:SetPoint("TOPLEFT", 8, -HEAD_H + 3)
+    c.sep:SetPoint("TOPRIGHT", -8, -HEAD_H + 3)
     c.head = CreateFrame("Frame", nil, c)
     c.head:SetPoint("TOPLEFT", 0, 0)
     c.head:SetPoint("TOPRIGHT", 0, 0)
@@ -744,21 +810,34 @@ function UI:Row(c, j)
     r = CreateFrame("Button", nil, c)
     r:SetSize(CARD_W - 16, ROW_H)
     r:SetPoint("TOPLEFT", 8, -HEAD_H - (j - 1) * ROW_H)
+    r.j = j
     r.hl = r:CreateTexture(nil, "BACKGROUND")
     r.hl:SetTexture(T.WHITE)
     r.hl:SetAllPoints()
     r.hl:SetVertexColor(1, 1, 1, 0)
+    -- Zebra-Streifen (jede zweite Zeile), damit man in langen Listen nicht verrutscht
+    r.zebra = r:CreateTexture(nil, "BACKGROUND", nil, -1)
+    r.zebra:SetTexture(T.WHITE)
+    r.zebra:SetAllPoints()
+    r.zebra:SetVertexColor(1, 1, 1, (j % 2 == 0) and 0.025 or 0)
     r.ic = r:CreateTexture(nil, "ARTWORK")
     r.ic:SetSize(12, 12)
-    r.ic:SetPoint("LEFT", 2, 0)
+    r.ic:SetPoint("LEFT", 3, 0)
     r.name = FS(r, "GameFontHighlightSmall")
-    r.name:SetPoint("LEFT", 18, 0)
+    r.name:SetPoint("LEFT", 19, 0)
     r.name:SetWidth(CARD_W - 70)
     r.name:SetJustifyH("LEFT")
     r.name:SetWordWrap(false)
+    -- Reals: feste Spalte rechts
     r.n = FS(r, "GameFontHighlightSmall")
     r.n:SetPoint("RIGHT", -4, 0)
+    r.n:SetWidth(N_W)
     r.n:SetJustifyH("RIGHT")
+    -- Beschwoer-Hinweis: eigene Spalte links neben den Reals (nicht mehr an den Namen gehaengt)
+    r.need = FS(r, "GameFontNormalSmall")
+    r.need:SetPoint("RIGHT", -4 - N_W - 6, 0)
+    r.need:SetJustifyH("RIGHT")
+    r.need:SetTextColor(ns.T.C.warn[1], ns.T.C.warn[2], ns.T.C.warn[3])
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r:SetScript("OnClick", function(s, btn)
         if not s.b then return end
@@ -800,10 +879,18 @@ function UI:Layout(w, h)
     self.W = math.max(828, (w or 860) - 32)
     self.H = h or 545
     self.hero:SetWidth(self.W)
+    self:LayoutHero(self.W)
     self:Refresh()
 end
 
--- Karten in Spalten setzen (immer in die kuerzeste Spalte)
+-- Spaltenbreiten in einer Zeile (Name bekommt, was uebrig bleibt)
+local function FitRow(r, rw)
+    r:SetWidth(rw)
+    local nw = (r.need:IsShown() and (r.need:GetText() or "") ~= "") and (r.need:GetStringWidth() + 8) or 0
+    r.name:SetWidth(math.max(40, rw - 19 - N_W - 10 - nw))
+end
+
+-- Karten in Spalten setzen (immer in die kuerzeste Spalte); fertige Dungeons am Ende
 function UI:Place()
     if not self.order then return end
     local W = self.W or 828
@@ -811,20 +898,19 @@ function UI:Place()
     local cw = math.floor((W - (ncol - 1) * GAP) / ncol)
     local colH = {}
     for i = 1, ncol do colH[i] = 0 end
-    local top = -98
-    local viewH = (self.H or 545) - 98 - 26
+    local viewH = (self.H or 545) + TOP - 26
     for _, c in ipairs(self.order) do
         local best = 1
         for i = 2, ncol do if colH[i] < colH[best] then best = i end end
         c:SetWidth(cw)
-        for _, r in ipairs(c.rows) do r:SetWidth(cw - 16); r.name:SetWidth(cw - 70) end
-        c.name:SetWidth(cw - 90)
+        for _, r in ipairs(c.rows) do FitRow(r, cw - 16) end
+        c.name:SetWidth(cw - 80)
         c.sub:SetWidth(cw - 24 - 92)
+        c.bar:Place(cw - 22)
         c:ClearAllPoints()
-        local y = top - colH[best] + (self.scroll or 0)
+        local y = TOP - colH[best] + (self.scroll or 0)
         c:SetPoint("TOPLEFT", self.panel, "TOPLEFT", 16 + (best - 1) * (cw + GAP), y)
-        -- ausserhalb des Sichtbereichs ausblenden (kein Ueberlappen mit Kopf/Fuss)
-        local vis = (y <= top + 1) and (y - c.h >= top - viewH - 1)
+        local vis = (y <= TOP + 1) and (y - c.h >= TOP - viewH - 1)
         c:SetShown(vis)
         colH[best] = colH[best] + c.h + GAP
     end
@@ -845,14 +931,35 @@ function UI:Refresh()
     local s = IN.Summary()
     local have = IN.Reals()
     local untilReset = ns.Tracker and ns.Tracker.UntilDaily() or 0
-    self.sum:SetText(Hx.ok .. s.got .. "|r" .. Hx.dim .. " von " .. s.total .. " geholt  ·  |r" .. s.done .. "/" .. s.bosses .. " Bosse"
-        .. (have and (Hx.dim .. "  ·  Bestand |r" .. ((have >= IN.CAP and Hx.warn or Hx.text) .. have .. "/" .. IN.CAP .. "|r")) or ""))
-    self.note:SetText("Jeder Boss ab 55 gibt einmal am Tag Reals (Rare-Bosse nicht).\nNeuer Tag in " .. IN.Dur(untilReset) .. " (Server-Reset) · gilt je Char")
+    -- Kacheln
+    local tl = self.tiles
+    tl.reals.val:SetText(Hx.ok .. s.got .. "|r" .. Hx.dim .. " / " .. s.total .. "|r")
+    tl.reals.bar:Set(s.total > 0 and s.got / s.total or 0, C.ok)
+    tl.bosses.val:SetText(s.done .. Hx.dim .. " / " .. s.bosses .. "|r")
+    tl.bosses.bar:Set(s.bosses > 0 and s.done / s.bosses or 0, C.accent)
+    if have then
+        local cap = have >= IN.CAP
+        tl.have.val:SetText((cap and Hx.warn or Hx.text) .. have .. "|r" .. Hx.dim .. " / " .. IN.CAP .. "|r")
+        tl.have.bar:Set(have / IN.CAP, cap and C.warn or C.dim)
+        tl.have.bar:Show(true)
+    else
+        tl.have.val:SetText(Hx.dim .. "?|r")
+        tl.have.bar:Show(false)
+    end
+    tl.reset.val:SetText(IN.Dur(untilReset))
+    tl.reset.bar:Show(false)
+
     local here = IN.HereZone()
-    -- Reihenfolge (Spielerwunsch 2.51.1): fest nach Reals gesamt, die meisten zuerst
+    -- Reihenfolge: hier drin zuerst, dann nach offenen Reals (die meisten zuerst), fertige ans Ende
     local list = s.list
-    for _, e in ipairs(list) do e.here = (here and e.d.zone == here) and 1 or 0 end
+    for _, e in ipairs(list) do
+        e.here = (here and e.d.zone == here) and 1 or 0
+        e.fin = (e.open == 0 and e.unk == 0) and 1 or 0
+    end
     table.sort(list, function(a, b)
+        if a.here ~= b.here then return a.here > b.here end
+        if a.fin ~= b.fin then return a.fin < b.fin end
+        if a.open ~= b.open then return a.open > b.open end
         if a.total ~= b.total then return a.total > b.total end
         return a.d.name < b.d.name
     end)
@@ -860,44 +967,54 @@ function UI:Refresh()
     local c = IN.Char()
     for i, e in ipairs(list) do
         local card = self:Card(i)
-        local fin = e.open == 0 and e.unk == 0
-        card.name:SetText((e.here == 1 and (Hx.accent .. "› |r") or "") .. e.d.name)
-        card.cnt:SetText((fin and Hx.ok or Hx.text) .. e.done .. "/" .. e.n .. "|r")
-        card.sub:SetText(fin and (Hx.ok .. "heute alles gelegt|r") or (e.open .. " Reals offen" .. Hx.dim .. " · " .. (e.total - e.open) .. " geholt|r"))
+        local fin = e.fin == 1
         card.e = e
+        card.name:SetText((e.here == 1 and (Hx.accent .. "› |r") or "") .. (fin and Hx.dim or "") .. e.d.name .. (fin and "|r" or ""))
+        card.cnt:SetText((fin and Hx.ok or Hx.text) .. e.done .. "/" .. e.n .. "|r" .. Hx.dim .. " Bosse|r")
+        card.bar:Set(e.n > 0 and e.done / e.n or 0, fin and C.ok or (e.here == 1 and C.accent or C.warn))
+        if fin then
+            card.sub:SetText(Hx.ok .. "heute alles gelegt|r" .. Hx.dim .. " · " .. e.total .. " Reals|r")
+        else
+            card.sub:SetText(Hx.text .. e.open .. "|r" .. Hx.dim .. " Reals offen" .. (e.total - e.open > 0 and (" · " .. (e.total - e.open) .. " geholt") or "") .. (e.unk > 0 and (" · " .. e.unk .. " ?") or "") .. "|r")
+        end
         local tm = IN.Times(e.d.key)
         local run = e.here == 1 and IN.RunNow(e.d.zone)
         card.avg:SetText(run and (Hx.accent .. "läuft " .. IN.Clock(run) .. "|r")
-            or (tm and tm.avg and ("Ø " .. IN.Dur(tm.avg)) or ""))
+            or (tm and tm.avg and (Hx.dim .. "Ø |r" .. IN.Dur(tm.avg)) or ""))
         local sc = e.here == 1 and C.accent or (fin and C.ok or (e.done > 0 and C.warn or C.dim))
         card.stripe:SetVertexColor(sc[1], sc[2], sc[3], 0.9)
-        T.Box(card, C.card, e.here == 1 and C.accent or C.line)
+        T.Box(card, fin and { 1, 1, 1, 0.02 } or C.card, e.here == 1 and C.accent or C.line)
         local j = 0
-        for _, b in ipairs(e.d.bosses) do
-            local done = IN.DoneAt(b, c)
-            if not (hide and done) then
-                j = j + 1
-                local r = self:Row(card, j)
-                r.b = b
-                if done then
-                    r.ic:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
-                    r.ic:SetVertexColor(1, 1, 1, 1)
-                    r.name:SetText(Hx.dim .. IN.Name(b) .. "|r")
-                else
-                    r.ic:SetTexture(T.WHITE)
-                    r.ic:SetVertexColor(1, 1, 1, 0.18)
-                    -- braucht etwas zum Beschwoeren (Spielerwunsch 2.82.1): kurz hinter den Namen
-                    r.name:SetText(IN.Name(b) .. (b.need and (Hx.warn .. "  · " .. b.need .. "|r") or ""))
+        if not fin then                    -- fertige Dungeons: nur der Kopf
+            for _, b in ipairs(e.d.bosses) do
+                local done = IN.DoneAt(b, c)
+                if not (hide and done) then
+                    j = j + 1
+                    local r = self:Row(card, j)
+                    r.b = b
+                    if done then
+                        r.ic:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+                        r.ic:SetVertexColor(1, 1, 1, 1)
+                        r.name:SetText(Hx.dim .. IN.Name(b) .. "|r")
+                        r.need:SetText("")
+                    else
+                        r.ic:SetTexture(T.WHITE)
+                        r.ic:SetVertexColor(1, 1, 1, 0.18)
+                        r.name:SetText(IN.Name(b))
+                        r.need:SetText(b.need or "")
+                    end
+                    r.ic:SetSize(done and 12 or 6, done and 12 or 6)
+                    local bn, how = IN.Value(b)
+                    r.n:SetText(bn and ((done and Hx.dim or (bn == 0 and Hx.dim) or (bn > 1 and Hx.accent or Hx.text)) .. (bn == 0 and "keine" or ("x" .. bn)) .. ((how == "gelernt" or how == "hand") and "*" or "") .. "|r") or (Hx.dim .. "?|r"))
+                    r:Show()
                 end
-                r.ic:SetSize(done and 12 or 6, done and 12 or 6)
-                local bn, how = IN.Value(b)
-                r.n:SetText(bn and ((done and Hx.dim or (bn == 0 and Hx.dim) or (bn > 1 and Hx.accent or Hx.text)) .. (bn == 0 and "keine" or ("x" .. bn)) .. ((how == "gelernt" or how == "hand") and "*" or "") .. "|r") or (Hx.dim .. "?|r"))
-                r:Show()
             end
         end
         for k = j + 1, #card.rows do card.rows[k]:Hide(); card.rows[k].b = nil end
-        card.h = HEAD_H + j * ROW_H + (j > 0 and 8 or -6)
+        card.sep:SetShown(j > 0)
+        card.h = j > 0 and (HEAD_H + j * ROW_H + 8) or (HEAD_H - 4)
         card:SetHeight(card.h)
+        card:Show()
         self.order[#self.order + 1] = card
     end
     for k = #list + 1, #self.cards do self.cards[k]:Hide() end

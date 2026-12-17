@@ -27,7 +27,7 @@ print("Lage drin:", la.eval('CBAS.Inis.HomeRow().title'), "|", la.eval('CBAS.Ini
 print("Hand:", run('CBAS.Inis.Toggle("gordok")'), la.eval('CBAS.Inis.DoneAt(CBAS.Inis.byKey.gordok) ~= nil'), run('CBAS.Inis.Toggle("gordok")'), la.eval('CBAS.Inis.DoneAt(CBAS.Inis.byKey.gordok) == nil'))
 print("Summe heute:", la.eval('CBAS.Inis.Summary().got'), la.eval('CBAS.Inis.Summary().done'))
 print("Ansicht:", run('UIParent._w=1920 UIParent._h=1080 CBAS.Suite:Toggle("inis")'), la.eval('CBAS.Suite.titleText:GetText()'))
-print("  sum:", la.eval('CBAS.Inis.UI.sum:GetText()'))
+print("  Kacheln:", la.eval('CBAS.Inis.UI.tiles.reals.val:GetText()'), la.eval('CBAS.Inis.UI.tiles.bosses.val:GetText()'), la.eval('CBAS.Inis.UI.tiles.have.val:GetText()'), la.eval('CBAS.Inis.UI.tiles.reset.val:GetText()'))
 print("  Karte1:", la.eval('CBAS.Inis.UI.order[1].name:GetText()'), la.eval('CBAS.Inis.UI.order[1].cnt:GetText()'), la.eval('CBAS.Inis.UI.order[1].sub:GetText()'))
 print("  Karte2:", la.eval('CBAS.Inis.UI.order[2].name:GetText()'), la.eval('CBAS.Inis.UI.order[2].sub:GetText()'))
 print("  Zeile:", la.eval('CBAS.Inis.UI.order[1].rows[1].name:GetText()'), la.eval('CBAS.Inis.UI.order[1].rows[1].n:GetText()'))
