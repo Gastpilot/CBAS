@@ -1,0 +1,112 @@
+-- CBAS - Kurze Kanalnamen (2.83.0)
+-- Spielerwunsch: "nicht das da steht 'Schlachtzug' und der ganze sehr lange Formulierungswahnsinn.
+-- Halte das so kurz wie moeglich."
+--   [Schlachtzug] Name: ...        -> [R] Name: ...
+--   [Schlachtzugsleiter] Name: ... -> [RL] Name: ...
+--   Name flüstert: ...             -> [W] Name: ...
+--   [1. Allgemein - Elwynnwald]    -> [1]
+-- Feste Kanaele: Blizzards Formatstrings (CHAT_*_GET) bekommen kurze Fassungen - das ist nur Text,
+-- keine Funktion wird ersetzt. Nummerierte Kanaele: offizieller Nachrichten-Filter kuerzt den
+-- Kanalnamen (arg4). Gesperrte Texte (Instanz/Kampf) bleiben unveraendert.
+local ADDON = ...
+local ns = _G.CBAS
+
+local CS = {}
+ns.ChatShort = CS
+
+function CS.On() return ns.db and ns.db.settings and ns.db.settings.chatShort ~= false end
+
+local function L(chan, tag) return "|Hchannel:" .. chan .. "|h[" .. tag .. "]|h %s: " end
+
+-- Kurzfassungen. Fehlt ein String im Client, wird er nicht angelegt.
+CS.SHORT = {
+    CHAT_GUILD_GET                = L("GUILD", "G"),
+    CHAT_OFFICER_GET              = L("OFFICER", "O"),
+    CHAT_PARTY_GET                = L("PARTY", "P"),
+    CHAT_PARTY_LEADER_GET         = L("PARTY", "PL"),
+    CHAT_PARTY_GUIDE_GET          = L("PARTY", "PL"),
+    CHAT_RAID_GET                 = L("RAID", "R"),
+    CHAT_RAID_LEADER_GET          = L("RAID", "RL"),
+    CHAT_RAID_WARNING_GET         = "[RW] %s: ",
+    CHAT_INSTANCE_CHAT_GET        = L("INSTANCE_CHAT", "I"),
+    CHAT_INSTANCE_CHAT_LEADER_GET = L("INSTANCE_CHAT", "IL"),
+    CHAT_BATTLEGROUND_GET         = L("BATTLEGROUND", "BG"),
+    CHAT_BATTLEGROUND_LEADER_GET  = L("BATTLEGROUND", "BL"),
+    CHAT_SAY_GET                  = "%s: ",
+    CHAT_YELL_GET                 = "[!] %s: ",
+    CHAT_WHISPER_GET              = "[W] %s: ",
+    CHAT_WHISPER_INFORM_GET       = "[An] %s: ",
+    CHAT_BN_WHISPER_GET           = "[W] %s: ",
+    CHAT_BN_WHISPER_INFORM_GET    = "[An] %s: ",
+}
+
+CS.orig = {}
+CS.applied = false
+
+-- Nur schreiben, wo noetig (jedes Schreiben "verseucht" den String fuer Blizzards Code)
+function CS.Apply()
+    for k, v in pairs(CS.SHORT) do
+        local cur = _G[k]
+        if type(cur) == "string" and cur ~= v then
+            CS.orig[k] = cur
+            _G[k] = v
+        end
+    end
+    CS.applied = true
+end
+
+function CS.Restore()
+    for k, v in pairs(CS.orig) do
+        if _G[k] == CS.SHORT[k] then _G[k] = v end
+    end
+    CS.applied = false
+end
+
+-- Blizzards Standardkanaele: nur die Nummer. Eigene Kanaele: Nummer + Name, ohne Zonen-Anhang.
+CS.STD = {
+    ["allgemein"] = true, ["general"] = true, ["handel"] = true, ["trade"] = true,
+    ["lokaleverteidigung"] = true, ["localdefense"] = true, ["weltverteidigung"] = true, ["worlddefense"] = true,
+    ["suchenachgruppe"] = true, ["lookingforgroup"] = true, ["dienste"] = true, ["services"] = true,
+    ["neulingschat"] = true, ["newcomerchat"] = true, ["gildenrekrutierung"] = true, ["guildrecruitment"] = true,
+}
+
+function CS.ShortChannel(s)
+    if type(s) ~= "string" then return nil end
+    local num, name = s:match("^(%d+)%.%s*(.+)$")
+    if not num then return nil end
+    name = name:gsub("%s+%-%s+.*$", "")
+    local key = name:lower():gsub("[%s%-%(%)]", "")
+    if CS.STD[key] or key:find("^handel") or key:find("^trade") then return num end
+    return num .. " " .. name
+end
+
+local function ChannelFilter(_, _, msg, author, a3, a4, ...)
+    if ns.off or not CS.On() then return false end
+    if type(a4) ~= "string" or (issecretvalue and issecretvalue(a4)) then return false end
+    local ok, short = pcall(CS.ShortChannel, a4)
+    if not ok or not short or short == a4 then return false end
+    return false, msg, author, a3, short, ...
+end
+CS.ChannelFilter = ChannelFilter
+
+local hooked = false
+function CS.Hook()
+    if hooked then return end
+    local add = (ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter) or ChatFrame_AddMessageEventFilter
+    if not add then return end
+    pcall(add, "CHAT_MSG_CHANNEL", ChannelFilter)
+    hooked = true
+end
+
+function CS.Update()
+    if CS.On() then CS.Apply(); CS.Hook() else CS.Restore() end
+end
+
+function CS.SetEnabled(v)
+    if v then ns.db.settings.chatShort = nil else ns.db.settings.chatShort = false end
+    CS.Update()
+end
+
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:SetScript("OnEvent", function() pcall(CS.Update) end)

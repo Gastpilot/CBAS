@@ -78,7 +78,7 @@ print("Karte 1:", ev('CBAS.Features.UI.cards[1].name:GetText()'), "|", ev('CBAS.
 assert ev('CBAS.Features.UI.cards[1].f.id')=="guildPlus"
 # Filter Chat, Schalter Flaggen aus
 print("Filter Chat:", run('for _,ch in ipairs(CBAS.Features.UI.chips) do if ch.group=="Chat" then ch:GetScript("OnClick")(ch) end end'), ev('CBAS.Features.UI.cards[1].name:GetText()'))
-print("Flaggen aus:", run('local c=CBAS.Features.UI.cards[2] c.toggle:SetChecked(false) c.toggle:GetScript("OnClick")(c.toggle)'), ev('CBAS.db.settings.chatFlags'))
+print("Flaggen aus:", run('local c=CBAS.Features.UI.cards[3] c.toggle:SetChecked(false) c.toggle:GetScript("OnClick")(c.toggle)'), ev('CBAS.db.settings.chatFlags'))
 assert ev('CBAS.db.settings.chatFlags')==False
 print("Einstellungen ›:", run('local c=CBAS.Features.UI.cards[2] c.more:GetScript("OnClick")()'), ev('CBAS.db.settings.lastSettingsCat'))
 # Gilde-Schalter ueber die Karte aus/an
@@ -91,8 +91,8 @@ print("Status:", ev('CBAS.Features.UI.cards[1].status:GetText()'))
 # Modul fehlt
 lua.execute('CBAS._cf=CBAS.ChatFlags CBAS.ChatFlags=nil')
 run('for _,ch in ipairs(CBAS.Features.UI.chips) do if ch.group=="Chat" then ch:GetScript("OnClick")(ch) end end')
-print("ohne CBAS_Chat:", ev('CBAS.Features.UI.cards[2].status:GetText()'), ev('CBAS.Features.UI.cards[2].toggle:IsShown()'))
-assert not ev('CBAS.Features.UI.cards[2].toggle:IsShown()')
+print("ohne CBAS_Chat:", ev('CBAS.Features.UI.cards[3].status:GetText()'), ev('CBAS.Features.UI.cards[3].toggle:IsShown()'))
+assert not ev('CBAS.Features.UI.cards[3].toggle:IsShown()')
 lua.execute('CBAS.ChatFlags=CBAS._cf')
 print("Größe 1300x800:", run('CBAS.Features.UI:Layout(1300,800)'), ev('CBAS.Features.UI.cards[1]:GetWidth()'))
 print("Scrollen:", run('CBAS.Features.UI.group=nil CBAS.Features.UI:Layout(860,400) CBAS.Features.UI:Scroll(-1)'), ev('CBAS.Features.UI.scroll'), ev('CBAS.Features.UI.moreHint:GetText()'))

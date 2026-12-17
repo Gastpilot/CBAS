@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.82.9 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.83.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -35,7 +35,7 @@ lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
                     mehr im Cockpit, sondern in ihren Fenstern.
   CBAS_GScout       Gilden-Datenbank, Spieler/Gildenlose, Leistungskurve
   CBAS_Geierwacht   Loot-Kontrolle und Can I have it
-  CBAS_Chat         Länderflaggen im Chat, Infos in der Gruppensuche
+  CBAS_Chat         Länderflaggen, kurze Kanalnamen, Chat kopieren, Gruppensuche
   CBAS_Flipper      Auktionshaus: Flipper, Sniper, Preiswache, Gewinn, Kisten
   CBAS_Mage         Mage-Dienste (nur Magier)
   CBAS_Klassen      Klassen-Basis (seit 2.62.0): Werte, Skillung, BiS-Mechanik,
@@ -899,6 +899,14 @@ RUF IM MOB-TOOLTIP (neu seit 2.39.0)
 - Zählt nur Mobs, die du als Ziel hattest und die dir gehören (nicht grau
   markiert). Leichtgewichtig: kein Kampflog, max. 3000 Mobs, 180 Tage.
 - An/aus: Einstellungen > Allgemein > "Ruf im Mob-Tooltip".
+
+KURZE KANALNAMEN (seit 2.83.0)
+  Cockpit > Features > Chat > "Kurze Kanalnamen" (Standard an):
+    [R] Schlachtzug   [RL] Schlachtzugsleiter   [RW] Schlachtzugswarnung
+    [P] Gruppe   [PL] Gruppenleiter   [I]/[IL] Instanz   [G] Gilde   [O] Offizier
+    [W] Name: = flüstert dir   [An] Name: = du flüsterst   [!] Name: = schreit
+    Name: = sagt   [1] statt [1. Allgemein - Zone] (eigene Kanäle: [5 Name])
+  Ausschalten stellt die Texte zurück; ganz sauber erst nach /reload.
 
 LÄNDERFLAGGEN IM CHAT
   [Gruppe] Name: <Flagge> ...  - vor dem Nachrichtentext (seit 2.34.1).

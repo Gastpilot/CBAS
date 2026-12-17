@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: |cff33ccffCBAS|r - Chat & Gruppensuche
-## Notes: Länderflaggen im Chat und CBAS-Infos in der Gruppensuche
-## Notes-deDE: Länderflaggen im Chat und CBAS-Infos in der Gruppensuche
+## Notes: Länderflaggen, kurze Kanalnamen im Chat und CBAS-Infos in der Gruppensuche
+## Notes-deDE: Länderflaggen, kurze Kanalnamen im Chat und CBAS-Infos in der Gruppensuche
 ## Author: Craphunt
-## Version: 2.82.9
+## Version: 2.83.0
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## OptionalDeps: LFGForever
@@ -12,3 +12,4 @@
 ChatFlags.lua
 LFGInfo.lua
 ChatCopy.lua
+ChatShort.lua
