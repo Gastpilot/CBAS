@@ -43,7 +43,13 @@ SG.SEED = {
     { m = 1411, n = "Durotar", x = 0.508, y = 0.136 },
     { m = 1420, n = "Tirisfal", x = 0.607, y = 0.588 },
     { m = 1434, n = "Schlingendorntal", x = 0.315, y = 0.291 },
+    -- 2.82.7: Schiff Beutebucht <-> Ratschet (Spieler: "in Beutebucht am Steg kein Schild, erst nach Anklicken")
+    { m = 1434, n = "Schlingendorntal", x = 0.258, y = 0.731 },   -- Grizzlowe, Steg Beutebucht
+    { m = 1413, n = "Brachland", x = 0.637, y = 0.386 },          -- Grimble, Steg Ratschet
 }
+-- Orte, in denen die Plaketten immer an sind (Ortsname reicht, keine Koordinaten noetig - Forever-Karten
+-- koennen andere Nummern haben). Kleine Hafenstaedte mit festem Schild-NPC.
+SG.TOWNS = { "beutebucht", "booty bay", "ratschet", "ratchet" }
 
 local function DB()
     local d = ns.db.signs
@@ -268,11 +274,26 @@ local function SetCV(k, v)
 end
 SG.GetCV, SG.SetCV = GetCV, SetCV
 
+-- Bin ich in einem der Hafenorte? (Unterzone, Minikarten-Text oder Zone)
+function SG.InTown()
+    for _, f in ipairs({ GetSubZoneText, GetMinimapZoneText, GetZoneText }) do
+        if f then
+            local ok, z = pcall(f)
+            z = ok and S(z)
+            if type(z) == "string" and z ~= "" then
+                local low = z:lower()
+                for _, t in ipairs(SG.TOWNS) do if low:find(t, 1, true) then return true end end
+            end
+        end
+    end
+    return false
+end
+
 -- Plaketten freundlicher NPCs in der Naehe an, beim Weggehen wieder zurueck
 function SG.Tick()
     local d = DB()
     local inInst = IsInInstance and S(IsInInstance())
-    local near = SG.On() and not inInst and SG.Nearest()
+    local near = SG.On() and not inInst and ((SG.InTown() and 0) or SG.Nearest())
     if d.cvarOn then
         -- wir haben eingeschaltet: zuruecknehmen, wenn weit weg, Schalter aus oder in Instanz
         if not near or near > FAR then
@@ -355,7 +376,7 @@ end
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_REGEN_ENABLED",
-    "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
+    "UPDATE_MOUSEOVER_UNIT", "PLAYER_TARGET_CHANGED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
     "CHAT_MSG_MONSTER_YELL", "CHAT_MSG_MONSTER_SAY" }) do
     pcall(ev.RegisterEvent, ev, e)
 end

@@ -88,3 +88,11 @@ print("Schild für die Plakette:", ev('(function() local s=CBAS.Signs.For("namep
 assert ev('(function() local s=CBAS.Signs.For("nameplate9") return s and s.text end)()')=="nach Dalaran City"
 print("fest: Grizzlowe ->", ev('CBAS.Signs.BUILTIN["grizzlowe"].text'))
 print("Status:", ev('CBAS.Signs.StatusText()'))
+# 2.82.7: Beutebucht/Ratschet - Plaketten an, ohne den NPC vorher anzuklicken
+lua.execute('CV.nameplateShowFriendlyNPCs="0" CBAS.Signs.DB().cvarOn=nil CBAS.Signs.DB().pos={} COMBAT=false POS.m=999 POS.x=0.5 POS.y=0.5 SUBZ="Dampfdruckweg" GetSubZoneText=function() return SUBZ end GetMinimapZoneText=function() return SUBZ end GetZoneText=function() return "Schlingendorntal" end')
+run(SG+'.Tick()'); print("Schlingendorntal ausserhalb:", ev('CV.nameplateShowFriendlyNPCs')); assert ev('CV.nameplateShowFriendlyNPCs')=="0"
+lua.execute('SUBZ="Beutebucht"'); run(SG+'.Tick()'); print("in Beutebucht:", ev('CV.nameplateShowFriendlyNPCs')); assert ev('CV.nameplateShowFriendlyNPCs')=="1"
+lua.execute('UNITS.nameplate5={name="Grizzlowe",id=2610} PLATES.nameplate5=CreateFrame("Frame")'); run('CBAS.Signs.Show("nameplate5")')
+g=ev('(function() local f=CBAS.Signs.labels.nameplate5 return f and f.text._text end)()'); print("Schild über Grizzlowe:", g); assert g=="nach Ratschet"
+lua.execute('SUBZ="Pfad der Wildnis" POS.x=0.1 POS.y=0.1'); run(SG+'.Tick()'); print("wieder raus:", ev('CV.nameplateShowFriendlyNPCs')); assert ev('CV.nameplateShowFriendlyNPCs')=="0"
+lua.execute('SUBZ="Ratschet" GetZoneText=function() return "Brachland" end'); run(SG+'.Tick()'); print("Ratschet:", ev('CV.nameplateShowFriendlyNPCs')); assert ev('CV.nameplateShowFriendlyNPCs')=="1"

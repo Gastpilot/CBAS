@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.82.6 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.82.7 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
