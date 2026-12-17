@@ -463,6 +463,42 @@ function IN.RunLeave()
     if any and full then IN.RunFinish() end
 end
 
+-- Rolle (2.82.5, Spielerwunsch: Tank- und DD-Laeufe trennen): Skillung (CBAS_Klassen) > Gruppenrolle > DD
+IN.ROLES = { tank = "Tank", heal = "Heiler", dd = "DD" }
+IN.ROLE_ORDER = { "tank", "dd", "heal" }
+function IN.MyRole()
+    local K = ns.Klassen
+    if K and K.Spec then
+        local ok, sp = pcall(K.Spec)
+        local r = ok and type(sp) == "table" and type(sp.role) == "string" and sp.role:lower() or nil
+        if r == "tank" then return "tank" end
+        if r and r:find("heal", 1, true) then return "heal" end
+        if r then return "dd" end
+    end
+    local g = UnitGroupRolesAssigned and S(UnitGroupRolesAssigned("player"))
+    if g == "TANK" then return "tank" elseif g == "HEALER" then return "heal" end
+    return "dd"
+end
+
+-- Gruppe merken (alle, die bei einem Boss-Kill dabei waren; max. 8)
+function IN.RunTeam(r)
+    r.team = r.team or {}
+    local seen = {}
+    for _, m in ipairs(r.team) do seen[m.n] = true end
+    local units = { "player", "party1", "party2", "party3", "party4" }
+    for _, u in ipairs(units) do
+        if UnitExists == nil or S(UnitExists(u)) then
+            local nm = S(UnitName(u))
+            if type(nm) == "string" and nm ~= "" and nm ~= UNKNOWNOBJECT and not seen[nm] and #r.team < 8 then
+                local _, cls = UnitClass(u)
+                local role = UnitGroupRolesAssigned and S(UnitGroupRolesAssigned(u))
+                r.team[#r.team + 1] = { n = nm, c = S(cls), r = (u == "player") and IN.MyRole() or (role == "TANK" and "tank" or role == "HEALER" and "heal" or role == "DAMAGER" and "dd" or nil), me = (u == "player") or nil }
+                seen[nm] = true
+            end
+        end
+    end
+end
+
 function IN.RunKill(b)
     local t = IN.db()
     local r = t.run
@@ -480,6 +516,8 @@ function IN.RunKill(b)
     end
     local now = time()
     r.kills[b.k] = { e = now - r.start - (r.out or 0), at = now }
+    r.role = IN.MyRole()
+    pcall(IN.RunTeam, r)
 end
 
 function IN.RunFinish()
@@ -508,7 +546,7 @@ function IN.RunFinish()
         if dur >= 60 then
             local l = t.times[p.d.key] or {}
             t.times[p.d.key] = l
-            table.insert(l, 1, { s = dur, t = r.start, n = p.n, of = #p.d.bosses })
+            table.insert(l, 1, { s = dur, t = r.start, n = p.n, of = #p.d.bosses, role = r.role, team = r.team })
             while #l > IN.RUN_MAX do table.remove(l) end
             saved[#saved + 1] = p.d.key
         end
@@ -533,19 +571,37 @@ function IN.RunNow(here)
 end
 
 -- Kennzahlen je Dungeon: avg (letzte 10), full (Ø nur komplette), best, n, list
-function IN.Times(key)
-    local l = IN.db().times[key]
-    if not l or #l == 0 then return nil end
-    local sum, cnt, fs, fc, best = 0, 0, 0, 0, nil
+-- Kennzahlen je Dungeon, wahlweise nur eine Rolle: avg (letzte 10), full (Ø nur komplette), best (+ bestE = der Lauf), n, list
+-- role = "tank"/"dd"/"heal" filtert; role = "?" = alte Laeufe ohne Rolle; nil = alle
+function IN.Times(key, role)
+    local all = IN.db().times[key]
+    if not all or #all == 0 then return nil end
+    local l = {}
+    for _, e in ipairs(all) do
+        if role == nil or (role == "?" and not e.role) or e.role == role then l[#l + 1] = e end
+    end
+    if #l == 0 then return nil end
+    local sum, cnt, fs, fc, bestE, anyE = 0, 0, 0, 0, nil, nil
     for i, e in ipairs(l) do
         if i <= IN.RUN_AVG then sum, cnt = sum + e.s, cnt + 1 end
         if e.of and e.n >= e.of then
             if fc < IN.RUN_AVG then fs, fc = fs + e.s, fc + 1 end
-            if not best or e.s < best then best = e.s end
+            if not bestE or e.s < bestE.s then bestE = e end
         end
+        if not anyE or e.s < anyE.s then anyE = e end
     end
     return { avg = cnt > 0 and sum / cnt or nil, cnt = cnt, full = fc > 0 and fs / fc or nil, fullN = fc,
-        best = best, n = #l, list = l }
+        best = bestE and bestE.s or nil, bestE = bestE, fastE = anyE, n = #l, list = l }
+end
+
+-- Rollen, fuer die es Laeufe gibt (Reihenfolge Tank, DD, Heiler, dann alte ohne Rolle)
+function IN.TimeRoles(key)
+    local all = IN.db().times[key]
+    local has, out = {}, {}
+    for _, e in ipairs(all or {}) do has[e.role or "?"] = true end
+    for _, r in ipairs(IN.ROLE_ORDER) do if has[r] then out[#out + 1] = r end end
+    if has["?"] then out[#out + 1] = "?" end
+    return out
 end
 
 function IN.HomeRow()
@@ -578,7 +634,7 @@ function IN.HomeRow()
             if run then
                 local avg
                 for _, e in ipairs(s.list) do
-                    local tm = e.d.zone == here and IN.Times(e.d.key)
+                    local tm = e.d.zone == here and (IN.Times(e.d.key, IN.MyRole()) or IN.Times(e.d.key))
                     if tm and tm.avg then avg = tm.avg; break end
                 end
                 r.detail = r.detail .. Hx.dim .. "  ·  Lauf " .. IN.Clock(run) .. (avg and (" (Ø " .. IN.Clock(avg) .. ")") or "") .. "|r"
@@ -775,6 +831,24 @@ function UI:Card(i)
     return c
 end
 
+local function ClassHex(cls)
+    local c = cls and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
+    if c and c.colorStr then return "|c" .. c.colorStr end
+    if c and c.r then return string.format("|cff%02x%02x%02x", c.r * 255, c.g * 255, c.b * 255) end
+    return "|cffededf2"
+end
+UI.ClassHex = ClassHex
+
+-- Team eines Laufs: "Name (Rolle), …" in Klassenfarben
+function UI.TeamText(e)
+    if not e or not e.team or #e.team == 0 then return nil end
+    local t = {}
+    for _, m in ipairs(e.team) do
+        t[#t + 1] = ClassHex(m.c) .. m.n .. "|r" .. (m.r and ("|cff8f949f " .. (IN.ROLES[m.r] or m.r) .. "|r") or "")
+    end
+    return table.concat(t, "|cff8f949f, |r")
+end
+
 function UI:HeadTip(owner, e)
     if not e then return end
     local C = ns.T.C
@@ -782,28 +856,40 @@ function UI:HeadTip(owner, e)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetText(d.name, 1, 1, 1)
     GameTooltip:AddDoubleLine("Reals heute", e.open .. " offen · " .. (e.total - e.open) .. " geholt", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
-    local tm = IN.Times(d.key)
-    if not tm then
+    local roles = IN.TimeRoles(d.key)
+    if #roles == 0 then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddLine("Noch keine Laufzeit. CBAS misst vom Betreten bis zum letzten Boss (Zeit draußen zählt nicht).", C.dim[1], C.dim[2], C.dim[3], true)
-    else
+        GameTooltip:AddLine("Noch keine Laufzeit. CBAS misst vom Betreten bis zum letzten Boss (Zeit draußen zählt nicht), getrennt nach deiner Rolle.", C.dim[1], C.dim[2], C.dim[3], true)
+    end
+    for _, role in ipairs(roles) do
+        local tm = IN.Times(d.key, role)
         GameTooltip:AddLine(" ")
-        GameTooltip:AddDoubleLine("Ø Laufzeit", IN.Clock(tm.avg) .. (tm.cnt > 1 and ("  (letzte " .. tm.cnt .. ")") or ""), C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
-        if tm.full then GameTooltip:AddDoubleLine("Ø alle Bosse", IN.Clock(tm.full) .. "  (" .. tm.fullN .. (tm.fullN == 1 and " Lauf" or " Läufe") .. ")", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1) end
-        if tm.best then GameTooltip:AddDoubleLine("Bestzeit alle Bosse", IN.Clock(tm.best), C.dim[1], C.dim[2], C.dim[3], C.ok[1], C.ok[2], C.ok[3]) end
+        GameTooltip:AddLine(role == "?" and "Ältere Läufe (ohne Rolle)" or ("Als " .. IN.ROLES[role]), C.accentHi[1], C.accentHi[2], C.accentHi[3])
+        GameTooltip:AddDoubleLine("Ø Laufzeit", IN.Clock(tm.avg) .. "  (" .. tm.cnt .. (tm.cnt == 1 and " Lauf" or " Läufe") .. ")", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1)
+        if tm.full then GameTooltip:AddDoubleLine("Ø alle Bosse", IN.Clock(tm.full) .. "  (" .. tm.fullN .. ")", C.dim[1], C.dim[2], C.dim[3], 1, 1, 1) end
+        local be = tm.bestE or tm.fastE
+        if be then
+            GameTooltip:AddDoubleLine(tm.bestE and "Bestzeit (alle Bosse)" or "Schnellster Lauf", IN.Clock(be.s) .. "  ·  " .. date("%d.%m.", be.t)
+                .. (tm.bestE and "" or ("  ·  " .. be.n .. "/" .. (be.of or "?") .. " Bosse")), C.dim[1], C.dim[2], C.dim[3], C.ok[1], C.ok[2], C.ok[3])
+            local team = UI.TeamText(be)
+            GameTooltip:AddLine("Team: " .. (team or "|cff8f949fnicht gespeichert (Lauf vor 2.82.5)|r"), 1, 1, 1, true)
+        end
+    end
+    local all = IN.Times(d.key)
+    if all then
         GameTooltip:AddLine(" ")
         GameTooltip:AddLine("Letzte Läufe", C.accentHi[1], C.accentHi[2], C.accentHi[3])
-        for i = 1, math.min(6, #tm.list) do
-            local r = tm.list[i]
+        for i = 1, math.min(6, #all.list) do
+            local r = all.list[i]
             local full = r.of and r.n >= r.of
-            GameTooltip:AddDoubleLine(date("%d.%m. %H:%M", r.t), IN.Clock(r.s) .. "  ·  " .. r.n .. "/" .. (r.of or "?") .. " Bosse",
+            GameTooltip:AddDoubleLine(date("%d.%m. %H:%M", r.t) .. (r.role and ("  " .. IN.ROLES[r.role]) or ""), IN.Clock(r.s) .. "  ·  " .. r.n .. "/" .. (r.of or "?") .. " Bosse",
                 C.dim[1], C.dim[2], C.dim[3], full and C.ok[1] or 1, full and C.ok[2] or 1, full and C.ok[3] or 1)
         end
     end
     local run = IN.RunNow(d.zone)
     if run and IN.HereZone() == d.zone then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddDoubleLine("Jetzt", "läuft seit " .. IN.Clock(run), C.dim[1], C.dim[2], C.dim[3], C.accent[1], C.accent[2], C.accent[3])
+        GameTooltip:AddDoubleLine("Jetzt (" .. IN.ROLES[IN.MyRole()] .. ")", "läuft seit " .. IN.Clock(run), C.dim[1], C.dim[2], C.dim[3], C.accent[1], C.accent[2], C.accent[3])
     end
     GameTooltip:Show()
 end
@@ -987,10 +1073,18 @@ function UI:Refresh()
         else
             card.sub:SetText(Hx.text .. e.open .. "|r" .. Hx.dim .. " Reals offen" .. (e.total - e.open > 0 and (" · " .. (e.total - e.open) .. " geholt") or "") .. (e.unk > 0 and (" · " .. e.unk .. " ?") or "") .. "|r")
         end
-        local tm = IN.Times(e.d.key)
         local run = e.here == 1 and IN.RunNow(e.d.zone)
-        card.avg:SetText(run and (Hx.accent .. "läuft " .. IN.Clock(run) .. "|r")
-            or (tm and tm.avg and (Hx.dim .. "Ø Laufzeit |r" .. IN.Dur(tm.avg) .. Hx.dim .. "  (" .. tm.cnt .. (tm.cnt == 1 and " Lauf" or " Läufe") .. ")|r") or (Hx.dim .. "noch keine Laufzeit|r")))
+        local parts = {}
+        for _, role in ipairs(IN.TimeRoles(e.d.key)) do
+            local tm = IN.Times(e.d.key, role)
+            if tm and tm.avg and role ~= "?" then parts[#parts + 1] = Hx.dim .. IN.ROLES[role] .. " Ø |r" .. IN.Dur(tm.avg) end
+        end
+        if #parts == 0 then
+            local tm = IN.Times(e.d.key)
+            if tm and tm.avg then parts[1] = Hx.dim .. "Ø |r" .. IN.Dur(tm.avg) end
+        end
+        card.avg:SetText(run and (Hx.accent .. "läuft " .. IN.Clock(run) .. "|r" .. Hx.dim .. " (" .. IN.ROLES[IN.MyRole()] .. ")|r")
+            or (#parts > 0 and table.concat(parts, Hx.dim .. "  ·  |r") or (Hx.dim .. "noch keine Laufzeit|r")))
         card.avg:ClearAllPoints()
         if fin then card.avg:SetPoint("TOPLEFT", LEFT_W + 14, -28) else card.avg:SetPoint("TOPLEFT", 12, -50) end
         local sc = e.here == 1 and C.accent or (fin and C.ok or (e.done > 0 and C.warn or C.dim))

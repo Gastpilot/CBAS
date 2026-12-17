@@ -67,3 +67,30 @@ c='CBAS.Inis.UI.order[1]'
 print("2-spaltig 860:", la.eval(c+'.name:GetText()'), "| Zeilen", la.eval(c+'.nrows'), "| h", la.eval(c+'.h'), "| W", la.eval(c+'._w'))
 la.execute('CBAS.Inis.UI:Layout(1600,900)')
 print("2-spaltig 1600:", la.eval(c+'.h'), "| max scroll", la.eval('CBAS.Inis.UI.maxScroll'))
+# 2.82.5: Rolle + Team je Lauf, Zeiten je Rolle
+la.execute('''
+UnitExists=function(u) return u=="player" or u=="party1" or u=="party2" end
+local NM={player="Craphunt",party1="Snezu",party2="Turok"}
+local CL={player="WARRIOR",party1="PRIEST",party2="MAGE"}
+local GR={player="TANK",party1="HEALER",party2="DAMAGER"}
+UnitName=function(u) if u=="target" then return TNAME end return NM[u] or "Anna" end
+UnitClass=function(u) return "x", CL[u] end
+UnitGroupRolesAssigned=function(u) return GR[u] or "NONE" end
+RAID_CLASS_COLORS={WARRIOR={colorStr="ffc69b6d"},PRIEST={colorStr="ffffffff"},MAGE={colorStr="ff3fc7eb"}}
+CBAS.Klassen=CBAS.Klassen or {} 
+ROLE="tank" CBAS.Klassen.Spec=function() return {role=ROLE} end
+''')
+print("MyRole:", la.eval('CBAS.Inis.MyRole()'))
+la.execute('''local IN=CBAS.Inis
+local function Lauf(sec, role)
+  ROLE=role IN.db().run=nil INST=109 IN.RunEnter(109) 
+  for _,b in ipairs(IN.byKey.avatar.d.bosses) do NOW=NOW+sec IN.RunKill(b) end
+  NOW=NOW+5 IN.RunLeave()
+end
+Lauf(100,"tank") Lauf(80,"fury") Lauf(60,"fury") Lauf(120,"tank")''')
+for r in ["tank","dd"]:
+    t=la.eval('CBAS.Inis.Times("st","%s")'%r)
+    print(" ", r, "avg", t.avg, "cnt", t.cnt, "best", t.best, "team", la.eval('CBAS.Inis.UI.TeamText(CBAS.Inis.Times("st","%s").bestE)'%r))
+print("  Rollen:", [la.eval('CBAS.Inis.TimeRoles("st")[%d]'%i) for i in range(1,4)])
+print("Tooltip:", run('CBAS.Inis.UI:Refresh() for _,c in ipairs(CBAS.Inis.UI.order) do c.head:GetScript("OnEnter")(c.head) end'))
+print("Ø-Zeile:", la.eval('(function() for _,c in ipairs(CBAS.Inis.UI.order) do if c.e.d.key=="st" then return c.avg:GetText() end end end)()'))

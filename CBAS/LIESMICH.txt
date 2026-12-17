@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.82.4 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.82.5 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -858,6 +858,11 @@ LAGE › INIS: BOSSE FÜR LORENHALL-REALS (seit 2.51.0, /crap inis)
   SEIT 2.82.4: jede Instanz eine breite Zeile - links die Instanz (Name,
   Balken, Reals, Ø-Laufzeit), rechts ihre Bosse (bei breitem Fenster in
   mehreren Spalten).
+  SEIT 2.82.5: Laufzeiten getrennt nach deiner Rolle (Tank / DD / Heiler,
+  aus der Skillung, sonst Gruppenrolle). Links steht z. B. "Tank Ø 23 Min.
+  · DD Ø 18 Min.". Maus drauf: je Rolle Ø, Bestzeit und das Team der
+  Bestzeit (Namen in Klassenfarbe mit Rolle). Läufe von vor 2.82.5 haben
+  keine Rolle und kein Team ("Ältere Läufe").
 
 MINIMAP-KNÖPFE OHNE GOLDRING (seit 2.36.0)
   CBAS blendet bei allen Addon-Knöpfen am Kartenrand den goldenen Ring aus

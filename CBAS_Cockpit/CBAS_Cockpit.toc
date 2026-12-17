@@ -3,7 +3,7 @@
 ## Notes: Übersicht (was gerade zählt, heute und diese Woche), Erholtbonus der Twinks, Lorenhall Reals, Features, erweitertes Gildenfenster
 ## Notes-deDE: Übersicht (was gerade zählt, heute und diese Woche), Erholtbonus der Twinks, Lorenhall Reals, Features, erweitertes Gildenfenster
 ## Author: Craphunt
-## Version: 2.82.4
+## Version: 2.82.5
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## IconTexture: Interface\AddOns\CBAS\Media\Unicorn
