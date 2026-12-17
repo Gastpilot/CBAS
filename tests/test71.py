@@ -96,3 +96,4 @@ lua.execute('UNITS.nameplate5={name="Grizzlowe",id=2610} PLATES.nameplate5=Creat
 g=ev('(function() local f=CBAS.Signs.labels.nameplate5 return f and f.text._text end)()'); print("Schild über Grizzlowe:", g); assert g=="nach Ratschet"
 lua.execute('SUBZ="Pfad der Wildnis" POS.x=0.1 POS.y=0.1'); run(SG+'.Tick()'); print("wieder raus:", ev('CV.nameplateShowFriendlyNPCs')); assert ev('CV.nameplateShowFriendlyNPCs')=="0"
 lua.execute('SUBZ="Ratschet" GetZoneText=function() return "Brachland" end'); run(SG+'.Tick()'); print("Ratschet:", ev('CV.nameplateShowFriendlyNPCs')); assert ev('CV.nameplateShowFriendlyNPCs')=="1"
+print("ort:", run('CBAS.Signs.Slash("ort")'))

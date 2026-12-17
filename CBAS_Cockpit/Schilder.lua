@@ -318,6 +318,19 @@ function SG.Slash(rest)
         ns.Print("Schilder: NPC anvisieren, dann /crap schild <Text> (z. B. /crap schild Reparieren)  ·  /crap schild weg  ·  /crap schild liste. Zeppelinmeister haben ihr Schild schon, andere Dock-NPCs lernt CBAS aus ihrem Ankunftsruf.")
         return
     end
+    if low == "ort" or low == "check" then
+        -- 2.82.8: Diagnose - welchen Ort sieht CBAS, ist das ein Hafenort, wie weit ist der naechste Schild-NPC?
+        local parts = {}
+        for _, f in ipairs({ GetSubZoneText, GetMinimapZoneText, GetZoneText }) do
+            local ok, z = pcall(f or function() end)
+            parts[#parts + 1] = tostring(ok and S(z) or "?")
+        end
+        local near = SG.Nearest()
+        ns.Print(string.format("Schilder: Ort „%s“ · Hafenort: %s · nächster Schild-NPC: %s · Plaketten: %s%s · Version %s",
+            table.concat(parts, " / "), SG.InTown() and "ja" or "nein", near and string.format("%.3f", near) or "unbekannt",
+            tostring(GetCV(CVAR)), d.cvarOn and " (von CBAS an)" or "", tostring(ns.VERSION)))
+        return
+    end
     if low == "liste" then
         local n = 0
         for id, o in pairs(d.own) do n = n + 1; ns.Print(string.format("  %s (NPC %d): %s", o.name or "?", id, o.text)) end

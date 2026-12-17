@@ -3,7 +3,7 @@
 ## Notes: Maraudon-Goldfarm für Krieger: Coach-Overlay, Route, Boss-Hilfe, Mob-Tooltip, Runs/Stunde, Gold/Stunde
 ## Notes-deDE: Maraudon-Goldfarm für Krieger: Coach-Overlay, Route, Boss-Hilfe, Mob-Tooltip, Runs/Stunde, Gold/Stunde
 ## Author: Craphunt
-## Version: 2.82.7
+## Version: 2.82.8
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## OptionalDeps: CBAS_Lage
