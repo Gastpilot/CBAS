@@ -61,3 +61,9 @@ n=int(la.eval('#_O'))
 print("  letzte Karte:", la.eval('_O[%d].name:GetText()'%n), "|", la.eval('_O[%d].sub:GetText()'%n), "| h", la.eval('_O[%d].h'%n), "| sep", la.eval('_O[%d].sep:IsShown()'%n))
 print("  Kachel Reals:", la.eval('CBAS.Inis.UI.tiles.reals.val:GetText()'), la.eval('CBAS.Inis.UI.tiles.reals.bar.frac'))
 print("  Bolt-Spalte:", la.eval('(function() for _,c in ipairs(_O) do for _,r in ipairs(c.rows) do if r.b and r.b.k=="bolt" and r:IsShown() then return r.name:GetText().." | "..r.need:GetText().." | "..r.n:GetText() end end end end)()'))
+# 2.82.4: zweispaltig - Instanz links, Bosse rechts
+la.execute('CBAS.Inis.UI:Layout(860,573)')
+c='CBAS.Inis.UI.order[1]'
+print("2-spaltig 860:", la.eval(c+'.name:GetText()'), "| Zeilen", la.eval(c+'.nrows'), "| h", la.eval(c+'.h'), "| W", la.eval(c+'._w'))
+la.execute('CBAS.Inis.UI:Layout(1600,900)')
+print("2-spaltig 1600:", la.eval(c+'.h'), "| max scroll", la.eval('CBAS.Inis.UI.maxScroll'))

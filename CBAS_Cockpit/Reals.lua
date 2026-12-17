@@ -611,7 +611,9 @@ local UI = {}
 IN.UI = UI
 -- 2.82.3 (Spielerwunsch "uebersichtlicher"): Kennzahl-Kacheln oben, Fortschrittsbalken je Dungeon,
 -- feste Spalten in den Boss-Zeilen, Zebra-Streifen, fertige Dungeons klein ans Ende.
-local CARD_W, GAP, HEAD_H, ROW_H, N_W = 268, 12, 52, 17, 34
+local CARD_W, GAP, HEAD_H, ROW_H, N_W = 268, 10, 52, 17, 34
+-- 2.82.4 (Spielerwunsch): jede Instanz eine breite Zeile, links die Instanz, rechts ihre Bosse
+local LEFT_W, LEFT_H, BOSS_COL_MIN = 250, 66, 250
 local HERO_H = 62
 local TOP = -38 - HERO_H - 12             -- erste Kartenzeile
 
@@ -731,37 +733,40 @@ function UI:Card(i)
     c.stripe:SetPoint("TOPLEFT")
     c.stripe:SetPoint("BOTTOMLEFT")
     c.stripe:SetWidth(3)
-    -- Zeile 1: Name | Bosse x/n
+    -- Spalte 1: die Instanz
     c.name = FS(c, "GameFontNormal", C.text)
     c.name:SetPoint("TOPLEFT", 12, -9)
-    c.name:SetWidth(CARD_W - 80)
+    c.name:SetWidth(LEFT_W - 70)
     c.name:SetJustifyH("LEFT")
     c.name:SetWordWrap(false)
     c.cnt = FS(c, "GameFontHighlightSmall")
-    c.cnt:SetPoint("TOPRIGHT", -10, -10)
+    c.cnt:SetPoint("TOPRIGHT", c, "TOPLEFT", LEFT_W - 10, -10)
     c.cnt:SetJustifyH("RIGHT")
-    -- Zeile 2: Fortschritt (Bosse)
     c.bar = Bar(c, 3)
     c.bar.bg:SetPoint("TOPLEFT", 12, -27)
-    -- Zeile 3: Reals offen/geholt | Ø-Zeit
     c.sub = FS(c, "GameFontDisableSmall")
     c.sub:SetPoint("TOPLEFT", 12, -35)
-    c.sub:SetWidth(CARD_W - 24 - 92)
+    c.sub:SetWidth(LEFT_W - 22)
     c.sub:SetJustifyH("LEFT")
     c.sub:SetWordWrap(false)
     c.avg = FS(c, "GameFontDisableSmall")
-    c.avg:SetPoint("TOPRIGHT", -10, -35)
-    c.avg:SetJustifyH("RIGHT")
+    c.avg:SetPoint("TOPLEFT", 12, -50)
+    c.avg:SetJustifyH("LEFT")
+    -- Trennlinie zwischen den Spalten
     c.sep = c:CreateTexture(nil, "ARTWORK")
     c.sep:SetTexture(T.WHITE)
     c.sep:SetVertexColor(1, 1, 1, 0.06)
-    c.sep:SetHeight(1)
-    c.sep:SetPoint("TOPLEFT", 8, -HEAD_H + 3)
-    c.sep:SetPoint("TOPRIGHT", -8, -HEAD_H + 3)
+    c.sep:SetWidth(1)
+    c.sep:SetPoint("TOPLEFT", LEFT_W, -8)
+    c.sep:SetPoint("BOTTOMLEFT", LEFT_W, 8)
+    -- Spalte 2 bei fertigen Instanzen: eine Zeile Text
+    c.done = FS(c, "GameFontDisableSmall")
+    c.done:SetPoint("TOPLEFT", LEFT_W + 14, -12)
+    c.done:SetJustifyH("LEFT")
     c.head = CreateFrame("Frame", nil, c)
     c.head:SetPoint("TOPLEFT", 0, 0)
-    c.head:SetPoint("TOPRIGHT", 0, 0)
-    c.head:SetHeight(HEAD_H - 4)
+    c.head:SetPoint("BOTTOMLEFT", 0, 0)
+    c.head:SetWidth(LEFT_W)
     if c.head.EnableMouse then c.head:EnableMouse(true) end
     c.head:SetScript("OnEnter", function(h) UI:HeadTip(h, c.e) end)
     c.head:SetScript("OnLeave", function() GameTooltip_Hide() end)
@@ -890,33 +895,37 @@ local function FitRow(r, rw)
     r.name:SetWidth(math.max(40, rw - 19 - N_W - 10 - nw))
 end
 
--- Karten in Spalten setzen (immer in die kuerzeste Spalte); fertige Dungeons am Ende
+-- Instanzen untereinander, volle Breite; rechts die Bosse in 1..n Unterspalten (von oben nach unten)
 function UI:Place()
     if not self.order then return end
     local W = self.W or 828
-    local ncol = math.max(1, math.floor((W + GAP) / (CARD_W + GAP)))
-    local cw = math.floor((W - (ncol - 1) * GAP) / ncol)
-    local colH = {}
-    for i = 1, ncol do colH[i] = 0 end
     local viewH = (self.H or 545) + TOP - 26
+    local rightW = W - LEFT_W - 16
+    local bc = math.max(1, math.floor(rightW / BOSS_COL_MIN))
+    local colW = math.floor(rightW / bc)
+    local y0 = 0
     for _, c in ipairs(self.order) do
-        local best = 1
-        for i = 2, ncol do if colH[i] < colH[best] then best = i end end
-        c:SetWidth(cw)
-        for _, r in ipairs(c.rows) do FitRow(r, cw - 16) end
-        c.name:SetWidth(cw - 80)
-        c.sub:SetWidth(cw - 24 - 92)
-        c.bar:Place(cw - 22)
+        c:SetWidth(W)
+        c.bar:Place(LEFT_W - 22)
+        local n = c.nrows or 0
+        local per = n > 0 and math.ceil(n / math.min(bc, n)) or 0
+        for k = 1, n do
+            local r = c.rows[k]
+            local col, row = math.floor((k - 1) / per), (k - 1) % per
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", c, "TOPLEFT", LEFT_W + 8 + col * colW, -8 - row * ROW_H)
+            FitRow(r, colW - 8)
+            r.zebra:SetVertexColor(1, 1, 1, (row % 2 == 1) and 0.03 or 0)
+        end
+        c.h = n > 0 and math.max(LEFT_H, 16 + per * ROW_H) or 50
+        c:SetHeight(c.h)
         c:ClearAllPoints()
-        local y = TOP - colH[best] + (self.scroll or 0)
-        c:SetPoint("TOPLEFT", self.panel, "TOPLEFT", 16 + (best - 1) * (cw + GAP), y)
-        local vis = (y <= TOP + 1) and (y - c.h >= TOP - viewH - 1)
-        c:SetShown(vis)
-        colH[best] = colH[best] + c.h + GAP
+        local y = TOP - y0 + (self.scroll or 0)
+        c:SetPoint("TOPLEFT", self.panel, "TOPLEFT", 16, y)
+        c:SetShown((y <= TOP + 1) and (y - c.h >= TOP - viewH - 1))
+        y0 = y0 + c.h + GAP
     end
-    local maxH = 0
-    for i = 1, ncol do if colH[i] > maxH then maxH = colH[i] end end
-    self.maxScroll = math.max(0, maxH - GAP - viewH)
+    self.maxScroll = math.max(0, y0 - GAP - viewH)
     if (self.scroll or 0) > self.maxScroll then self.scroll = self.maxScroll end
     self.more:SetText(self.maxScroll > 0 and ("Mausrad: mehr Dungeons (" .. math.floor((self.scroll or 0) / math.max(1, self.maxScroll) * 100 + 0.5) .. " %)") or "")
 end
@@ -971,16 +980,19 @@ function UI:Refresh()
         card.e = e
         card.name:SetText((e.here == 1 and (Hx.accent .. "› |r") or "") .. (fin and Hx.dim or "") .. e.d.name .. (fin and "|r" or ""))
         card.cnt:SetText((fin and Hx.ok or Hx.text) .. e.done .. "/" .. e.n .. "|r" .. Hx.dim .. " Bosse|r")
+        card.done:SetText(fin and (Hx.ok .. "heute alles gelegt|r") or "")
         card.bar:Set(e.n > 0 and e.done / e.n or 0, fin and C.ok or (e.here == 1 and C.accent or C.warn))
         if fin then
-            card.sub:SetText(Hx.ok .. "heute alles gelegt|r" .. Hx.dim .. " · " .. e.total .. " Reals|r")
+            card.sub:SetText(Hx.ok .. e.total .. " Reals geholt|r")
         else
             card.sub:SetText(Hx.text .. e.open .. "|r" .. Hx.dim .. " Reals offen" .. (e.total - e.open > 0 and (" · " .. (e.total - e.open) .. " geholt") or "") .. (e.unk > 0 and (" · " .. e.unk .. " ?") or "") .. "|r")
         end
         local tm = IN.Times(e.d.key)
         local run = e.here == 1 and IN.RunNow(e.d.zone)
         card.avg:SetText(run and (Hx.accent .. "läuft " .. IN.Clock(run) .. "|r")
-            or (tm and tm.avg and (Hx.dim .. "Ø |r" .. IN.Dur(tm.avg)) or ""))
+            or (tm and tm.avg and (Hx.dim .. "Ø Laufzeit |r" .. IN.Dur(tm.avg) .. Hx.dim .. "  (" .. tm.cnt .. (tm.cnt == 1 and " Lauf" or " Läufe") .. ")|r") or (Hx.dim .. "noch keine Laufzeit|r")))
+        card.avg:ClearAllPoints()
+        if fin then card.avg:SetPoint("TOPLEFT", LEFT_W + 14, -28) else card.avg:SetPoint("TOPLEFT", 12, -50) end
         local sc = e.here == 1 and C.accent or (fin and C.ok or (e.done > 0 and C.warn or C.dim))
         card.stripe:SetVertexColor(sc[1], sc[2], sc[3], 0.9)
         T.Box(card, fin and { 1, 1, 1, 0.02 } or C.card, e.here == 1 and C.accent or C.line)
@@ -1011,9 +1023,7 @@ function UI:Refresh()
             end
         end
         for k = j + 1, #card.rows do card.rows[k]:Hide(); card.rows[k].b = nil end
-        card.sep:SetShown(j > 0)
-        card.h = j > 0 and (HEAD_H + j * ROW_H + 8) or (HEAD_H - 4)
-        card:SetHeight(card.h)
+        card.nrows = j
         card:Show()
         self.order[#self.order + 1] = card
     end
