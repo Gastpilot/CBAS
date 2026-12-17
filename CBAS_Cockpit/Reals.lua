@@ -104,8 +104,9 @@ IN.DUNGEONS = {
         { k = "vitrix", en = "Vitrix", n = 1, npc = { 272561 }, need = "15x grün", how = "15 grüne Machtkristalle (Un'Goro) am grünen Kontrollpult in der Höhle hinter dem Bergtor bei den Raptoren Izha'Rel und Tor'Rel (Norden)" },
         { k = "nanaya", en = "Nanaya", n = 1, enc = { 3502 } },
     } },
-    { key = "stratl", name = "Stratholme (lebendig)", zone = 329, bosses = {
-        { k = "unforgiven", en = "The Unforgiven", n = 1, enc = { 472 }, npc = { 10516 } },
+    -- 2.82.9 (Spielerwunsch): lebendig + untot in einem Block; wing = Ueberschrift in der Bossliste
+    { key = "strat", name = "Stratholme", zone = 329, bosses = {
+        { k = "unforgiven", wing = "Lebendig", en = "The Unforgiven", n = 1, enc = { 472 }, npc = { 10516 } },
         { k = "timmy", en = "Timmy the Cruel", n = 1, need = "Platz leeren", how = "Alle Gegner auf dem Kreuzfahrerplatz töten, dann kommt Timmy.", enc = { 474 }, npc = { 10808 } },
         { k = "malor", en = "Malor the Zealous", alt = { "Commander Malor" }, n = 1, enc = { 476 }, npc = { 11032 } },
         { k = "malown", en = "Postmaster Malown", n = 1, need = "3 Briefkästen", how = "Der Stratholme-Kurier (Geist, läuft am Königsplatz) droppt 3 Briefkasten-Schlüssel. Beim 3. geöffneten Briefkasten kommt Malown mit 3 Untoten Postboten (Fluch entfernen, Furcht).", enc = { 1885 }, npc = { 11143 } },
@@ -114,9 +115,7 @@ IN.DUNGEONS = {
         { k = "willey", en = "Cannon Master Willey", n = 1, enc = { 475 }, npc = { 10997 } },
         { k = "galford", en = "Archivist Galford", n = 1, enc = { 477 }, npc = { 10811 } },
         { k = "balnazzar", en = "Balnazzar", n = 1, enc = { 478 }, npc = { 10813, 10812 } },
-    } },
-    { key = "stratu", name = "Stratholme (untot)", zone = 329, bosses = {
-        { k = "nerubenkan", en = "Nerub'enkan", n = 1, enc = { 480 }, npc = { 10437 } },
+        { k = "nerubenkan", wing = "Untot", en = "Nerub'enkan", n = 1, enc = { 480 }, npc = { 10437 } },
         { k = "anastari", en = "Baroness Anastari", n = 1, enc = { 479 }, npc = { 10436 } },
         { k = "maleki", en = "Maleki the Pallid", n = 1, enc = { 481 }, npc = { 10438 } },
         { k = "barthilas", en = "Magistrate Barthilas", n = 1, enc = { 482 }, npc = { 10435 } },
@@ -161,6 +160,17 @@ function IN.db()
     t.hide = t.hide                    -- Erledigte ausblenden
     t.reals = t.reals or {}            -- [Boss] = { n, how = "gelernt"/"hand", t } - selbst gesehene/gesetzte Reals
     t.times = t.times or {}            -- [Dungeon] = { {s Sekunden, t Start, n Bosse, of Bosse gesamt}, ... } neueste zuerst
+    -- 2.82.9: Strat lebendig/untot zusammengelegt -> alte Laufzeiten zusammenfuehren
+    if t.times.stratl or t.times.stratu then
+        local m = t.times.strat or {}
+        for _, k in ipairs({ "stratl", "stratu" }) do
+            for _, e in ipairs(t.times[k] or {}) do m[#m + 1] = e end
+            t.times[k] = nil
+        end
+        table.sort(m, function(a, b) return (a.t or 0) > (b.t or 0) end)
+        while #m > 30 do table.remove(m) end
+        t.times.strat = m
+    end
     return t
 end
 
@@ -1254,8 +1264,28 @@ function UI:Refresh()
         T.Box(card, fin and { 1, 1, 1, 0.02 } or C.card, e.here == 1 and C.accent or C.line)
         local j = 0
         if not fin then                    -- fertige Dungeons: nur der Kopf
+            -- Fluegel mit sichtbaren Bossen (fuer Ueberschriften wie "Lebendig" / "Untot")
+            local wingVis, curWing = {}, nil
+            for _, b in ipairs(e.d.bosses) do
+                curWing = b.wing or curWing
+                if curWing and not (hide and IN.DoneAt(b, c)) then wingVis[curWing] = true end
+            end
+            curWing = nil
             for _, b in ipairs(e.d.bosses) do
                 local done = IN.DoneAt(b, c)
+                if b.wing then
+                    curWing = b.wing
+                    if wingVis[curWing] then
+                        j = j + 1
+                        local h = self:Row(card, j)
+                        h.b = nil
+                        h.ic:SetVertexColor(1, 1, 1, 0)
+                        h.name:SetText(Hx.accent .. T.Upper(b.wing) .. "|r")
+                        h.need:SetText("")
+                        h.n:SetText("")
+                        h:Show()
+                    end
+                end
                 if not (hide and done) then
                     j = j + 1
                     local r = self:Row(card, j)

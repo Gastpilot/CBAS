@@ -117,3 +117,11 @@ g=la.eval('CBAS.Inis.Times("st").gold')
 print("Gold: n", g.n, "avg", g.avg, "perHour", g.perHour, "Text", la.eval('CBAS.Inis.Gold(CBAS.Inis.Times("st").gold.avg)'))
 print("Anzeige:", run('CBAS.Inis.UI:Refresh() for _,c in ipairs(CBAS.Inis.UI.order) do c.head:GetScript("OnEnter")(c.head) end'),
       la.eval('(function() for _,c in ipairs(CBAS.Inis.UI.order) do if c.e.d.key=="st" then return c.gold:GetText() end end end)()'))
+# 2.82.9: Strat in einem Block mit Ueberschriften, alte Laufzeiten zusammengefuehrt
+la.execute('local t=CBAS.Inis.db() t.times.stratl={{s=600,t=10,n=8,of=8}} t.times.stratu={{s=500,t=20,n=6,of=6}} CBAS.Inis.db()')
+print("Migration:", la.eval('#CBAS.Inis.db().times.strat'), la.eval('CBAS.Inis.db().times.stratl == nil'), la.eval('CBAS.Inis.db().times.strat[1].s'))
+la.execute('CBAS.Inis.db().hide=nil CBAS.Inis.Char().k={} CBAS.Inis.UI:Refresh()')
+la.execute('_C=nil for _,c in ipairs(CBAS.Inis.UI.order) do if c.e.d.key=="strat" then _C=c end end')
+print("Block:", la.eval('_C.name:GetText()'), "| Zeilen", la.eval('_C.nrows'))
+print("  Zeile1:", la.eval('_C.rows[1].name:GetText()'), la.eval('_C.rows[1].b == nil'), "| Zeile11:", la.eval('_C.rows[11].name:GetText()'), "| Zeile12:", la.eval('_C.rows[12].name:GetText()'))
+print("Header-Hover:", run('_C.rows[1]:GetScript("OnEnter")(_C.rows[1]) _C.rows[1]:GetScript("OnClick")(_C.rows[1],"LeftButton")'))
