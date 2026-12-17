@@ -52,3 +52,5 @@ print("need:", la.eval('CBAS.Inis.byKey.bolt.need'), la.eval('CBAS.Inis.byKey.ki
 print("Zeile:", run('CBAS.Inis.db().hide=nil for _,c in ipairs(CBAS.Inis.char and {} or {}) do end CBAS.Inis.Char().k={} CBAS.Inis.UI:Refresh()'),
       la.eval('(function() for _,c in ipairs(CBAS.Inis.UI.order) do for _,r in ipairs(c.rows) do if r.b and r.b.k=="bolt" and r:IsShown() then return r.name:GetText() end end end end)()'))
 print("Tooltip Kirtonos:", run('for _,c in ipairs(CBAS.Inis.UI.order) do for _,r in ipairs(c.rows) do if r.b and r.b.k=="kirtonos" then r:GetScript("OnEnter")(r) end end end'))
+# 2.82.2: Strat-Hinweise, Hammerschmied
+print("Strat:", la.eval('CBAS.Inis.byKey.ezra.need'), la.eval('CBAS.Inis.byKey.malown.need'), la.eval('CBAS.Inis.byKey.hammersmith.need'), la.eval('CBAS.Inis.Value(CBAS.Inis.byKey.hammersmith)'))
