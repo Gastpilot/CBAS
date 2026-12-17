@@ -76,3 +76,17 @@ print("Lauf:", v[0]); print("Fazit:", v[1]); print("Zeile 1:", v[2], v[3], "| fa
 assert v[4] and v[5] and "Snezu" in v[2]
 print(run('SlashCmdList["CBAS"]("raid beute")'))
 print("OK")
+
+# 2.81.1: deutsche Würfelzeile (Positions-Platzhalter %1$s) + Forever-Links in Ansagen
+pat=ev('CBAS.Raid.FmtToPattern("%1$s würfelt. Ergebnis: %2$d (%3$d-%4$d)")')
+print("Würfelmuster:", pat)
+m=lua.eval('function(p) return ("Craphunt Qt würfelt. Ergebnis: 87 (1-100)"):match(p) end')(pat)
+print("erkannt:", m); assert m==("Craphunt Qt","87","1","100")
+r=lua.eval('function() return CBAS.Raid.ParseRoll("Craphunt Qt würfelt. Ergebnis: 87 (1-100)") end')()
+print("ParseRoll:", r); assert r==("Craphunt Qt",87,1,100)
+# keine Fehler mehr bei normalen Systemmeldungen
+print("Systemmeldung:", lua.eval('function() return pcall(CBAS.Raid.ParseRoll, "Plündern zu \\"Plündern als Gruppe\\" geändert.") end')())
+assert lua.eval('function() return pcall(CBAS.Raid.ParseRoll, "Plündern zu \\"Plündern als Gruppe\\" geändert.") end')()==True
+lk=lua.eval('function(m) return m:match("(|c%w+:?|Hitem:.-|h.-|h|r)") end')("{rt3} Gargul : I received |cnIQ1:|Hitem:9421::::|h[Stein]|h|r from Kl")
+print("Link aus Chat:", lk); assert lk=="|cnIQ1:|Hitem:9421::::|h[Stein]|h|r"
+print("OK 2.81.1")

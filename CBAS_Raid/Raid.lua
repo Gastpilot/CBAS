@@ -337,12 +337,15 @@ end
 ---------------------------------------------------------------------------
 local function FmtToPattern(fmt)
     if type(fmt) ~= "string" then return nil end
-    local pat = fmt:gsub("([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1")
+    -- 2.81.1: auch "%" maskieren (vorher blieb "%1$s" stehen -> "invalid capture index" bei jeder Systemmeldung,
+    -- deutsche /roll-Zeilen wurden nie erkannt)
+    local pat = fmt:gsub("([%%%^%$%(%)%.%[%]%*%+%-%?])", "%%%1")
     pat = pat:gsub("%%%%s", "(.-)"):gsub("%%%%d", "(%%d+)")
     -- %1$s-Formen
     pat = pat:gsub("%%%%%d%%%$s", "(.-)"):gsub("%%%%%d%%%$d", "(%%d+)")
     return "^" .. pat .. "$"
 end
+R.FmtToPattern = FmtToPattern
 local ROLL_PATS
 local function RollPatterns()
     if ROLL_PATS then return ROLL_PATS end
@@ -358,8 +361,8 @@ function R.ParseRoll(msg)
     msg = S(msg)
     if type(msg) ~= "string" then return nil end
     for _, p in ipairs(RollPatterns()) do
-        local who, roll, lo, hi = msg:match(p)
-        if who and roll then return who, tonumber(roll), tonumber(lo), tonumber(hi) end
+        local ok, who, roll, lo, hi = pcall(string.match, msg, p)
+        if ok and who and roll then return who, tonumber(roll), tonumber(lo), tonumber(hi) end
     end
 end
 
@@ -374,7 +377,7 @@ function R.Announce(link, by, source)
     local cur = R.sess
     if cur and cur.id == id and now() - cur.at < 20 then return cur end   -- gleiche Ansage doppelt
     local sr = R.SRFor(id)
-    local s = { id = id, link = link:match("(|c%x+|Hitem:.-|h.-|h|r)") or link, t = time(), at = now(), by = by, src = source,
+    local s = { id = id, link = link:match("(|c%w+:?|Hitem:.-|h.-|h|r)") or link, t = time(), at = now(), by = by, src = source,
         rolls = {}, sr = sr and #sr or 0 }
     raid.sess[#raid.sess + 1] = s
     while #raid.sess > R.MAX_SESS do table.remove(raid.sess, 1) end
@@ -482,7 +485,8 @@ function R.ParseLoot(msg)
     end
     if not link then
         for _, p in ipairs(LootPatterns()) do
-            local a, b = msg:match(p[1])
+            local ok, a, b = pcall(string.match, msg, p[1])
+            if not ok then a, b = nil, nil end
             if a then
                 if p[2] then who, link = ns.playerFull or R.UnitFull("player"), a else who, link = a, b end
                 break
@@ -841,7 +845,10 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
         if msg and msg:find("|Hitem:", 1, true) then
             -- nur Ansagen mit genau einem Gegenstand (Listen mit vielen Links sind keine Wurf-Ansage)
             local _, count = msg:gsub("|Hitem:", "")
-            if count == 1 then R.Announce(msg:match("(|c%x+|Hitem:.-|h.-|h|r)") or msg, S(a2), CHATS[event]) end
+            -- Gargul meldet Handel ("I received X from Y") – keine Wurf-Ansage
+            local low = msg:lower()
+            if low:find("i received", 1, true) or low:find("traded", 1, true) or low:find("erhalten von", 1, true) then count = 0 end
+            if count == 1 then R.Announce(msg:match("(|c%w+:?|Hitem:.-|h.-|h|r)") or msg, S(a2), CHATS[event]) end
         end
     elseif event == "START_LOOT_ROLL" then
         local link = GetLootRollItemLink and S(P(GetLootRollItemLink, a1))

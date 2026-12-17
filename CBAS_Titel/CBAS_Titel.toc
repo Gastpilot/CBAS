@@ -3,7 +3,7 @@
 ## Notes: Alle Titel in Forever nach Herkunft, mit deinem Stand
 ## Notes-deDE: Alle Titel in Forever nach Herkunft, mit deinem Stand
 ## Author: Craphunt
-## Version: 2.81.0
+## Version: 2.81.1
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## OptionalDeps: CBAS_Cockpit, CBAS_PvP
