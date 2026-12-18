@@ -125,3 +125,35 @@ la.execute('_C=nil for _,c in ipairs(CBAS.Inis.UI.order) do if c.e.d.key=="strat
 print("Block:", la.eval('_C.name:GetText()'), "| Zeilen", la.eval('_C.nrows'))
 print("  Zeile1:", la.eval('_C.rows[1].name:GetText()'), la.eval('_C.rows[1].b == nil'), "| Zeile11:", la.eval('_C.rows[11].name:GetText()'), "| Zeile12:", la.eval('_C.rows[12].name:GetText()'))
 print("Header-Hover:", run('_C.rows[1]:GetScript("OnEnter")(_C.rows[1]) _C.rows[1]:GetScript("OnClick")(_C.rows[1],"LeftButton")'))
+# 2.83.1: selbstheilende Erkennung (Cinder: falsche NPC-ID)
+la.execute('''
+local IN=CBAS.Inis
+IN.Char().k={} IN.db().pending=nil IN.db().npcMap=nil IN.fresh={}
+INST=3001
+PRINTS={} local P=CBAS.Print CBAS.Print=function(t) PRINTS[#PRINTS+1]=t end
+LOOT={}
+GetNumLootItems=function() return #LOOT end
+GetLootSlotType=function(i) return LOOT[i].real and 3 or 1 end
+GetLootSlotInfo=function(i) return nil, LOOT[i].real and "Angelaufener Undermine-Real" or "Ding", LOOT[i].n end
+GetLootSourceInfo=function(i) return LOOT[i].src, LOOT[i].n end
+GUID=function(npc) return "Creature-0-1-1-1-"..npc.."-000" end
+''')
+# 1) Real von bekanntem Boss (Vitrix), Kill verpasst -> trotzdem abgehakt
+la.execute('LOOT={{real=true,n=1,src=GUID(272561)}} CBAS.Inis.OnLoot()')
+print("Vitrix nur gelootet -> abgehakt:", la.eval('CBAS.Inis.DoneAt(CBAS.Inis.byKey.vitrix) ~= nil'))
+# 2) Cinder mit unbekannter ID, Name per Maus gesehen (deutscher Name unbekannt) -> pending
+la.execute('TGT=GUID(299999) TNAME="Glutkralle" CBAS.Inis.See("target") LOOT={{real=true,n=1,src=GUID(299999)}} CBAS.Inis.OnLoot()')
+p=la.eval('(CBAS.Inis.PendingFor(3001))')
+print("unbekannt -> pending:", p.name, p.n, "| Chat:", la.eval('PRINTS[#PRINTS]'))
+print("Cinder abgehakt?", la.eval('CBAS.Inis.DoneAt(CBAS.Inis.byKey.cinder) ~= nil'))
+la.execute('CBAS.Inis.UI:Refresh() _C=nil for _,c in ipairs(CBAS.Inis.UI.order) do if c.e.d.key=="shaper" then _C=c end end')
+print("Hinweiszeile:", la.eval('_C.rows[1].name:GetText()'))
+# Shift+Klick auf Cinder
+la.execute('IsShiftKeyDown=function() return true end for _,r in ipairs(_C.rows) do if r.b and r.b.k=="cinder" then r:GetScript("OnClick")(r,"LeftButton") end end IsShiftKeyDown=function() return false end')
+print("zugeordnet:", la.eval('CBAS.Inis.db().npcMap[299999]'), la.eval('CBAS.Inis.Name(CBAS.Inis.byKey.cinder)'), la.eval('CBAS.Inis.DoneAt(CBAS.Inis.byKey.cinder) ~= nil'), la.eval('(CBAS.Inis.PendingFor(3001)) == nil'), "|", la.eval('PRINTS[#PRINTS]'))
+# 3) naechster Tag: Ziel stirbt mit der gelernten ID -> automatisch
+la.execute('CBAS.Inis.Char().k={} TGT=GUID(299999) TNAME="Glutkralle" UnitIsDead=function() return true end CBAS.Inis.OnTargetDead()')
+print("naechstes Mal automatisch:", la.eval('CBAS.Inis.DoneAt(CBAS.Inis.byKey.cinder) ~= nil'))
+# 4) Name passt (englisch) bei falscher ID -> ID wird gemerkt
+la.execute('CBAS.Inis.Char().k={} TGT=GUID(288888) TNAME="Bolt" CBAS.Inis.OnTargetDead()')
+print("Bolt per Name, ID gemerkt:", la.eval('CBAS.Inis.db().npcMap[288888]'))

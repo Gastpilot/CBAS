@@ -236,12 +236,44 @@ local function IsRealName(name)
     return l and (l:find("undermine", 1, true) or l:find("lorenhall", 1, true)) and true or false
 end
 
+-- 2.83.1 (Spieler: "Cinder Real gelootet, nichts abgehakt"): selbstheilend.
+-- * Boss ueber NPC-ID aus der Liste ODER gelernte Zuordnung (db.npcMap) ODER Name (gesehen per Ziel/Maus)
+-- * Real von einem Boss gelootet = Boss gelegt (auch wenn der Kill verpasst wurde)
+-- * Real von unbekannter Quelle im Dungeon -> db.pending; Shift+Klick auf den Boss ordnet zu
+IN.seen = {}                       -- [npcID] = Name (diese Sitzung, aus Ziel/Mouseover in Dungeons)
+function IN.See(unit)
+    local npc = IN.NpcID(UnitGUID and UnitGUID(unit))
+    local nm = npc and S(UnitName(unit))
+    if npc and type(nm) == "string" and nm ~= "" then IN.seen[npc] = nm end
+end
+
+function IN.BossByNpc(npc)
+    if not npc then return nil end
+    if byNpc[npc] then return byNpc[npc] end
+    local m = IN.db().npcMap
+    return m and m[npc] and byKey[m[npc]] or nil
+end
+
+-- Boss zu einer NPC-ID ueber den Namen finden (nur Bosse des aktuellen Dungeons); merkt die ID
+function IN.BossByName(npc, name, zone)
+    local b = byName[Low(name)] or (name and IN.LearnedByName(name))
+    if b and zone and b.d.zone ~= zone then b = nil end
+    if b and npc and not byNpc[npc] then
+        local t = IN.db()
+        t.npcMap = t.npcMap or {}
+        t.npcMap[npc] = b.k
+    end
+    return b
+end
+
 function IN.OnLoot()
-    if not next(IN.fresh) or not GetNumLootItems then return end
+    if not GetNumLootItems then return end
+    local here = IN.HereZone()
+    if not here and not next(IN.fresh) then return end
     local q, max = IN.Reals()
     local atCap = q and max and max > 0 and q >= max
     local n = S(GetNumLootItems()) or 0
-    local found = {}                 -- [Boss-Schluessel] = Reals
+    local found, real = {}, {}      -- [Boss] = Reals / hatte Real-Slot
     for slot = 1, n do
         local isReal = false
         local okT, slotType = pcall(GetLootSlotType, slot)
@@ -250,16 +282,64 @@ function IN.OnLoot()
         local src = { GetLootSourceInfo and GetLootSourceInfo(slot) }
         for i = 1, #src, 2 do
             local npc = IN.NpcID(src[i])
-            local b = npc and byNpc[npc]
-            if b and IN.fresh[b.k] then
-                found[b.k] = (found[b.k] or 0) + (isReal and (S(src[i + 1]) or S(qty) or 1) or 0)
+            local cnt = isReal and (S(src[i + 1]) or S(qty) or 1) or 0
+            local b = IN.BossByNpc(npc) or (npc and IN.seen[npc] and IN.BossByName(npc, IN.seen[npc], here))
+            if b and (IN.fresh[b.k] or isReal) then
+                found[b.k] = (found[b.k] or 0) + cnt
+                if isReal then real[b.k] = true end
+            elseif npc and isReal and here then
+                IN.AddPending(npc, IN.seen[npc], here, cnt)
             end
         end
     end
     for k, v in pairs(found) do
+        local b = byKey[k]
+        if real[k] and not IN.DoneAt(b) then IN.RunKill(b); IN.Mark(b, "auto") end
         IN.fresh[k] = nil
-        if v > 0 or not atCap then IN.Learn(byKey[k], math.min(5, v)) end
+        if v > 0 or not atCap then IN.Learn(b, math.min(5, v)) end
     end
+end
+
+-- unbekannte Real-Quelle merken (eine Chatzeile je NPC)
+function IN.AddPending(npc, name, zone, cnt)
+    local t = IN.db()
+    t.pending = t.pending or {}
+    local p = t.pending[npc]
+    if not p then
+        local dn
+        for _, d in ipairs(IN.DUNGEONS) do if d.zone == zone then dn = d.name; break end end
+        ns.Print(string.format("Lorenhall Reals: Real von %s gelootet (%s) - CBAS kennt diesen Boss noch nicht. Im Cockpit › Lorenhall Reals: Shift+Klick auf den richtigen Boss.",
+            name and ("„" .. name .. "“") or ("NPC " .. npc), dn or "Dungeon"))
+    end
+    t.pending[npc] = { name = name or (p and p.name), zone = zone, n = math.max(cnt or 1, 1), t = time() }
+    IN.Changed()
+end
+
+-- juengste offene Real-Quelle in einer Zone (24 Std.)
+function IN.PendingFor(zone)
+    local best, bnpc
+    for npc, p in pairs(IN.db().pending or {}) do
+        if p.zone == zone and time() - (p.t or 0) < 86400 and (not best or p.t > best.t) then best, bnpc = p, npc end
+    end
+    return best, bnpc
+end
+
+-- Shift+Klick: Quelle diesem Boss zuordnen -> ID merken, Name merken, abhaken, Reals lernen
+function IN.Assign(key)
+    local b = byKey[key]
+    if not b then return false end
+    local p, npc = IN.PendingFor(b.d.zone)
+    if not p then return false end
+    local t = IN.db()
+    t.npcMap = t.npcMap or {}
+    t.npcMap[npc] = b.k
+    if p.name and p.name ~= b.en then t.names[b.k] = p.name end
+    t.pending[npc] = nil
+    if not IN.DoneAt(b) then IN.Mark(b, "auto") end
+    IN.fresh[b.k] = nil
+    IN.Learn(b, math.min(5, p.n or 1))
+    ns.Print(string.format("Lorenhall Reals: %s zugeordnet - ab jetzt erkennt CBAS ihn selbst.", IN.Name(b)))
+    return true
 end
 
 -- von Hand: Rechtsklick schaltet 0 -> 1 -> 2 -> 3 -> Liste
@@ -341,7 +421,7 @@ function IN.OnTargetDead()
     local dead = UnitIsDead and S(UnitIsDead("target"))
     if dead ~= true then return nil end
     local npc = IN.NpcID(UnitGUID and UnitGUID("target"))
-    local b = (npc and byNpc[npc]) or byName[Low(S(UnitName("target")))] or IN.LearnedByName(S(UnitName("target")))
+    local b = IN.BossByNpc(npc) or IN.BossByName(npc, S(UnitName("target")), IN.HereZone())
     if not b then return nil end
     -- Name im Client merken (z. B. deutscher Bossname)
     local nm = S(UnitName("target"))
@@ -1099,7 +1179,8 @@ function UI:Row(c, j)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r:SetScript("OnClick", function(s, btn)
         if not s.b then return end
-        if btn == "RightButton" then IN.CycleValue(s.b.k) else IN.Toggle(s.b.k) end
+        if btn == "LeftButton" and IsShiftKeyDown and IsShiftKeyDown() and IN.PendingFor(s.b.d.zone) then IN.Assign(s.b.k)
+        elseif btn == "RightButton" then IN.CycleValue(s.b.k) else IN.Toggle(s.b.k) end
         if s:IsMouseOver() and s:GetScript("OnEnter") then s:GetScript("OnEnter")(s) end
     end)
     r:SetScript("OnEnter", function(s)
@@ -1111,6 +1192,8 @@ function UI:Row(c, j)
         GameTooltip:SetText(IN.Name(b), 1, 1, 1)
         if IN.Name(b) ~= b.en then GameTooltip:AddLine(b.en, C.dim[1], C.dim[2], C.dim[3]) end
         if b.how then GameTooltip:AddLine("Zum Beschwören: " .. b.how, C.warn[1], C.warn[2], C.warn[3], true) end
+        local pend = IN.PendingFor(b.d.zone)
+        if pend then GameTooltip:AddLine("Shift+Klick: Real von " .. (pend.name and ("„" .. pend.name .. "“") or "unbekanntem Boss") .. " diesem Boss zuordnen", C.accent[1], C.accent[2], C.accent[3], true) end
         local v, how = IN.Value(b)
         local o = IN.db().reals[b.k]
         local src = how == "gelernt" and ("selbst gesehen am " .. date("%d.%m.", o.t)) or (how == "hand" and "von dir gesetzt") or "laut Liste (Method.gg)"
@@ -1271,6 +1354,17 @@ function UI:Refresh()
                 if curWing and not (hide and IN.DoneAt(b, c)) then wingVis[curWing] = true end
             end
             curWing = nil
+            local pend = IN.PendingFor(e.d.zone)
+            if pend then
+                j = j + 1
+                local h = self:Row(card, j)
+                h.b = nil
+                h.ic:SetVertexColor(1, 1, 1, 0)
+                h.name:SetText(Hx.warn .. "Real von " .. (pend.name and ("„" .. pend.name .. "“") or "unbekannt") .. ": Shift+Klick auf den Boss|r")
+                h.need:SetText("")
+                h.n:SetText("")
+                h:Show()
+            end
             for _, b in ipairs(e.d.bosses) do
                 local done = IN.DoneAt(b, c)
                 if b.wing then
@@ -1332,7 +1426,7 @@ ns.Suite:RegisterModule({
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_LOGIN", "ENCOUNTER_END", "BOSS_KILL", "CURRENCY_DISPLAY_UPDATE", "PLAYER_ENTERING_WORLD", "PLAYER_LOGOUT", "LOOT_OPENED", "LOOT_READY",
-    "PLAYER_MONEY", "CHAT_MSG_LOOT", "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "TRADE_SHOW", "TRADE_CLOSED" }) do
+    "PLAYER_MONEY", "CHAT_MSG_LOOT", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "TRADE_SHOW", "TRADE_CLOSED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 if ev.RegisterUnitEvent then pcall(ev.RegisterUnitEvent, ev, "UNIT_HEALTH", "target") end
@@ -1345,7 +1439,12 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5) if ns.Off(event) 
         IN.OnEncounter(a1, a2, true)
     elseif event == "UNIT_HEALTH" then
         if S(a1) ~= "target" or not IN.HereZone() then return end
+        IN.See("target")
         IN.OnTargetDead()
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        if IN.HereZone() then IN.See("target") end
+    elseif event == "UPDATE_MOUSEOVER_UNIT" then
+        if IN.HereZone() then IN.See("mouseover") end
     elseif event == "CURRENCY_DISPLAY_UPDATE" then
         if IN.UI.panel and IN.UI.panel:IsVisible() then IN.UI:Refresh() end
     elseif event == "LOOT_OPENED" or event == "LOOT_READY" then

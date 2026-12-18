@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.83.0 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.83.1 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -858,6 +858,12 @@ LAGE › INIS: BOSSE FÜR LORENHALL-REALS (seit 2.51.0, /crap inis)
   SEIT 2.82.4: jede Instanz eine breite Zeile - links die Instanz (Name,
   Balken, Reals, Ø-Laufzeit), rechts ihre Bosse (bei breitem Fenster in
   mehreren Spalten).
+  SEIT 2.83.1: Erkennung heilt sich selbst. Lootest du ein Real von
+  einem Boss, ist er abgehakt (auch wenn CBAS den Kill verpasst hat).
+  Stimmt die NPC-Nummer nicht, merkt CBAS sie sich über den Namen. Kommt
+  ein Real von einem Boss, den CBAS gar nicht kennt, gibt es eine
+  Chatzeile und oben im Dungeon-Block den Hinweis - Shift+Klick auf den
+  richtigen Boss ordnet ihn einmal zu, danach geht es automatisch.
   SEIT 2.82.5: Laufzeiten getrennt nach deiner Rolle (Tank / DD / Heiler,
   aus der Skillung, sonst Gruppenrolle). Links steht z. B. "Tank Ø 23 Min.
   · DD Ø 18 Min.". Maus drauf: je Rolle Ø, Bestzeit und das Team der
