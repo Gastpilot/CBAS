@@ -15,7 +15,7 @@ local function S() return ns.db.settings end
 local function T() return ns.T end
 local function Hx(k) return ns.T.HEX[k] end
 
-FE.GROUPS = { "Oberfläche", "Welt", "Chat", "Tooltips", "Alarm" }   -- klassenneutral: Klassen-Sachen gehoeren in ihren Reiter
+FE.GROUPS = { "Gilde", "Oberfläche", "Welt", "Chat", "Tooltips", "Alarm" }   -- klassenneutral: Klassen-Sachen gehoeren in ihren Reiter
 
 -- Einstellungen eines Bereichs oeffnen (Kern-Einstellungen oder Reiter eines Moduls)
 local function OpenSettings(cat)
@@ -35,20 +35,38 @@ local function BG() return ns.BGAlarm and ns.BGAlarm.db() end
 -- more = Einstellungs-Bereich | { label, fn }, status() -> Text, dep() -> Text wenn gerade wirkungslos
 ---------------------------------------------------------------------------
 FE.LIST = {
-    -- Oberflaeche: Gildenfenster & Co. (seit 2.75.0 keine eigene Gruppe "Gilde" mehr)
-    { id = "guildPlus", group = "Oberfläche", new = true, need = "GuildPlus",
+    -- Gilde (2.75.0 aufgeloest, seit 2.84.0 wieder da - Spieler: "ein neues Feature ins Cockpit unter Gilde")
+    { id = "guildPlus", group = "Gilde", new = true, need = "GuildPlus",
       name = "Gildenfenster erweitert", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01",
       desc = "Blizzards Mitgliederliste (J) zeigt pro Zeile kleine Symbole: Spec aus der Notiz, Berufe und Itemlevel. Der Tooltip nennt alles ausführlich. Rechtsklick auf ein Mitglied › „CBAS: Beruf eintragen“.",
       get = function() return S().guildPlus and true or false end,
       set = function(v) ns.GuildPlus.SetEnabled(v) end,
       more = { label = "Gildenfenster öffnen ›", fn = function() ns.GuildPlus.Open() end },
       status = function() return ns.GuildPlus.StatusText() end },
-    { id = "guildShare", group = "Oberfläche", new = true, need = "GuildPlus",
+    { id = "guildShare", group = "Gilde", new = true, need = "GuildPlus",
       name = "Eigene Berufe in der Gilde teilen", icon = "Interface\\Icons\\INV_Letter_15",
       desc = "CBAS-Nutzer deiner Gilde sehen deine Berufe samt Stufe – und du ihre. Unsichtbare Addon-Nachricht an die Gilde, höchstens alle 10 Minuten, nichts im Chat.",
       get = function() return S().guildShare ~= false end,
       set = function(v) if v then S().guildShare = nil else S().guildShare = false end; if v then pcall(ns.GuildPlus.Share, true) end end,
       dep = function() if not S().guildPlus then return "Wirkt erst mit „Gildenfenster erweitert“." end end },
+    { id = "guildLFG", group = "Gilde", new = true, need = "GuildGroups",
+      name = "Gildies in Gruppensuche & Gruppe", icon = "Interface\\Icons\\INV_Misc_GroupLooking",
+      desc = "Öffnest du die Gruppensuche (I oder LFGForever), steht rechts daneben, wer aus der Gilde sucht oder in einer Gruppe ist. Gruppen sieht CBAS nur bei CBAS-Nutzern, Einträge auch über die Suchergebnisse.",
+      get = function() return S().guildLFG ~= false end,
+      set = function(v) ns.GuildGroups.SetEnabled(v) end,
+      status = function() return ns.GuildGroups.StatusText() end },
+    { id = "guildLFGChat", group = "Gilde", new = true, need = "GuildGroups",
+      name = "Eintragen im Chat melden", icon = "Interface\\Icons\\INV_Misc_Note_04",
+      desc = "Eine Zeile im Chatfenster (nur für dich), sobald sich ein Gildie in die Gruppensuche einträgt – mit Aktivität. Name anklicken = anflüstern. Dieselbe Person höchstens alle 30 Minuten.",
+      get = function() return S().guildLFGChat ~= false end,
+      set = function(v) if v then S().guildLFGChat = nil else S().guildLFGChat = false end end,
+      dep = function() if S().guildLFG == false then return "Wirkt erst mit „Gildies in Gruppensuche & Gruppe“." end end },
+    { id = "guildLFGShare", group = "Gilde", new = true, need = "GuildGroups",
+      name = "Eigenen Gruppenstatus teilen", icon = "Interface\\Icons\\INV_Misc_GroupNeedMore",
+      desc = "CBAS-Nutzer deiner Gilde sehen, ob du eingetragen oder in einer Gruppe bist (mit Aktivität bzw. Instanz). Unsichtbare Addon-Nachricht, nur bei Änderungen, nichts im Chat.",
+      get = function() return S().guildLFGShare ~= false end,
+      set = function(v) ns.GuildGroups.SetShare(v) end,
+      dep = function() if S().guildLFG == false then return "Wirkt erst mit „Gildies in Gruppensuche & Gruppe“." end end },
     -- Chat
     { id = "chatCopy", group = "Chat", new = true, need = "ChatCopy",
       name = "Chat kopieren", icon = "Interface\\Buttons\\UI-GuildButton-PublicNote-Up",

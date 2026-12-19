@@ -82,7 +82,7 @@ print("Flaggen aus:", run('local c=CBAS.Features.UI.cards[3] c.toggle:SetChecked
 assert ev('CBAS.db.settings.chatFlags')==False
 print("Einstellungen ›:", run('local c=CBAS.Features.UI.cards[2] c.more:GetScript("OnClick")()'), ev('CBAS.db.settings.lastSettingsCat'))
 # Gilde-Schalter ueber die Karte aus/an
-run('for _,ch in ipairs(CBAS.Features.UI.chips) do if ch.group=="Oberfläche" then ch:GetScript("OnClick")(ch) end end')
+run('for _,ch in ipairs(CBAS.Features.UI.chips) do if ch.group=="Gilde" then ch:GetScript("OnClick")(ch) end end')
 print("Gildenfenster aus (Karte):", run('local c=CBAS.Features.UI.cards[1] c.toggle:SetChecked(false) c.toggle:GetScript("OnClick")(c.toggle)'), ev(GP+'.On()'), ev('CBAS.Features.UI.cards[2].status:GetText()'))
 assert not ev(GP+'.On()')
 run('local c=CBAS.Features.UI.cards[1] c.toggle:SetChecked(true) c.toggle:GetScript("OnClick")(c.toggle)')

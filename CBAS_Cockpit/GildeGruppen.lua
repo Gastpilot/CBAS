@@ -1,0 +1,615 @@
+-- CBAS Cockpit › Features › Gilde: "Gildies in Gruppensuche & Gruppe" (seit 2.84.0)
+-- Spielerwunsch (19.12.2026): "Ich will sehen, wenn sich ein Gildie im LFG-Tool anmeldet oder in einer Gruppe ist."
+--
+-- Das Spiel verraet nicht, ob ein anderer Spieler in einer Gruppe ist oder sich in der Gruppensuche eingetragen
+-- hat. CBAS setzt das deshalb aus zwei Quellen zusammen - nur durch Mitlesen, nie fragt CBAS jemanden ab:
+--   1. "cbas": andere CBAS-Nutzer der Gilde melden ihren eigenen Stand (Addon-Nachricht CBASg "S1:...", nur bei
+--      Aenderung, hoechstens alle 10 s, solange etwas laeuft alle 10 Min. zur Bestaetigung). Opt-out: guildLFGShare.
+--      Liefert: eingetragen ja/nein, Gruppengroesse, Schlachtzug, Aktivitaet bzw. Instanz.
+--   2. "lfg": Ergebnisse der Gruppensuche (Blizzard oder LFGForever), sobald irgendwer sucht. Steht dort ein
+--      Gildie als Anfuehrer oder Mitglied, ist er eingetragen. CBAS startet selbst KEINE Suche (das wuerde die
+--      Liste ueberschreiben, die der Spieler gerade ansieht).
+-- Anzeige: eigenes Seitenfenster rechts an der Gruppensuche (Taste I bzw. LFGForever), Hinweis in der
+-- Cockpit-Uebersicht, auf Wunsch eine Chatzeile beim Eintragen (guildLFGChat). Nicht im Gildenfenster (Spieler).
+-- Alles nur im Speicher (nichts in SavedVariables), Eintraege verfallen.
+local ADDON = ...
+local ns = _G.CBAS
+local GG = {}
+ns.GuildGroups = GG
+
+local S = ns.S
+local PREFIX = "CBASg"
+GG.EXPIRE = { cbas = 25 * 60, lfg = 15 * 60 }   -- Sekunden, bis ein Stand verfaellt
+GG.BEAT = 600                                   -- eigener Stand: Bestaetigung alle 10 Min., solange etwas laeuft
+GG.MIN_SEND = 10                                -- hoechstens alle 10 s senden
+GG.ANNOUNCE_HOLD = 30 * 60                      -- dieselbe Person hoechstens alle 30 Min. im Chat melden
+
+GG.st = {}          -- [Name] = { lfg, n, raid, what, t, src, rid }
+GG.guild = {}       -- [Name] = Klasse (englisch), nur Online-Mitglieder
+GG.cbasSeen = {}    -- [Name] = true: hat diese Sitzung schon einen Stand gesendet
+local announced = {}
+
+local function Set() return ns.db and ns.db.settings or {} end
+function GG.On() return Set().guildLFG ~= false end
+function GG.ChatOn() return Set().guildLFGChat ~= false end
+function GG.ShareOn() return Set().guildLFGShare ~= false end
+
+local function Readable(v)
+    if v == nil then return nil end
+    if canaccessvalue and not canaccessvalue(v) then return nil end
+    return S(v)
+end
+
+local function Key(name)
+    name = Readable(name)
+    if type(name) ~= "string" or name == "" then return nil end
+    return (ns.NormFull and ns.NormFull(name)) or name
+end
+GG.Key = Key
+
+local function MyKey()
+    if ns.GuildPlus and ns.GuildPlus.MyKey then return ns.GuildPlus.MyKey() end
+    return Key(UnitName and UnitName("player"))
+end
+
+local function Now() return time() end
+
+local function InGuild() return IsInGuild and IsInGuild() and true or false end
+
+---------------------------------------------------------------------------
+-- Gildenliste (nur Online-Mitglieder, nur Namen) - gedrosselt bei GUILD_ROSTER_UPDATE
+---------------------------------------------------------------------------
+function GG.ScanRoster()
+    local g = {}
+    if InGuild() and GetNumGuildMembers and GetGuildRosterInfo then
+        local ok, n = pcall(GetNumGuildMembers)
+        n = ok and S(n) or 0
+        for i = 1, math.min(n or 0, 2000) do
+            local okR, name, _, _, _, _, _, _, _, online, _, classFile = pcall(GetGuildRosterInfo, i)
+            local k = okR and Key(name)
+            if k and S(online) then g[k] = S(classFile) or true end
+        end
+    end
+    GG.guild = g
+    -- wer offline ging oder die Gilde verliess: Stand weg
+    for k in pairs(GG.st) do if not g[k] then GG.st[k] = nil end end
+end
+
+local rosterQueued = false
+function GG.ScanSoon()
+    if rosterQueued then return end
+    rosterQueued = true
+    ns.After("Gildies", 3, function() rosterQueued = false; pcall(GG.ScanRoster); GG.Changed() end)
+end
+
+---------------------------------------------------------------------------
+-- Stand je Gildie
+---------------------------------------------------------------------------
+function GG.Get(name)
+    local r = GG.st[name]
+    if not r then return nil end
+    if Now() - (r.t or 0) > (GG.EXPIRE[r.src] or 900) then GG.st[name] = nil; return nil end
+    return r
+end
+
+-- Kurzform fuer Anzeigen: "Die Todesminen · Gruppe 3/5"
+function GG.Text(r, long)
+    if not r then return nil end
+    local parts = {}
+    if r.lfg then parts[#parts + 1] = long and "In der Gruppensuche" or "sucht" end
+    if r.what and r.what ~= "" then parts[#parts + 1] = r.what end
+    if (r.n or 0) > 1 then
+        parts[#parts + 1] = r.raid and ("Schlachtzug " .. r.n) or ("Gruppe " .. r.n .. "/5")
+    end
+    return table.concat(parts, " · ")
+end
+
+local function NameLink(name)
+    local cls = GG.guild[name]
+    local cc = type(cls) == "string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
+    local col = cc and cc.colorStr or "ffffffff"
+    return "|Hplayer:" .. name .. "|h|c" .. col .. "[" .. name .. "]|r|h"
+end
+
+function GG.Announce(name, r)
+    if not (GG.On() and GG.ChatOn()) then return end
+    local t = Now()
+    if announced[name] and t - announced[name] < GG.ANNOUNCE_HOLD then return end
+    announced[name] = t
+    local what = (r.what and r.what ~= "") and (": " .. r.what) or ""
+    local grp = (r.n or 0) > 1 and (" (als Gruppe, " .. r.n .. " Spieler)") or ""
+    ns.Print("Gilde: " .. NameLink(name) .. " hat sich in die Gruppensuche eingetragen" .. what .. grp .. ".")
+end
+
+-- neuen Stand uebernehmen; meldet den Uebergang "nicht eingetragen -> eingetragen"
+function GG.Update(name, r)
+    if not name or name == MyKey() then return end
+    local old = GG.Get(name)
+    local was = old and old.lfg
+    -- Gruppensuche-Treffer ueberschreibt keinen frischen CBAS-Stand, ergaenzt ihn nur
+    if r.src == "lfg" and old and old.src == "cbas" then
+        old.lfg = true
+        if (not old.what or old.what == "") and r.what then old.what = r.what end
+        old.rid = r.rid
+        r = old
+    else
+        GG.st[name] = r
+    end
+    if r.lfg and not was then GG.Announce(name, r) end
+end
+
+function GG.Clear(name) GG.st[name] = nil end
+
+---------------------------------------------------------------------------
+-- Quelle 1: Addon-Nachricht anderer CBAS-Nutzer   "S1:<lfg 0/1>:<Anzahl>:<raid 0/1>:<Text>"
+---------------------------------------------------------------------------
+function GG.Parse(msg)
+    if type(msg) ~= "string" then return nil end
+    local lfg, n, raid, what = msg:match("^S1:([01]):(%d+):([01]):(.*)$")
+    if not lfg then return nil end
+    n = math.max(0, math.min(40, tonumber(n) or 0))
+    what = (what or ""):gsub("|", ""):sub(1, 48)
+    return { lfg = lfg == "1", n = n, raid = raid == "1", what = what }
+end
+
+function GG.OnAddonMsg(msg, channel, sender)
+    msg, channel = Readable(msg), Readable(channel)
+    if channel ~= "GUILD" then return end
+    local r = GG.Parse(msg)
+    local name = Key(sender)
+    if not r or not name or name == MyKey() then return end
+    GG.cbasSeen[name] = true
+    if not r.lfg and r.n <= 1 then GG.Clear(name); GG.Changed(); return end
+    r.t, r.src = Now(), "cbas"
+    GG.Update(name, r)
+    GG.Changed()
+end
+
+---------------------------------------------------------------------------
+-- Quelle 2: Ergebnisse der Gruppensuche (nur lesen, wenn sowieso gesucht wurde)
+---------------------------------------------------------------------------
+function GG.Activity(info)
+    if not (C_LFGList and type(info) == "table") then return nil end
+    local ids = Readable(info.activityIDs)
+    local id = type(ids) == "table" and ids[1] or Readable(info.activityID)
+    if not id then return nil end
+    local name
+    if C_LFGList.GetActivityInfoTable then
+        local ok, a = pcall(C_LFGList.GetActivityInfoTable, id)
+        if ok and type(a) == "table" then name = Readable(a.fullName) or Readable(a.shortName) end
+    end
+    if not name and C_LFGList.GetActivityFullName then
+        local ok, n = pcall(C_LFGList.GetActivityFullName, id)
+        if ok then name = Readable(n) end
+    end
+    if type(name) ~= "string" then return nil end
+    if type(ids) == "table" and #ids > 1 then name = name .. " +" .. (#ids - 1) end
+    return name
+end
+
+function GG.ScanResults()
+    if not (GG.On() and InGuild() and next(GG.guild)) then return 0 end
+    if not (C_LFGList and C_LFGList.GetSearchResults and C_LFGList.GetSearchResultInfo) then return 0 end
+    local ok, a, b = pcall(C_LFGList.GetSearchResults)
+    if not ok then return 0 end
+    local list = type(a) == "table" and a or (type(b) == "table" and b) or {}
+    local hits, now, me = 0, Now(), MyKey()
+    for i = 1, math.min(#list, 300) do
+        local id = Readable(list[i])
+        local okI, info = pcall(C_LFGList.GetSearchResultInfo, id)
+        if okI and type(info) == "table" and not Readable(info.isDelisted) then
+            local n = tonumber(Readable(info.numMembers)) or 1
+            local names = {}
+            local leader = Key(info.leaderName)
+            if leader then names[leader] = true end
+            if C_LFGList.GetSearchResultPlayerInfo then
+                for m = 1, math.min(n, 40) do
+                    local okM, pi = pcall(C_LFGList.GetSearchResultPlayerInfo, id, m)
+                    local k = okM and type(pi) == "table" and Key(pi.name)
+                    if k then names[k] = true end
+                end
+            end
+            local what
+            for k in pairs(names) do
+                if GG.guild[k] and k ~= me then
+                    what = what or GG.Activity(info) or ""
+                    GG.Update(k, { lfg = true, n = n, raid = n > 5, what = what, t = now, src = "lfg", rid = id })
+                    hits = hits + 1
+                end
+            end
+        end
+    end
+    if hits > 0 then GG.Changed() end
+    return hits
+end
+
+function GG.OnResultUpdated(id)
+    id = Readable(id)
+    if not id or not (C_LFGList and C_LFGList.GetSearchResultInfo) then return end
+    local ok, info = pcall(C_LFGList.GetSearchResultInfo, id)
+    if ok and type(info) == "table" and not Readable(info.isDelisted) then return end
+    local any = false
+    for k, r in pairs(GG.st) do
+        if r.rid == id then
+            if r.src == "lfg" then GG.st[k] = nil else r.lfg, r.rid = false, nil end
+            any = true
+        end
+    end
+    if any then GG.Changed() end
+end
+
+---------------------------------------------------------------------------
+-- Eigener Stand: senden, wenn er sich aendert (nur, was man selbst hat - nie abfragen)
+---------------------------------------------------------------------------
+function GG.MyStatus()
+    local lfg, what = false, ""
+    if C_LFGList and C_LFGList.HasActiveEntryInfo then
+        local ok, has = pcall(C_LFGList.HasActiveEntryInfo)
+        lfg = ok and Readable(has) and true or false
+        if lfg and C_LFGList.GetActiveEntryInfo then
+            local okE, e = pcall(C_LFGList.GetActiveEntryInfo)
+            if okE then what = GG.Activity(e) or "" end
+        end
+    end
+    local n = (IsInGroup and IsInGroup() and GetNumGroupMembers) and (S(GetNumGroupMembers()) or 0) or 0
+    local raid = IsInRaid and IsInRaid() and true or false
+    if what == "" and n > 1 and IsInInstance then
+        local okI, inInst, kind = pcall(IsInInstance)
+        if okI and S(inInst) and (S(kind) == "party" or S(kind) == "raid") and GetInstanceInfo then
+            local okN, iname = pcall(GetInstanceInfo)
+            if okN and type(S(iname)) == "string" then what = S(iname) end
+        end
+    end
+    what = what:gsub("|", ""):gsub(":", " "):sub(1, 48)
+    return string.format("S1:%d:%d:%d:%s", lfg and 1 or 0, n, raid and 1 or 0, what), (lfg or n > 1)
+end
+
+local lastSent, lastMsg, lastActive, sendQueued = -1000, nil, false, false
+function GG.SendStatus(force)
+    if not (GG.On() and GG.ShareOn() and InGuild()) then return false end
+    if not (C_ChatInfo and C_ChatInfo.SendAddonMessage) then return false end
+    local msg, active = GG.MyStatus()
+    local t = GetTime and GetTime() or 0
+    -- nichts los und schon so gemeldet (oder nie etwas los gewesen): still bleiben
+    if not active and not lastActive then return false end
+    if msg == lastMsg and not force and t - lastSent < GG.BEAT then return false end
+    if t - lastSent < GG.MIN_SEND or (InCombatLockdown and InCombatLockdown()) then
+        if not sendQueued then
+            sendQueued = true
+            ns.After("Gildies", GG.MIN_SEND, function() sendQueued = false; pcall(GG.SendStatus) end)
+        end
+        return false
+    end
+    pcall(C_ChatInfo.SendAddonMessage, PREFIX, msg, "GUILD")
+    lastSent, lastMsg, lastActive = t, msg, active
+    return true
+end
+
+function GG.StatusChanged()
+    ns.After("Gildies", 1, function() pcall(GG.SendStatus) end)
+end
+
+---------------------------------------------------------------------------
+-- Anzeige
+---------------------------------------------------------------------------
+function GG.List()
+    local lfg, grp = {}, {}
+    for k in pairs(GG.st) do
+        local r = GG.Get(k)
+        if r then
+            if r.lfg then lfg[#lfg + 1] = k elseif (r.n or 0) > 1 then grp[#grp + 1] = k end
+        end
+    end
+    table.sort(lfg); table.sort(grp)
+    return lfg, grp
+end
+
+---------------------------------------------------------------------------
+-- Seitenfenster an der Gruppensuche (Blizzard, Taste I, und LFGForever)
+-- Spieler (19.12.): "Die Info will ich haben, wenn ich I drücke, im LFG-Tool - nicht im Gildenfenster."
+-- Blizzards Gruppensuche ist "secure": CBAS fasst sie NICHT an (kein Hook, kein Kind-Frame, kein Oeffnen - sonst
+-- liest Blizzard danach gesperrte Daten "tainted" und die Suche geht kaputt, siehe LFGForever/core/blizzardtab.lua).
+-- Ein eigenes Fenster an UIParent schaut 4x pro Sekunde nur, ob eins der beiden Fenster offen ist, und dockt
+-- rechts daneben an.
+---------------------------------------------------------------------------
+GG.ICON = { lfg = "Interface\\Icons\\INV_Misc_GroupLooking", grp = "Interface\\Icons\\INV_Misc_GroupNeedMore" }
+GG.HOSTS = { "LFGForeverFrame", "LFGParentFrame" }   -- LFGForever zuerst
+GG.PANEL_W, GG.ROW_H, GG.MAX_ROWS = 236, 30, 12
+local P = {}
+GG.P = P
+
+local function Whisper(name)
+    if ChatFrameUtil and ChatFrameUtil.SendTell then pcall(ChatFrameUtil.SendTell, name)
+    elseif ChatFrame_SendTell then pcall(ChatFrame_SendTell, name) end
+end
+
+local function ClassColor(name)
+    local cls = GG.guild[name]
+    local cc = type(cls) == "string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[cls]
+    if cc then return cc.r, cc.g, cc.b end
+    return 1, 1, 1
+end
+
+local function MakeRow(f, i)
+    local r = CreateFrame("Button", nil, f)
+    r:SetHeight(GG.ROW_H)
+    r:SetPoint("TOPLEFT", 8, -30 - (i - 1) * GG.ROW_H)
+    r:SetPoint("TOPRIGHT", -8, -30 - (i - 1) * GG.ROW_H)
+    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.06)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(20, 20)
+    r.icon:SetPoint("LEFT", 2, 0)
+    if r.icon.SetTexCoord then r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    r.name:SetPoint("TOPLEFT", 28, -3)
+    r.name:SetPoint("RIGHT", -2, 0)
+    r.name:SetJustifyH("LEFT")
+    r.name:SetWordWrap(false)
+    r.info = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    r.info:SetPoint("TOPLEFT", 28, -16)
+    r.info:SetPoint("RIGHT", -2, 0)
+    r.info:SetJustifyH("LEFT")
+    r.info:SetWordWrap(false)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r:SetScript("OnClick", function(self, btn)
+        if not self.who then return end
+        if btn == "RightButton" and C_PartyInfo and C_PartyInfo.InviteUnit then pcall(C_PartyInfo.InviteUnit, self.who)
+        else Whisper(self.who) end
+    end)
+    r:SetScript("OnEnter", function(self)
+        if not self.who then return end
+        local rr = GG.Get(self.who)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self.who, ClassColor(self.who))
+        if rr then
+            GameTooltip:AddLine(GG.Text(rr, true), 1, 1, 1, true)
+            GameTooltip:AddLine((rr.src == "cbas" and "von CBAS gemeldet" or "in der Gruppensuche gesehen")
+                .. " · vor " .. (ns.Ago and ns.Ago(rr.t) or "?"), 0.56, 0.58, 0.63)
+        end
+        GameTooltip:AddLine("Linksklick: anflüstern · Rechtsklick: einladen", 0.56, 0.58, 0.63)
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return r
+end
+
+function P.Create()
+    if P.f then return P.f end
+    local f = CreateFrame("Frame", "CBASGuildLFGPanel", UIParent)
+    f:SetSize(GG.PANEL_W, 200)
+    f:SetFrameStrata("HIGH")
+    f:Hide()
+    if ns.T and ns.T.Box then ns.T.Box(f, ns.T.C.bg, ns.T.C.line)
+    else local bg = f:CreateTexture(nil, "BACKGROUND") bg:SetAllPoints() bg:SetColorTexture(0.07, 0.075, 0.09, 0.95) end
+    f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    f.title:SetPoint("TOPLEFT", 10, -9)
+    f.title:SetText("|cffff40a0CBAS|r  Gilde")
+    f.count = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.count:SetPoint("TOPRIGHT", -10, -11)
+    f.empty = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.empty:SetPoint("TOPLEFT", 12, -34)
+    f.empty:SetPoint("RIGHT", -12, 0)
+    f.empty:SetJustifyH("LEFT")
+    f.empty:SetText("Gerade sucht kein Gildie und keiner ist in einer Gruppe – soweit CBAS es sieht.")
+    f.foot = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    f.foot:SetPoint("BOTTOMLEFT", 10, 8)
+    f.foot:SetPoint("RIGHT", -10, 0)
+    f.foot:SetJustifyH("LEFT")
+    f.foot:SetText("Eingetragene siehst du über Suchergebnisse und CBAS, Gruppen nur bei CBAS-Nutzern.")
+    f.rows = {}
+    P.f = f
+    return f
+end
+
+-- welches Gruppensuche-Fenster ist gerade offen?
+function P.Host()
+    for _, n in ipairs(GG.HOSTS) do
+        local h = _G[n]
+        if h and h.IsShown and h:IsShown() and h:IsVisible() then return h end
+    end
+    return nil
+end
+
+function P.Refresh()
+    local f = P.f
+    if not f or not f:IsShown() then return end
+    local lfg, grp = GG.List()
+    local all = {}
+    for _, k in ipairs(lfg) do all[#all + 1] = k end
+    for _, k in ipairs(grp) do all[#all + 1] = k end
+    local n = math.min(#all, GG.MAX_ROWS)
+    for i = 1, n do
+        local r = f.rows[i] or MakeRow(f, i)
+        f.rows[i] = r
+        local k, rr = all[i], GG.Get(all[i])
+        r.who = k
+        r.icon:SetTexture((rr and rr.lfg) and GG.ICON.lfg or GG.ICON.grp)
+        r.name:SetText(k)
+        r.name:SetTextColor(ClassColor(k))
+        local info = {}
+        if rr and rr.lfg then info[#info + 1] = "|cff55dc78sucht|r" end
+        if rr and rr.what and rr.what ~= "" then info[#info + 1] = rr.what end
+        if rr and (rr.n or 0) > 1 then info[#info + 1] = rr.raid and ("Raid " .. rr.n) or (rr.n .. "/5") end
+        r.info:SetText(table.concat(info, " · "))
+        r:Show()
+    end
+    for i = n + 1, #f.rows do f.rows[i]:Hide(); f.rows[i].who = nil end
+    f.empty:SetShown(#all == 0)
+    f.count:SetText(#all == 0 and "" or string.format("%d sucht · %d in Gruppe", #lfg, #grp)
+        .. (#all > GG.MAX_ROWS and ("  (+" .. (#all - GG.MAX_ROWS) .. ")") or ""))
+    local h = 30 + math.max(1, n) * GG.ROW_H + (#all == 0 and 20 or 0) + 34
+    f:SetHeight(h)
+end
+
+-- Andocken / Verstecken (laeuft nur als OnUpdate des eigenen Waechters, alle 0,25 s)
+function P.Check()
+    local host = GG.On() and InGuild() and P.Host() or nil
+    local f = P.f
+    if not host then
+        if f and f:IsShown() then f:Hide() end
+        P.host = nil
+        return
+    end
+    f = f or P.Create()
+    if P.host ~= host or not f:IsShown() then
+        P.host = host
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", host, "TOPRIGHT", 4, -2)
+        f:Show()
+        GG.OnLFGOpen()
+        P.Refresh()
+    end
+end
+
+-- Gruppensuche wurde geoeffnet: Gildenliste frisch holen (Online-Stand) und vorhandene Ergebnisse lesen
+function GG.OnLFGOpen()
+    if ns.GuildPlus and ns.GuildPlus.RequestRoster then pcall(ns.GuildPlus.RequestRoster)
+    elseif C_GuildInfo and C_GuildInfo.GuildRoster then pcall(C_GuildInfo.GuildRoster) end
+    if not next(GG.guild) then pcall(GG.ScanRoster) end
+    pcall(GG.ScanResults)
+end
+
+local watch = CreateFrame("Frame")
+local acc = 0
+watch:SetScript("OnUpdate", function(_, dt)
+    acc = acc + (dt or 0)
+    if acc < 0.25 then return end
+    acc = 0
+    if ns.off then return end
+    pcall(P.Check)
+end)
+GG.watch = watch
+
+local changeQueued = false
+function GG.Changed()
+    if changeQueued then return end
+    changeQueued = true
+    ns.After("Gildies", 0.5, function()
+        changeQueued = false
+        pcall(P.Refresh)
+        local FE = ns.Features
+        if FE and FE.UI and FE.UI.panel and FE.UI.panel:IsVisible() then pcall(FE.UI.Refresh, FE.UI) end
+    end)
+end
+
+-- Gruppensuche oeffnen: nur LFGForever (Blizzards Fenster darf ein Addon nicht oeffnen, siehe oben)
+function GG.OpenLFG()
+    if type(_G.LFGForever_ToggleWindow) == "function" then
+        if not (_G.LFGForeverFrame and _G.LFGForeverFrame:IsShown()) then pcall(_G.LFGForever_ToggleWindow) end
+        return
+    end
+    ns.Print("Öffne die Gruppensuche mit I – rechts daneben steht dann die Gildenliste.")
+end
+
+local function Names(list, max)
+    local out = {}
+    for i = 1, math.min(#list, max) do
+        local r = GG.Get(list[i])
+        local w = r and r.what and r.what ~= "" and (" (" .. r.what .. ")") or ""
+        out[#out + 1] = list[i] .. w
+    end
+    if #list > max then out[#out + 1] = "+" .. (#list - max) end
+    return table.concat(out, ", ")
+end
+
+-- Hinweis in der Cockpit-Uebersicht (nur wenn etwas los ist)
+function GG.CockpitRow()
+    if not (GG.On() and InGuild()) then return nil end
+    local lfg, grp = GG.List()
+    if #lfg == 0 and #grp == 0 then return nil end
+    local r = { cat = "Gilde", state = "info", fn = GG.OpenLFG }
+    if #lfg > 0 then
+        r.prio = 110
+        r.title = #lfg == 1 and (lfg[1] .. " sucht eine Gruppe") or (#lfg .. " Gildies suchen eine Gruppe")
+        r.detail = Names(lfg, 3) .. (#grp > 0 and ("  ·  in Gruppe: " .. Names(grp, 2)) or "")
+    else
+        r.prio = 35
+        r.title = #grp == 1 and (grp[1] .. " ist in einer Gruppe") or (#grp .. " Gildies sind in Gruppen")
+        r.detail = Names(grp, 3)
+    end
+    return r
+end
+ns.CockpitRow(function() return GG.CockpitRow() end)
+
+-- Text fuer die Features-Karte
+function GG.StatusText()
+    local H = ns.T.HEX
+    if not GG.On() then return H.dim .. "Aus|r" end
+    if not InGuild() then return H.dim .. "An – du bist in keiner Gilde|r" end
+    local lfg, grp = GG.List()
+    local c = 0
+    for _ in pairs(GG.cbasSeen) do c = c + 1 end
+    local now = (#lfg + #grp == 0) and "gerade niemand eingetragen oder in Gruppe"
+        or string.format("%d in der Gruppensuche, %d in Gruppe", #lfg, #grp)
+    return string.format("%sAn|r%s – %s · %d CBAS-Gildies melden sich|r", H.ok, H.dim, now, c)
+end
+
+-- /crap gildies
+function GG.Slash()
+    if not GG.On() then ns.Print("Aus – einschalten unter Cockpit › Features › Gilde.") return end
+    local lfg, grp = GG.List()
+    if #lfg + #grp == 0 then ns.Print("Gerade kein Gildie in der Gruppensuche oder in einer Gruppe (soweit CBAS es weiß).") return end
+    for _, k in ipairs(lfg) do ns.Print(NameLink(k) .. " – " .. (GG.Text(GG.Get(k), true) or "")) end
+    for _, k in ipairs(grp) do ns.Print(NameLink(k) .. " – " .. (GG.Text(GG.Get(k), true) or "")) end
+end
+
+function GG.SetEnabled(v)
+    if v then Set().guildLFG = nil else Set().guildLFG = false end
+    if v then
+        if ns.GuildPlus and ns.GuildPlus.RequestRoster then pcall(ns.GuildPlus.RequestRoster) end
+        GG.ScanSoon()
+        GG.StatusChanged()
+    else
+        GG.st = {}
+    end
+    GG.Changed()
+end
+
+function GG.SetShare(v)
+    if v then Set().guildLFGShare = nil else Set().guildLFGShare = false end
+    if v then GG.SendStatus(true)
+    elseif lastActive and C_ChatInfo and C_ChatInfo.SendAddonMessage and InGuild() then
+        -- Teilen aus: einmal "nichts los" senden, damit niemand einen alten Stand behaelt
+        pcall(C_ChatInfo.SendAddonMessage, PREFIX, "S1:0:0:0:", "GUILD")
+        lastActive, lastMsg = false, nil
+    end
+end
+
+---------------------------------------------------------------------------
+-- Ereignisse
+---------------------------------------------------------------------------
+local ev = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_LOGIN", "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "CHAT_MSG_ADDON", "GROUP_ROSTER_UPDATE",
+    "LFG_LIST_ACTIVE_ENTRY_UPDATE", "PLAYER_ENTERING_WORLD", "LFG_LIST_SEARCH_RESULTS_RECEIVED", "LFG_LIST_SEARCH_RESULT_UPDATED" }) do
+    pcall(ev.RegisterEvent, ev, e)
+end
+ns.TimeFrame(ev, "Gildies")
+ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
+    if ns.Off(event) then return end
+    if event == "PLAYER_LOGIN" then
+        if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX) end
+        ns.NewTicker("Gildies", 60, function()
+            if not GG.On() then return end
+            pcall(GG.SendStatus)        -- Bestaetigung alle 10 Min. (SendStatus prueft selbst)
+            local before = next(GG.st)
+            for k in pairs(GG.st) do GG.Get(k) end   -- Verfallene raus
+            if before and not next(GG.st) then GG.Changed() end
+        end)
+        if GG.On() then ns.After("Gildies", 20, function() pcall(GG.ScanRoster); pcall(GG.SendStatus) end) end
+        return
+    end
+    if not GG.On() then return end
+    if event == "CHAT_MSG_ADDON" then
+        if Readable(a1) == PREFIX then pcall(GG.OnAddonMsg, a2, a3, a4) end
+    elseif event == "GUILD_ROSTER_UPDATE" or event == "PLAYER_GUILD_UPDATE" then
+        GG.ScanSoon()
+    elseif event == "GROUP_ROSTER_UPDATE" or event == "LFG_LIST_ACTIVE_ENTRY_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
+        GG.StatusChanged()
+    elseif event == "LFG_LIST_SEARCH_RESULTS_RECEIVED" then
+        ns.After("Gildies", 0.5, function() pcall(GG.ScanResults) end)
+    elseif event == "LFG_LIST_SEARCH_RESULT_UPDATED" then
+        pcall(GG.OnResultUpdated, a1)
+    end
+end)

@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.83.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.84.0 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -23,7 +23,7 @@ lässt sich in der Charakterauswahl unter "AddOns" einzeln abschalten:
                     Lorenhall Reals- Dungeon-Bosse für Reals (früher "Inis").
                     Features       - (seit 2.66.0) alle Zusatz-Funktionen auf
                                      einer Seite, als Karten mit Schalter:
-                                     Gilde, Chat, Tooltips, Alarm, Oberfläche.
+                                     Gilde, Oberfläche, Welt, Chat, Tooltips, Alarm.
                                      Siehe FEATURES weiter unten.
                     Module melden ihre Hinweise selbst an (Gruppe, AH, PvP ...).
                     Seit 2.67.1 ohne Zeilen für GScout (Gildenzahl), Layer
@@ -1381,11 +1381,35 @@ GILDENFENSTER ERWEITERT (seit 2.66.0, Schalter in Cockpit › Features)
   warst du zuletzt im CBAS-Reiter, öffnet J wieder dort.
   /crap gildenfenster öffnet J direkt im CBAS-Reiter.
 
+GILDIES IN GRUPPENSUCHE & GRUPPE (seit 2.84.0, Cockpit › Features › Gilde)
+- Zeigt, wer aus deiner Gilde sich in die Gruppensuche eingetragen hat oder
+  in einer Gruppe ist:
+    * Öffnest du die Gruppensuche (Taste I oder LFGForever), steht rechts
+      daneben ein kleines CBAS-Fenster "Gilde": wer sucht (mit Aktivität)
+      und wer in einer Gruppe ist (Instanz, Größe). Linksklick = anflüstern
+      (nur Eingabezeile), Rechtsklick = einladen. Blizzards Fenster selbst
+      bleibt unberührt.
+    * Hinweis in der Cockpit-Übersicht ("2 Gildies suchen eine Gruppe"),
+      Klick öffnet LFGForever (Blizzards Suche geht nur mit I).
+    * Chatzeile beim Eintragen (Schalter "Eintragen im Chat melden"),
+      Name anklicken = anflüstern, je Person höchstens alle 30 Min.
+    * /crap gildies listet alle auf.
+- Woher CBAS das weiß (das Spiel verrät es nicht direkt):
+    1. andere CBAS-Nutzer der Gilde melden ihren eigenen Stand (Schalter
+       "Eigenen Gruppenstatus teilen", unsichtbar, nur bei Änderungen).
+       Nur so sieht CBAS, dass jemand in einer GRUPPE ist.
+    2. die Gruppensuche selbst: Sobald du (oder LFGForever) suchst, schaut
+       CBAS, ob Gildies in den Ergebnissen stehen. CBAS sucht nie selbst,
+       sonst würde es deine Liste überschreiben.
+  Ohne CBAS und ohne Suche bleibt ein Gildie also unsichtbar.
+- Stände verfallen nach 15–25 Minuten ohne Bestätigung und beim Ausloggen.
+
 BEFEHLE
 /crap                 Fenster öffnen/schließen
 /crap features        Cockpit › Features (alle Zusatz-Funktionen)
 /crap gildenfenster   Gildenfenster (J) öffnen – Spec, Berufe, iLvl in der Mitgliederliste
 /crap beruf <Name> <Beruf> [Stufe]   Beruf eines Gildenmitglieds eintragen
+/crap gildies         wer aus der Gilde gerade in der Gruppensuche oder in einer Gruppe ist
 /crap schild <Text>   dem anvisierten NPC ein Schild geben (weg · liste)
 /crap kopieren        aktuellen Chat als Text öffnen – markieren, Strg+C (auch Knopf oben rechts im Chatfenster)
 /crap ring            Jäger-Reichweitenring (an|aus · verschieben · groesse N)

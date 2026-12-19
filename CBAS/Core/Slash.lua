@@ -24,6 +24,7 @@ needs("Inis", { "inis", "ini", "reals" })
 needs("Chars", { "chars", "restedxp", "rested", "erholt", "erholtbonus" })
 needs("Features", { "features", "feature", "extras" })
 needs("GuildPlus", { "gildenfenster", "gildenliste", "beruf", "berufe" })
+needs("GuildGroups", { "gildies", "gruppen" })
 needs("Signs", { "schild", "schilder" })
 needs("ChatCopy", { "kopieren", "copy", "chatcopy" })
 needs("HunterRing", { "ring", "reichweite" })
@@ -32,7 +33,7 @@ needs("Titel", { "titel", "titles", "title" })
 
 local MODNAME = { Flip = "CBAS_Flipper", UI = "CBAS_GScout", GuildChart = "CBAS_GScout", Geier = "CBAS_Geierwacht",
     CanIHave = "CBAS_Geierwacht", ChatFlags = "CBAS_Chat", Mage = "CBAS_Mage", Warri = "CBAS_Warri", Klassen = "CBAS_Klassen", Hunter = "CBAS_Jaeger", PvP = "CBAS_PvP",
-    Cockpit = "CBAS_Cockpit", Tracker = "CBAS_Cockpit", Inis = "CBAS_Cockpit", Chars = "CBAS_Cockpit", Features = "CBAS_Cockpit", GuildPlus = "CBAS_Cockpit", Signs = "CBAS_Cockpit", ChatCopy = "CBAS_Chat", HunterRing = "CBAS_Jaeger", Perf = "CBAS_Leistung",
+    Cockpit = "CBAS_Cockpit", Tracker = "CBAS_Cockpit", Inis = "CBAS_Cockpit", Chars = "CBAS_Cockpit", Features = "CBAS_Cockpit", GuildPlus = "CBAS_Cockpit", GuildGroups = "CBAS_Cockpit", Signs = "CBAS_Cockpit", ChatCopy = "CBAS_Chat", HunterRing = "CBAS_Jaeger", Perf = "CBAS_Leistung",
     Mara = "CBAS_Mara", Raid = "CBAS_Raid", Titel = "CBAS_Titel" }
 ns.MODNAME = MODNAME
 
@@ -257,6 +258,8 @@ SlashCmdList["CBAS"] = function(msg)
         ns.GuildPlus.Open()
     elseif cmd == "beruf" or cmd == "berufe" then
         ns.GuildPlus.Slash(rest)
+    elseif cmd == "gildies" or cmd == "gruppen" then
+        ns.GuildGroups.Slash()
     elseif cmd == "schild" or cmd == "schilder" then
         ns.Signs.Slash(rest)
     elseif cmd == "kopieren" or cmd == "copy" or cmd == "chatcopy" then

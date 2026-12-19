@@ -3,7 +3,7 @@
 ## Notes: Länderflaggen, kurze Kanalnamen im Chat und CBAS-Infos in der Gruppensuche
 ## Notes-deDE: Länderflaggen, kurze Kanalnamen im Chat und CBAS-Infos in der Gruppensuche
 ## Author: Craphunt
-## Version: 2.83.1
+## Version: 2.84.0
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## OptionalDeps: LFGForever

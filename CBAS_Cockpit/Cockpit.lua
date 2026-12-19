@@ -151,6 +151,7 @@ local function StateColor(s)
 end
 
 local function OpenTarget(r)
+    if r and type(r.fn) == "function" then pcall(r.fn) return end   -- Zeile mit eigener Aktion (z. B. Gildenfenster)
     if not r or not r.target then return end
     if r.cat2 then
         ns.db.settings.lastSettingsCat = r.cat2
