@@ -1394,15 +1394,21 @@ GILDIES IN GRUPPENSUCHE & GRUPPE (seit 2.84.0, Cockpit › Features › Gilde)
     * Chatzeile beim Eintragen (Schalter "Eintragen im Chat melden"),
       Name anklicken = anflüstern, je Person höchstens alle 30 Min.
     * /crap gildies listet alle auf.
-- Woher CBAS das weiß (das Spiel verrät es nicht direkt):
-    1. andere CBAS-Nutzer der Gilde melden ihren eigenen Stand (Schalter
-       "Eigenen Gruppenstatus teilen", unsichtbar, nur bei Änderungen).
-       Nur so sieht CBAS, dass jemand in einer GRUPPE ist.
-    2. die Gruppensuche selbst: Sobald du (oder LFGForever) suchst, schaut
-       CBAS, ob Gildies in den Ergebnissen stehen. CBAS sucht nie selbst,
-       sonst würde es deine Liste überschreiben.
-  Ohne CBAS und ohne Suche bleibt ein Gildie also unsichtbar.
-- Stände verfallen nach 15–25 Minuten ohne Bestätigung und beim Ausloggen.
+- Woher CBAS das weiß – ohne dass die anderen CBAS brauchen (das Spiel
+  verrät es nicht direkt, und suchen darf ein Addon nur auf Knopfdruck):
+    1. Gildenliste: Steht als Zone eines Mitglieds eine Instanz (Todesminen,
+       Geschmolzener Kern ...), ist es in einer Gruppe. Forever-eigene
+       Dungeons lernt CBAS, sobald du selbst einmal drin warst.
+    2. Chat: Gildies, die im Suche-/LFG-Kanal oder im Gildenchat "LFM Strat,
+       brauchen Heal" schreiben, gelten 10 Minuten als suchend.
+    3. Gruppensuche: Sobald du (oder LFGForever) suchst, schaut CBAS, ob
+       Gildies in den Ergebnissen stehen.
+    4. DBM: meldet Bosskämpfe von Gildengruppen an die Gilde – CBAS hört mit.
+    5. Gildies in deiner eigenen Gruppe.
+    6. Zugabe: Gildies mit CBAS melden ihren Stand selbst.
+  Wer allein draußen in einer Gruppe questet und nichts schreibt, bleibt
+  unsichtbar – das gibt das Spiel nicht her.
+- Stände verfallen nach 3–25 Minuten ohne Bestätigung und beim Ausloggen.
 
 BEFEHLE
 /crap                 Fenster öffnen/schließen

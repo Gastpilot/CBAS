@@ -33,11 +33,11 @@ assert ev(GG+'.Parse("kaputt")') is None
 run(GG+'.OnAddonMsg("S1:0:3:0:Die Todesminen","GUILD","Bob-Treoninka")')
 b=K("Bob-Treoninka")
 print("Bob:", ev(GG+'.Text(%s.Get(%r), true)'%(GG,b)))
-assert ev(GG+'.Get(%r).n'%b)==3 and ev(GG+'.Get(%r).lfg'%b)==False
+assert ev(GG+'.Get(%r).n'%b)==3 and not ev(GG+'.Get(%r).lfg'%b)
 assert ev('#PRINTS')==0   # Gruppe allein meldet nichts im Chat
 run(GG+'.OnAddonMsg("S1:1:3:0:Scholomance","GUILD","Bob-Treoninka")')
 print("Chat:", ev('PRINTS[#PRINTS]'))
-assert "Gruppensuche" in ev('PRINTS[#PRINTS]') and "Scholomance" in ev('PRINTS[#PRINTS]')
+assert "sucht eine Gruppe" in ev('PRINTS[#PRINTS]') and "Scholomance" in ev('PRINTS[#PRINTS]')
 run(GG+'.OnAddonMsg("S1:1:3:0:Scholomance","GUILD","Bob-Treoninka")')
 assert ev('#PRINTS')==1   # kein zweites Mal
 # Fluestern zaehlt nicht, eigener Name zaehlt nicht
@@ -62,7 +62,7 @@ lua.execute('C_LFGList.GetSearchResultInfo=function(id) return {isDelisted=true}
 run(GG+'.OnResultUpdated(11)')
 assert ev(GG+'.Get(%r)'%c) is None
 # --- Verfall
-lua.execute('%s.st[%r].t=time()-%s.EXPIRE.cbas-5'%(GG,b,GG))
+lua.execute('%s.data[%r].cbas.t=time()-%s.EXPIRE.cbas-5'%(GG,b,GG))
 assert ev(GG+'.Get(%r)'%b) is None
 # --- Cockpit-Hinweis
 assert ev(GG+'.CockpitRow()') is None
@@ -96,6 +96,43 @@ run(GG+'.P.Check()'); assert not ev('CBASGuildLFGPanel:IsShown()')
 lua.execute('ROSTER[3][9]=false')
 run(GG+'.ScanRoster()')
 assert ev(GG+'.Get(%r)'%c) is None
+# --- Quellen OHNE CBAS bei den Gildies
+lua.execute('ROSTER[3][9]=true ROSTER[3][6]="Schwarzfelstiefen" ROSTER[2][6]="Orgrimmar"')
+run(GG+'.ScanRoster()')
+print("Zone:", ev(GG+'.Text(%s.Get(%r), true)'%(GG,c)), "| Quelle:", ev(GG+'.Sources(%s.Get(%r))'%(GG,c)))
+assert ev(GG+'.Get(%r).inst'%c) and "Schwarzfelstiefen" in ev(GG+'.Get(%r).what'%c)
+lua.execute('ROSTER[3][6]="Tanaris"'); run(GG+'.ScanRoster()')
+assert ev(GG+'.Get(%r)'%c) is None
+# selbst gelernte (Forever-eigene) Instanz
+lua.execute('IsInInstance=function() return true,"party" end GetInstanceInfo=function() return "Lorenhall" end')
+run(GG+'.LearnInstance()')
+lua.execute('ROSTER[3][6]="Lorenhall" IsInInstance=function() return false end'); run(GG+'.ScanRoster()')
+assert ev(GG+'.Get(%r).what'%c)=="Lorenhall"
+lua.execute('ROSTER[3][6]="Tanaris"'); run(GG+'.ScanRoster()')
+# Chat
+cl=lua.eval(GG+'.ChatLFG')
+for t,want in [("LFM Strat UD brauchen noch heal",True),("suche Schneider für Robe",False),("noch 1 DD für BRD, dann go",True),
+               ("<Nachtwache> sucht noch Mitglieder, Gilde für Raids",False),("WTS [Schwarzer Lotus]",False),("LFG dm nord",True),("hi wie gehts",False)]:
+    got=cl(t); print("Chat", repr(t), "->", got); assert (got is not None)==want, t
+run(GG+'.OnChat("LFM Strat brauchen heal","Cleo-Treoninka","CHAT_MSG_CHANNEL")')
+print("Chat-Treffer:", ev(GG+'.Text(%s.Get(%r), true)'%(GG,c)), "|", ev('PRINTS[#PRINTS]'))
+assert ev(GG+'.Get(%r).lfg'%c) and "Stratholme" in ev(GG+'.Get(%r).what'%c)
+run(GG+'.OnChat("LFM Strat brauchen heal","Fremd-Treoninka","CHAT_MSG_CHANNEL")')
+assert ev(GG+'.Get(%r)'%K("Fremd-Treoninka")) is None     # kein Gildie
+run(GG+'.Clear(%r)'%c)
+# DBM
+run(GG+'.OnDBM("\t5\tGCB\t1234\t9\t0\tRagnaros\tCleo","GUILD","Cleo-Treoninka")')
+print("DBM:", ev(GG+'.Text(%s.Get(%r), true)'%(GG,c)))
+assert "Ragnaros" in ev(GG+'.Get(%r).what'%c) and ev(GG+'.Get(%r).inst'%c)
+run(GG+'.Clear(%r)'%c)
+# eigene Gruppe
+lua.execute('IsInGroup=function() return true end IsInRaid=function() return false end GetNumGroupMembers=function() return 3 end UnitFullName=function(u) if u=="party1" then return "Cleo","Treoninka" end if u=="player" then return "Anna","Treoninka" end return nil end')
+run(GG+'.ScanParty()')
+print("Gruppe:", ev(GG+'.Text(%s.Get(%r), true)'%(GG,c)))
+assert ev(GG+'.Get(%r).n'%c)==3
+lua.execute('IsInGroup=function() return false end'); run(GG+'.ScanParty()')
+assert ev(GG+'.Get(%r)'%c) is None
+lua.execute('UnitFullName=function() return "Anna","Treoninka" end')
 # --- Eigenen Stand senden
 lua.execute('''
 CLOCK=1000 GetTime=function() return CLOCK end
