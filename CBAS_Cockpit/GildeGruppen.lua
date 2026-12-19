@@ -11,6 +11,10 @@
 --   chat   Gildie schreibt im Suche-/LFG-Kanal oder Gildenchat "LFM Strat, suchen Heal" -> sucht
 --   dbm    DBM meldet Bosskaempfe an die Gilde (Prefix D5, GCB/GCE) -> in einer Instanz-Gruppe
 --   party  Gildie ist in deiner eigenen Gruppe
+--   map    OpenMap (Prefix OpenMapLoc, "L1 map x y Klasse Stufe", nur wer "Standort teilen" an hat, nie aus Instanzen):
+--          stehen 2+ Gildies ueber 1 Min. nah beieinander (nicht in Hauptstaedten) -> vermutlich zusammen in einer
+--          Gruppe; steht einer an einem Instanzeingang -> sammelt vermutlich eine Gruppe. Spieler (19.12.): "OpenMap
+--          sendet die Location der Leute, ich seh sie auf der Map."
 --   cbas   Zugabe: andere CBAS-Nutzer melden ihren Stand (CBASg "S1:...", opt-out guildLFGShare)
 -- Anzeige: Seitenfenster rechts an der Gruppensuche, Hinweis in der Cockpit-Uebersicht, Chatzeile beim Eintragen.
 -- Alles nur im Speicher (nichts in SavedVariables ausser selbst gelernten Instanznamen), Eintraege verfallen.
@@ -22,9 +26,10 @@ ns.GuildGroups = GG
 local S = ns.S
 local PREFIX = "CBASg"
 local DBM_PREFIX = "D5"
-GG.PRIO = { "cbas", "lfg", "chat", "dbm", "zone", "party" }   -- wessen Text ("what") gewinnt
-GG.EXPIRE = { cbas = 25 * 60, lfg = 15 * 60, chat = 10 * 60, dbm = 20 * 60, zone = 6 * 60, party = 3 * 60 }
-GG.SRCNAME = { cbas = "CBAS", lfg = "Gruppensuche", chat = "Chat", dbm = "DBM", zone = "Gildenliste", party = "deine Gruppe" }
+local OPENMAP_PREFIX = "OpenMapLoc"
+GG.PRIO = { "cbas", "lfg", "chat", "dbm", "zone", "map", "party" }   -- wessen Text ("what") gewinnt
+GG.EXPIRE = { cbas = 25 * 60, lfg = 15 * 60, chat = 10 * 60, dbm = 20 * 60, zone = 6 * 60, map = 3 * 60, party = 3 * 60 }
+GG.SRCNAME = { cbas = "CBAS", lfg = "Gruppensuche", chat = "Chat", dbm = "DBM", zone = "Gildenliste", map = "OpenMap", party = "deine Gruppe" }
 GG.BEAT = 600                                   -- eigener Stand: Bestaetigung alle 10 Min., solange etwas laeuft
 GG.MIN_SEND = 10                                -- hoechstens alle 10 s senden
 GG.ANNOUNCE_HOLD = 30 * 60                      -- dieselbe Person hoechstens alle 30 Min. im Chat melden
@@ -107,6 +112,7 @@ function GG.Get(name)
             if x.lfg then r.lfg = true end
             if x.raid then r.raid = true end
             if x.inst then r.inst = true end
+            if x.near then r.near = true end
             if (x.n or 0) > r.n then r.n = x.n end
             if (not r.what or r.what == "") and x.what and x.what ~= "" then r.what = x.what end
             if (x.t or 0) > r.t then r.t = x.t end
@@ -114,6 +120,7 @@ function GG.Get(name)
         end
     end
     if not next(d) then GG.data[name] = nil end
+    if r then r.place = GG.PlaceText(name) end
     return r
 end
 
@@ -148,6 +155,7 @@ function GG.Text(r, long)
     elseif r.inst and not r.lfg then
         parts[#parts + 1] = "in der Instanz"
     end
+    if long and r.place then parts[#parts + 1] = r.place end
     return table.concat(parts, " · ")
 end
 
@@ -329,6 +337,134 @@ function GG.OnDBM(msg, channel, sender)
 end
 
 ---------------------------------------------------------------------------
+-- Quelle "map": OpenMap-Standorte der Gildies (nur mithoeren; CBAS sendet nichts)
+---------------------------------------------------------------------------
+GG.pos = {}                 -- [Name] = { map, x, y, at, cont, wx, wy, zone }
+GG.NEAR, GG.TOGETHER, GG.GATE, GG.POS_GONE = 40, 60, 60, 150   -- Yards, Sekunden, Yards, Sekunden
+local together = {}         -- [Name] = seit wann mit anderen zusammen
+local gates = {}            -- [uiMapID] = { { name, cont, wx, wy }, ... } (Instanzeingaenge, einmal je Karte)
+
+local function World(m, x, y)
+    if not (C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return nil end
+    local ok, cont, v = pcall(C_Map.GetWorldPosFromMapPos, m, CreateVector2D(x, y))
+    if not ok or not cont or type(v) ~= "table" then return nil end
+    local wx, wy
+    if v.GetXY then wx, wy = v:GetXY() else wx, wy = v.x, v.y end
+    if type(wx) ~= "number" or type(wy) ~= "number" then return nil end
+    return cont, wx, wy
+end
+
+local function ZoneName(m)
+    if not (C_Map and C_Map.GetMapInfo) then return nil end
+    local ok, mi = pcall(C_Map.GetMapInfo, m)
+    return ok and type(mi) == "table" and Readable(mi.name) or nil
+end
+
+-- Instanzeingaenge einer Karte (Blizzard-Daten, falls der Client sie hat)
+function GG.Gates(m)
+    if gates[m] then return gates[m] end
+    local list = {}
+    local EJ = C_EncounterJournal
+    if EJ and EJ.GetDungeonEntrancesForMap then
+        local ok, es = pcall(EJ.GetDungeonEntrancesForMap, m)
+        if ok and type(es) == "table" then
+            for _, e in ipairs(es) do
+                local pos = type(e) == "table" and e.position
+                local px, py
+                if type(pos) == "table" then if pos.GetXY then px, py = pos:GetXY() else px, py = pos.x, pos.y end end
+                local cont, wx, wy
+                if px and py then cont, wx, wy = World(m, px, py) end
+                if cont and Readable(e.name) then list[#list + 1] = { name = Readable(e.name), cont = cont, wx = wx, wy = wy } end
+            end
+        end
+    end
+    gates[m] = list
+    return list
+end
+
+function GG.OnOpenMap(msg, channel, sender)
+    msg, channel = Readable(msg), Readable(channel)
+    if channel ~= "GUILD" or type(msg) ~= "string" then return end
+    local k = Key(sender)
+    if not k or not GG.guild[k] or k == MyKey() then return end
+    local f = {}
+    for v in (msg .. "\t"):gmatch("([^\t]*)\t") do f[#f + 1] = v end   -- (nie "a and f() or g()": kappt auf einen Wert)
+    local kind, m, x, y = f[1], f[2], f[3], f[4]
+    if kind == "L0" then
+        GG.pos[k], together[k] = nil, nil
+        if GG.Drop(k, "map") then GG.Changed() end
+        return
+    end
+    if kind ~= "L1" then return end
+    m, x, y = tonumber(m), tonumber(x), tonumber(y)
+    if not (m and x and y) or x < 0 or x > 1 or y < 0 or y > 1 then return end
+    local cont, wx, wy = World(m, x, y)
+    GG.pos[k] = { map = m, x = x, y = y, at = GetTime and GetTime() or 0, cont = cont, wx = wx, wy = wy, zone = ZoneName(m) }
+    GG.MapSoon()
+end
+
+-- "Tanaris (52, 28)" fuer den Tooltip
+function GG.PlaceText(name)
+    local p = GG.pos[name]
+    if not p then return nil end
+    return string.format("%s (%d, %d)", p.zone or "?", math.floor(p.x * 100 + 0.5), math.floor(p.y * 100 + 0.5))
+end
+
+local mapQueued = false
+function GG.MapSoon()
+    if mapQueued then return end
+    mapQueued = true
+    ns.After("Gildies", 5, function() mapQueued = false; pcall(GG.ScanMap) end)
+end
+
+function GG.ScanMap()
+    local t = GetTime and GetTime() or 0
+    local live = {}
+    for k, p in pairs(GG.pos) do
+        if t - (p.at or 0) > GG.POS_GONE or not GG.guild[k] then GG.pos[k], together[k] = nil, nil
+        elseif p.cont then live[#live + 1] = k end
+    end
+    local any = false
+    for _, k in ipairs(live) do
+        local p = GG.pos[k]
+        local town = p.zone and ns.IsCapital and ns.IsCapital(p.zone)
+        local near = {}
+        if not town then
+            for _, o in ipairs(live) do
+                local q = GG.pos[o]
+                if o ~= k and q.cont == p.cont then
+                    local dx, dy = q.wx - p.wx, q.wy - p.wy
+                    if dx * dx + dy * dy <= GG.NEAR * GG.NEAR then near[#near + 1] = o end
+                end
+            end
+        end
+        table.sort(near)
+        local gate
+        for _, g in ipairs(GG.Gates(p.map)) do
+            if g.cont == p.cont then
+                local dx, dy = g.wx - p.wx, g.wy - p.wy
+                if dx * dx + dy * dy <= GG.GATE * GG.GATE then gate = g.name; break end
+            end
+        end
+        if #near > 0 then together[k] = together[k] or t else together[k] = nil end
+        local grouped = together[k] and t - together[k] >= GG.TOGETHER
+        if grouped or gate then
+            local what = {}
+            if gate then what[#what + 1] = "am Eingang: " .. gate end
+            if grouped then
+                local first = near[1]:match("^(%S+)") or near[1]
+                what[#what + 1] = "vermutlich Gruppe mit " .. first .. (#near > 1 and (" +" .. (#near - 1)) or "")
+            end
+            GG.Put(k, "map", { near = true, what = table.concat(what, ", ") })
+            any = true
+        elseif GG.Drop(k, "map") then
+            any = true
+        end
+    end
+    if any then GG.Changed() end
+end
+
+---------------------------------------------------------------------------
 -- Quelle "cbas" (Zugabe): Addon-Nachricht anderer CBAS-Nutzer   "S1:<lfg 0/1>:<Anzahl>:<raid 0/1>:<Text>"
 ---------------------------------------------------------------------------
 function GG.Parse(msg)
@@ -480,7 +616,7 @@ function GG.List()
     for k in pairs(GG.data) do
         local r = GG.Get(k)
         if r then
-            if r.lfg then lfg[#lfg + 1] = k elseif (r.n or 0) > 1 or r.inst then grp[#grp + 1] = k end
+            if r.lfg then lfg[#lfg + 1] = k elseif (r.n or 0) > 1 or r.inst or r.near then grp[#grp + 1] = k end
         end
     end
     table.sort(lfg); table.sort(grp)
@@ -579,7 +715,7 @@ function P.Create()
     f.foot:SetPoint("BOTTOMLEFT", 10, 8)
     f.foot:SetPoint("RIGHT", -10, 0)
     f.foot:SetJustifyH("LEFT")
-    f.foot:SetText("Aus Gildenliste (Instanz), Chat, Suchergebnissen, DBM und deiner Gruppe.")
+    f.foot:SetText("Aus Gildenliste (Instanz), Chat, Suchergebnissen, OpenMap, DBM und deiner Gruppe.")
     f.rows = {}
     P.f = f
     return f
@@ -775,7 +911,8 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     if event == "PLAYER_LOGIN" then
         if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then
             pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX)
-            pcall(C_ChatInfo.RegisterAddonMessagePrefix, DBM_PREFIX)   -- DBM mithoeren (nur lesen)
+            pcall(C_ChatInfo.RegisterAddonMessagePrefix, DBM_PREFIX)       -- DBM mithoeren (nur lesen)
+            pcall(C_ChatInfo.RegisterAddonMessagePrefix, OPENMAP_PREFIX)   -- OpenMap mithoeren (nur lesen)
         end
         ns.NewTicker("Gildies", 60, function()
             if not GG.On() then return end
@@ -783,6 +920,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
             -- Zonen in der Gildenliste frisch halten: jede Minute bei offener Gruppensuche, sonst alle 3 Min.
             if (P.f and P.f:IsShown()) or tick % 3 == 0 then GG.RequestRoster() end
             pcall(GG.ScanParty)
+            pcall(GG.ScanMap)
             pcall(GG.SendStatus)        -- CBAS-Zugabe: Bestaetigung alle 10 Min. (SendStatus prueft selbst)
             if GG.Sweep() then GG.Changed() end
         end)
@@ -795,7 +933,8 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4)
     elseif event == "CHAT_MSG_ADDON" then
         local pre = Readable(a1)
         if pre == PREFIX then pcall(GG.OnAddonMsg, a2, a3, a4)
-        elseif pre == DBM_PREFIX then pcall(GG.OnDBM, a2, a3, a4) end
+        elseif pre == DBM_PREFIX then pcall(GG.OnDBM, a2, a3, a4)
+        elseif pre == OPENMAP_PREFIX then pcall(GG.OnOpenMap, a2, a3, a4) end
     elseif event == "GUILD_ROSTER_UPDATE" or event == "PLAYER_GUILD_UPDATE" then
         GG.ScanSoon()
     elseif event == "GROUP_ROSTER_UPDATE" or event == "LFG_LIST_ACTIVE_ENTRY_UPDATE" or event == "PLAYER_ENTERING_WORLD" then

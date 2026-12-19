@@ -1404,8 +1404,12 @@ GILDIES IN GRUPPENSUCHE & GRUPPE (seit 2.84.0, Cockpit › Features › Gilde)
     3. Gruppensuche: Sobald du (oder LFGForever) suchst, schaut CBAS, ob
        Gildies in den Ergebnissen stehen.
     4. DBM: meldet Bosskämpfe von Gildengruppen an die Gilde – CBAS hört mit.
-    5. Gildies in deiner eigenen Gruppe.
-    6. Zugabe: Gildies mit CBAS melden ihren Stand selbst.
+    5. OpenMap: Gildies, die dort "Standort teilen" an haben, schicken ihren
+       Ort. Stehen zwei länger als eine Minute nah beieinander (nicht in
+       Hauptstädten), zeigt CBAS "vermutlich Gruppe mit ..."; steht einer
+       an einem Instanzeingang, "am Eingang: ...". Der Ort steht im Tooltip.
+    6. Gildies in deiner eigenen Gruppe.
+    7. Zugabe: Gildies mit CBAS melden ihren Stand selbst.
   Wer allein draußen in einer Gruppe questet und nichts schreibt, bleibt
   unsichtbar – das gibt das Spiel nicht her.
 - Stände verfallen nach 3–25 Minuten ohne Bestätigung und beim Ausloggen.

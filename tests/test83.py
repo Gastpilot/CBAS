@@ -133,6 +133,43 @@ assert ev(GG+'.Get(%r).n'%c)==3
 lua.execute('IsInGroup=function() return false end'); run(GG+'.ScanParty()')
 assert ev(GG+'.Get(%r)'%c) is None
 lua.execute('UnitFullName=function() return "Anna","Treoninka" end')
+# --- OpenMap
+lua.execute('''
+ROSTER[2][9]=true ROSTER[3][9]=true ROSTER[2][6]="Tanaris" ROSTER[3][6]="Tanaris"
+CreateVector2D=function(x,y) return {x=x,y=y,GetXY=function(v) return v.x,v.y end} end
+C_Map={GetWorldPosFromMapPos=function(m,v) return 1, CreateVector2D(v.x*3000, v.y*2000) end,
+       GetMapInfo=function(m) return {name= m==85 and "Orgrimmar" or "Tanaris"} end}
+C_EncounterJournal={GetDungeonEntrancesForMap=function(m) if m==71 then return {{name="Zul'Farrak", position=CreateVector2D(0.40,0.20)}} end return {} end}
+CLOCK=5000 GetTime=function() return CLOCK end
+''')
+run(GG+'.ScanRoster()')
+run(GG+'.Clear(%r) '%b+GG+'.Clear(%r)'%c)
+om=lambda who,txt: run(GG+'.OnOpenMap(%r,"GUILD",%r)'%(txt,who))
+om("Bob-Treoninka","L1\t71\t0.5000\t0.5000\tMAGE\t52"); om("Cleo-Treoninka","L1\t71\t0.5050\t0.5050\tWARRIOR\t52")
+run(GG+'.ScanMap()')
+assert ev(GG+'.Get(%r)'%b) is None          # erst nach 1 Min. zusammen
+lua.execute('CLOCK=CLOCK+70')
+om("Bob-Treoninka","L1\t71\t0.5010\t0.5000\tMAGE\t52"); om("Cleo-Treoninka","L1\t71\t0.5050\t0.5040\tWARRIOR\t52")
+run(GG+'.ScanMap()')
+print("OpenMap zusammen:", ev(GG+'.Text(%s.Get(%r), true)'%(GG,b)), "| Quelle:", ev(GG+'.Sources(%s.Get(%r))'%(GG,b)))
+assert "vermutlich Gruppe mit Cleo" in ev(GG+'.Get(%r).what'%b) and ev(GG+'.Get(%r).near'%b)
+assert "Tanaris (50, 50)" in ev(GG+'.Text(%s.Get(%r), true)'%(GG,b))
+lfgL,grpL=ev(GG+'.List()')
+print("Liste Gruppe:", list(grpL.values())); assert b in list(grpL.values())
+# auseinander -> weg
+om("Cleo-Treoninka","L1\t71\t0.9000\t0.9000\tWARRIOR\t52"); run(GG+'.ScanMap()')
+assert ev(GG+'.Get(%r)'%b) is None
+# am Instanzeingang
+om("Cleo-Treoninka","L1\t71\t0.4005\t0.2005\tWARRIOR\t52"); run(GG+'.ScanMap()')
+print("Eingang:", ev(GG+'.Get(%r).what'%c)); assert "Zul'Farrak" in ev(GG+'.Get(%r).what'%c)
+# Hauptstadt zaehlt nicht
+om("Bob-Treoninka","L1\t85\t0.5\t0.5\tMAGE\t52"); om("Cleo-Treoninka","L1\t85\t0.5\t0.5\tWARRIOR\t52")
+lua.execute('CLOCK=CLOCK+70'); run(GG+'.ScanMap()'); lua.execute('CLOCK=CLOCK+70'); run(GG+'.ScanMap()')
+assert ev(GG+'.Get(%r)'%b) is None
+# L0 = aufgehoert zu teilen
+om("Cleo-Treoninka","L0"); assert ev(GG+'.pos[%r]'%c) is None
+# veraltet -> weg
+lua.execute('CLOCK=CLOCK+200'); run(GG+'.ScanMap()'); assert ev(GG+'.pos[%r]'%b) is None
 # --- Eigenen Stand senden
 lua.execute('''
 CLOCK=1000 GetTime=function() return CLOCK end

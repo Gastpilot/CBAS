@@ -51,7 +51,7 @@ FE.LIST = {
       dep = function() if not S().guildPlus then return "Wirkt erst mit „Gildenfenster erweitert“." end end },
     { id = "guildLFG", group = "Gilde", new = true, need = "GuildGroups",
       name = "Gildies in Gruppensuche & Gruppe", icon = "Interface\\Icons\\INV_Misc_GroupLooking",
-      desc = "Öffnest du die Gruppensuche (I oder LFGForever), steht rechts daneben, wer aus der Gilde sucht oder in einer Gruppe ist. Ohne CBAS bei den anderen: aus Gildenliste (Instanz), Chat, Suchergebnissen, DBM und deiner Gruppe.",
+      desc = "Öffnest du die Gruppensuche (I oder LFGForever), steht rechts daneben, wer aus der Gilde sucht oder in einer Gruppe ist. Ohne CBAS bei den anderen: aus Gildenliste (Instanz), Chat, Suchergebnissen, OpenMap, DBM und deiner Gruppe.",
       get = function() return S().guildLFG ~= false end,
       set = function(v) ns.GuildGroups.SetEnabled(v) end,
       status = function() return ns.GuildGroups.StatusText() end },
