@@ -78,12 +78,13 @@ end
 function GG.Put(name, src, rec)
     if not name or name == MyKey() then return end
     local old = GG.Get(name)
-    local was = old and old.lfg
+    local was = old and GG.Phase(old)
     rec.t = rec.t or Now()
     GG.data[name] = GG.data[name] or {}
     GG.data[name][src] = rec
     local r = GG.Get(name)
-    if r and r.lfg and not was then GG.Announce(name, r) end
+    local ph = r and GG.Phase(r)
+    if (ph == "form" or ph == "seek") and ph ~= was then GG.Announce(name, r, ph) end
 end
 
 function GG.Drop(name, src)
@@ -113,6 +114,9 @@ function GG.Get(name)
             if x.raid then r.raid = true end
             if x.inst then r.inst = true end
             if x.near then r.near = true end
+            if x.lfm then r.lfm = true end
+            if x.gather then r.gather = true end
+            if x.need then r.need = r.need or {}; for role, v in pairs(x.need) do if v then r.need[role] = true end end end
             if (x.n or 0) > r.n then r.n = x.n end
             if (not r.what or r.what == "") and x.what and x.what ~= "" then r.what = x.what end
             if (x.t or 0) > r.t then r.t = x.t end
@@ -144,15 +148,61 @@ function GG.Sources(r)
     return table.concat(t, ", ")
 end
 
+-- Phase: "form" = Gruppe bildet sich (LFM, Eintrag mit 2-4 Leuten, sammelt am Eingang), "seek" = sucht allein eine
+-- Gruppe, "run" = ist in einer Gruppe/Instanz (laeuft schon)
+function GG.Phase(r)
+    if not r then return nil end
+    if r.inst then return "run" end
+    if r.lfm or r.gather then return "form" end
+    if r.lfg then return "seek" end
+    if (r.n or 0) > 1 or r.near then return "run" end
+    return nil
+end
+
+GG.ROLES = { "tank", "heal", "dd" }
+GG.ROLENAME = { tank = "Tank", heal = "Heal", dd = "DD" }
+GG.CLASSROLES = { WARRIOR = { tank = true, dd = true }, PALADIN = { tank = true, heal = true, dd = true }, DRUID = { tank = true, heal = true, dd = true },
+    PRIEST = { heal = true, dd = true }, SHAMAN = { heal = true, dd = true } }
+
+-- deine Rollen: was du in der Gruppensuche angehakt hast, sonst was deine Klasse kann
+function GG.MyRoles()
+    if GetLFGRoles then
+        local ok, _, t, h, d = pcall(GetLFGRoles)
+        if ok and (S(t) or S(h) or S(d)) then return { tank = S(t) and true or nil, heal = S(h) and true or nil, dd = S(d) and true or nil } end
+    end
+    local cls
+    if UnitClass then local _, c = UnitClass("player"); cls = c end   -- (nie "a and f()": liefert nur einen Wert)
+    return GG.CLASSROLES[S(cls) or ""] or { dd = true }
+end
+
+-- passt du in die Luecke? -> Rollenname oder nil
+function GG.Fits(r)
+    if not (r and r.need) then return nil end
+    local my = GG.MyRoles()
+    for _, role in ipairs(GG.ROLES) do if r.need[role] and my[role] then return GG.ROLENAME[role] end end
+    return nil
+end
+
+function GG.NeedText(r)
+    if not (r and r.need) then return nil end
+    local t = {}
+    for _, role in ipairs(GG.ROLES) do if r.need[role] then t[#t + 1] = GG.ROLENAME[role] end end
+    return #t > 0 and table.concat(t, ", ") or nil
+end
+
 -- Kurzform fuer Anzeigen: "sucht · Die Todesminen · Gruppe 3/5"
 function GG.Text(r, long)
     if not r then return nil end
+    local ph = GG.Phase(r)
     local parts = {}
-    if r.lfg then parts[#parts + 1] = long and "sucht eine Gruppe" or "sucht" end
+    if ph == "form" then parts[#parts + 1] = long and "Gruppe bildet sich" or "bildet sich"
+    elseif ph == "seek" then parts[#parts + 1] = long and "sucht eine Gruppe" or "sucht" end
     if r.what and r.what ~= "" then parts[#parts + 1] = r.what end
+    local need = GG.NeedText(r)
+    if need and ph == "form" then parts[#parts + 1] = "sucht " .. need end
     if (r.n or 0) > 1 then
         parts[#parts + 1] = r.raid and ("Schlachtzug " .. r.n) or ("Gruppe " .. r.n .. "/5")
-    elseif r.inst and not r.lfg then
+    elseif r.inst and ph == "run" then
         parts[#parts + 1] = "in der Instanz"
     end
     if long and r.place then parts[#parts + 1] = r.place end
@@ -166,14 +216,27 @@ local function NameLink(name)
     return "|Hplayer:" .. name .. "|h|c" .. col .. "[" .. name .. "]|r|h"
 end
 
-function GG.Announce(name, r)
+function GG.Announce(name, r, ph)
     if not (GG.On() and GG.ChatOn()) then return end
     local t = Now()
-    if announced[name] and t - announced[name] < GG.ANNOUNCE_HOLD then return end
-    announced[name] = t
+    local key = name .. ":" .. (ph or "")
+    if announced[key] and t - announced[key] < GG.ANNOUNCE_HOLD then return end
+    announced[key] = t
     local what = (r.what and r.what ~= "") and (": " .. r.what) or ""
-    local grp = (r.n or 0) > 1 and (" (als Gruppe, " .. r.n .. " Spieler)") or ""
-    ns.Print("Gilde: " .. NameLink(name) .. " sucht eine Gruppe" .. what .. grp .. ".")
+    if ph == "form" then
+        local need = GG.NeedText(r)
+        local fit = GG.Fits(r)
+        local size = (r.n or 0) > 1 and (" (" .. r.n .. "/5)") or ""
+        ns.Print("Gilde: " .. NameLink(name) .. " |cffff40a0bildet eine Gruppe|r" .. what .. size
+            .. (need and (" – sucht " .. need) or "") .. (fit and (" – |cff55dc78du passt als " .. fit .. "!|r") or "")
+            .. "  |cff8f949f(Gruppensuche › CBAS-Fenster: Klick = anfragen)|r")
+        if fit and Set().guildLFGSound ~= false and PlaySound then
+            pcall(PlaySound, (SOUNDKIT and SOUNDKIT.READY_CHECK) or 8960, "Master")
+        end
+    else
+        local grp = (r.n or 0) > 1 and (" (als Gruppe, " .. r.n .. " Spieler)") or ""
+        ns.Print("Gilde: " .. NameLink(name) .. " sucht eine Gruppe" .. what .. grp .. ".")
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -294,6 +357,8 @@ local function AnyFind(low, list)
 end
 
 -- Text -> "Was" (Instanzen) oder nil, wenn es keine Gruppensuche ist
+-- Text -> was, Art ("lfm" = sucht Mitspieler, Gruppe bildet sich; "lfg" = sucht selbst eine Gruppe), fehlende Rollen
+-- oder nil, wenn es keine Gruppensuche ist
 function GG.ChatLFG(text)
     if type(text) ~= "string" or text == "" then return nil end
     local low = text:lower():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|h[^|]*|h", " ")
@@ -305,15 +370,29 @@ function GG.ChatLFG(text)
     if not strong and not (AnyFind(low, GG.SEEK) and (inst or AnyFind(low, GG.ROLE))) then return nil end
     local names = {}
     for i = 1, math.min(#(inst or {}), 2) do names[#names + 1] = ns.InstanceName and ns.InstanceName(inst[i]) or inst[i] end
-    return table.concat(names, ", ")
+    -- sucht er selbst eine Gruppe (LFG) oder Leute fuer seine (LFM)?
+    local lfm = low:find("%f[%a]lfm%f[%A]") or low:find("%f[%a]lf%d+m%f[%A]") or low:find("%f[%a]noch %d")
+        or low:find("%f[%a]suchen%f[%A]") or low:find("%f[%a]brauch") or low:find("%f[%a]need%f[%A]") or low:find("%f[%a]gesucht")
+    local solo = low:find("%f[%a]lfg%f[%A]") or low:find("%f[%a]looking for group") or (low:find("%f[%a]suche%f[%A]") and (low:find("gruppe") or low:find("%f[%a]grp%f[%A]")))
+    local kind = (lfm or not solo) and "lfm" or "lfg"
+    local need
+    if kind == "lfm" then
+        need = {}
+        if low:find("%f[%a]tank") then need.tank = true end
+        if low:find("%f[%a]heal") or low:find("%f[%a]heiler") then need.heal = true end
+        if low:find("%f[%a]dds?%f[%A]") or low:find("%f[%a]dps%f[%A]") or low:find("%f[%a]damage") then need.dd = true end
+        if not next(need) then need = nil end
+    end
+    return table.concat(names, ", "), kind, need
 end
 
 function GG.OnChat(text, sender, event)
     local k = Key(sender)
     if not k or not GG.guild[k] or k == MyKey() then return end   -- nur Gildies: billig vorab pruefen
-    local what = GG.ChatLFG(Readable(text))
+    local what, kind, need = GG.ChatLFG(Readable(text))
     if not what then return end
-    GG.Put(k, "chat", { lfg = true, what = what ~= "" and what or (event == "CHAT_MSG_GUILD" and "im Gildenchat" or "im Chat") })
+    GG.Put(k, "chat", { lfg = true, lfm = kind == "lfm" or nil, need = need,
+        what = what ~= "" and what or (event == "CHAT_MSG_GUILD" and "im Gildenchat" or "im Chat") })
     GG.Changed()
 end
 
@@ -455,7 +534,7 @@ function GG.ScanMap()
                 local first = near[1]:match("^(%S+)") or near[1]
                 what[#what + 1] = "vermutlich Gruppe mit " .. first .. (#near > 1 and (" +" .. (#near - 1)) or "")
             end
-            GG.Put(k, "map", { near = true, what = table.concat(what, ", ") })
+            GG.Put(k, "map", { near = true, gather = gate and true or nil, what = table.concat(what, ", ") })
             any = true
         elseif GG.Drop(k, "map") then
             any = true
@@ -510,6 +589,19 @@ function GG.Activity(info)
     return name
 end
 
+-- fehlende Rollen einer 5er-Gruppe aus der Gruppensuche (1 Tank, 1 Heal, 3 DD)
+function GG.MissingRoles(id)
+    if not (C_LFGList and C_LFGList.GetSearchResultMemberCounts) then return nil end
+    local ok, c = pcall(C_LFGList.GetSearchResultMemberCounts, id)
+    if not ok or type(c) ~= "table" then return nil end
+    local tank, heal, dd = tonumber(Readable(c.TANK)) or 0, tonumber(Readable(c.HEALER)) or 0, tonumber(Readable(c.DAMAGER)) or 0
+    local need = {}
+    if tank < 1 then need.tank = true end
+    if heal < 1 then need.heal = true end
+    if dd < 3 then need.dd = true end
+    return next(need) and need or nil
+end
+
 function GG.ScanResults()
     if not (GG.On() and InGuild() and next(GG.guild)) then return 0 end
     if not (C_LFGList and C_LFGList.GetSearchResults and C_LFGList.GetSearchResultInfo) then return 0 end
@@ -532,11 +624,12 @@ function GG.ScanResults()
                     if k then names[k] = true end
                 end
             end
-            local what
+            local what, need
             for k in pairs(names) do
                 if GG.guild[k] and k ~= me then
                     what = what or GG.Activity(info) or ""
-                    GG.Put(k, "lfg", { lfg = true, n = n, raid = n > 5, what = what, t = now, rid = id })
+                    if need == nil then need = (n > 1 and n < 5) and GG.MissingRoles(id) or false end
+                    GG.Put(k, "lfg", { lfg = true, lfm = (n > 1 and n < 5) or nil, need = need or nil, n = n, raid = n > 5, what = what, t = now, rid = id })
                     hits = hits + 1
                 end
             end
@@ -611,16 +704,20 @@ end
 ---------------------------------------------------------------------------
 -- Listen fuer die Anzeige
 ---------------------------------------------------------------------------
+-- drei Listen: Gruppen im Aufbau (passende zuerst), suchen allein, laufen schon
 function GG.List()
-    local lfg, grp = {}, {}
+    local form, seek, run = {}, {}, {}
+    local fit = {}
     for k in pairs(GG.data) do
         local r = GG.Get(k)
-        if r then
-            if r.lfg then lfg[#lfg + 1] = k elseif (r.n or 0) > 1 or r.inst or r.near then grp[#grp + 1] = k end
-        end
+        local ph = GG.Phase(r)
+        if ph == "form" then form[#form + 1] = k; fit[k] = GG.Fits(r) and 0 or 1
+        elseif ph == "seek" then seek[#seek + 1] = k
+        elseif ph == "run" then run[#run + 1] = k end
     end
-    table.sort(lfg); table.sort(grp)
-    return lfg, grp
+    table.sort(form, function(a, b) if fit[a] ~= fit[b] then return fit[a] < fit[b] end return a < b end)
+    table.sort(seek); table.sort(run)
+    return form, seek, run
 end
 
 ---------------------------------------------------------------------------
@@ -637,9 +734,21 @@ GG.PANEL_W, GG.ROW_H, GG.MAX_ROWS = 236, 30, 12
 local P = {}
 GG.P = P
 
-local function Whisper(name)
+local function Whisper(name, text)
     if ChatFrameUtil and ChatFrameUtil.SendTell then pcall(ChatFrameUtil.SendTell, name)
     elseif ChatFrame_SendTell then pcall(ChatFrame_SendTell, name) end
+    if not text then return end
+    -- nur in die Eingabezeile schreiben - abschicken tut der Spieler selbst (Enter)
+    local eb = (ChatFrameUtil and ChatFrameUtil.GetActiveWindow and ChatFrameUtil.GetActiveWindow())
+        or (ChatEdit_GetActiveWindow and ChatEdit_GetActiveWindow())
+    if eb and eb.Insert then pcall(eb.Insert, eb, text) end
+end
+
+-- "Hi! Hast du noch Platz? Ich komme als Heal mit (Stratholme)."
+function GG.AskText(r)
+    local fit = GG.Fits(r) or (function() local my = GG.MyRoles() for _, ro in ipairs(GG.ROLES) do if my[ro] then return GG.ROLENAME[ro] end end end)()
+    local what = (r and r.what and r.what ~= "" and not r.what:find("^im ") and not r.what:find("^am Eingang")) and (" (" .. r.what .. ")") or ""
+    return "Hi! Noch Platz in deiner Gruppe? Ich komme gern" .. (fit and (" als " .. fit) or "") .. " mit" .. what .. "."
 end
 
 local function ClassColor(name)
@@ -657,6 +766,10 @@ local function MakeRow(f, i)
     local hl = r:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
     hl:SetColorTexture(1, 1, 1, 0.06)
+    r.stripe = r:CreateTexture(nil, "BACKGROUND")
+    r.stripe:SetPoint("TOPLEFT", -6, -1)
+    r.stripe:SetPoint("BOTTOMLEFT", -6, 1)
+    r.stripe:SetWidth(3)
     r.icon = r:CreateTexture(nil, "ARTWORK")
     r.icon:SetSize(20, 20)
     r.icon:SetPoint("LEFT", 2, 0)
@@ -674,7 +787,9 @@ local function MakeRow(f, i)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r:SetScript("OnClick", function(self, btn)
         if not self.who then return end
+        local rr = GG.Get(self.who)
         if btn == "RightButton" and C_PartyInfo and C_PartyInfo.InviteUnit then pcall(C_PartyInfo.InviteUnit, self.who)
+        elseif GG.Phase(rr) == "form" then Whisper(self.who, GG.AskText(rr))   -- Gruppe im Aufbau: Anfrage vorschreiben
         else Whisper(self.who) end
     end)
     r:SetScript("OnEnter", function(self)
@@ -686,7 +801,10 @@ local function MakeRow(f, i)
             GameTooltip:AddLine(GG.Text(rr, true), 1, 1, 1, true)
             GameTooltip:AddLine("Quelle: " .. GG.Sources(rr) .. " · vor " .. (ns.Ago and ns.Ago(rr.t) or "?"), 0.56, 0.58, 0.63, true)
         end
-        GameTooltip:AddLine("Linksklick: anflüstern · Rechtsklick: einladen", 0.56, 0.58, 0.63)
+        local fit = GG.Fits(rr)
+        if fit then GameTooltip:AddLine("Du passt als " .. fit .. "!", 0.33, 0.86, 0.47) end
+        GameTooltip:AddLine(GG.Phase(rr) == "form" and "Linksklick: Anfrage in die Eingabezeile (Enter schickt) · Rechtsklick: einladen"
+            or "Linksklick: anflüstern · Rechtsklick: einladen", 0.56, 0.58, 0.63, true)
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -730,34 +848,46 @@ function P.Host()
     return nil
 end
 
+GG.ICON.form = "Interface\\Icons\\Ability_Warrior_RallyingCry"
 function P.Refresh()
     local f = P.f
     if not f or not f:IsShown() then return end
-    local lfg, grp = GG.List()
+    local form, seek, run = GG.List()
     local all = {}
-    for _, k in ipairs(lfg) do all[#all + 1] = k end
-    for _, k in ipairs(grp) do all[#all + 1] = k end
+    for _, l in ipairs({ form, seek, run }) do for _, k in ipairs(l) do all[#all + 1] = k end end
     local n = math.min(#all, GG.MAX_ROWS)
     for i = 1, n do
         local r = f.rows[i] or MakeRow(f, i)
         f.rows[i] = r
         local k, rr = all[i], GG.Get(all[i])
+        local ph = GG.Phase(rr)
+        local fit = GG.Fits(rr)
         r.who = k
-        r.icon:SetTexture((rr and rr.lfg) and GG.ICON.lfg or GG.ICON.grp)
-        r.name:SetText(k)
+        r.icon:SetTexture(ph == "form" and GG.ICON.form or ph == "seek" and GG.ICON.lfg or GG.ICON.grp)
+        r.name:SetText(k .. (fit and "  |cff55dc78★ du passt|r" or ""))
         r.name:SetTextColor(ClassColor(k))
         local info = {}
-        if rr and rr.lfg then info[#info + 1] = "|cff55dc78sucht|r" end
+        if ph == "form" then info[#info + 1] = "|cffff40a0bildet sich|r"
+        elseif ph == "seek" then info[#info + 1] = "|cff55dc78sucht|r" end
         if rr and rr.what and rr.what ~= "" then info[#info + 1] = rr.what end
+        local need = GG.NeedText(rr)
+        if ph == "form" and need then info[#info + 1] = "sucht " .. need end
         if rr and (rr.n or 0) > 1 then info[#info + 1] = rr.raid and ("Raid " .. rr.n) or (rr.n .. "/5")
-        elseif rr and not rr.lfg and rr.inst then info[#info + 1] = "in der Instanz" end
+        elseif rr and ph == "run" and rr.inst then info[#info + 1] = "in der Instanz" end
         r.info:SetText(table.concat(info, " · "))
+        if ph == "form" then
+            local c = fit and { 0.33, 0.86, 0.47 } or { 1, 0.25, 0.63 }
+            r.stripe:SetColorTexture(c[1], c[2], c[3], 0.9); r.stripe:Show()
+        else r.stripe:Hide() end
         r:Show()
     end
     for i = n + 1, #f.rows do f.rows[i]:Hide(); f.rows[i].who = nil end
     f.empty:SetShown(#all == 0)
-    f.count:SetText(#all == 0 and "" or string.format("%d sucht · %d in Gruppe", #lfg, #grp)
-        .. (#all > GG.MAX_ROWS and ("  (+" .. (#all - GG.MAX_ROWS) .. ")") or ""))
+    local cnt = {}
+    if #form > 0 then cnt[#cnt + 1] = "|cffff40a0" .. #form .. " bilden sich|r" end
+    if #seek > 0 then cnt[#cnt + 1] = #seek .. " sucht" end
+    if #run > 0 then cnt[#cnt + 1] = #run .. " in Gruppe" end
+    f.count:SetText(table.concat(cnt, " · ") .. (#all > GG.MAX_ROWS and ("  (+" .. (#all - GG.MAX_ROWS) .. ")") or ""))
     local h = 30 + math.max(1, n) * GG.ROW_H + (#all == 0 and 20 or 0) + 34
     f:SetHeight(h)
 end
@@ -837,17 +967,24 @@ end
 -- Hinweis in der Cockpit-Uebersicht (nur wenn etwas los ist)
 function GG.CockpitRow()
     if not (GG.On() and InGuild()) then return nil end
-    local lfg, grp = GG.List()
-    if #lfg == 0 and #grp == 0 then return nil end
+    local form, seek, run = GG.List()
+    if #form + #seek + #run == 0 then return nil end
     local r = { cat = "Gilde", state = "info", fn = GG.OpenLFG }
-    if #lfg > 0 then
+    if #form > 0 then
+        local top = GG.Get(form[1])
+        local fit = GG.Fits(top)
+        r.prio, r.state = fit and 140 or 120, fit and "ok" or "info"
+        r.title = #form == 1 and (form[1] .. " bildet eine Gruppe") or (#form .. " Gruppen bilden sich in der Gilde")
+        if fit then r.title = r.title .. " – du passt als " .. fit end
+        r.detail = Names(form, 2) .. (#seek > 0 and ("  ·  sucht: " .. Names(seek, 2)) or "")
+    elseif #seek > 0 then
         r.prio = 110
-        r.title = #lfg == 1 and (lfg[1] .. " sucht eine Gruppe") or (#lfg .. " Gildies suchen eine Gruppe")
-        r.detail = Names(lfg, 3) .. (#grp > 0 and ("  ·  in Gruppe: " .. Names(grp, 2)) or "")
+        r.title = #seek == 1 and (seek[1] .. " sucht eine Gruppe") or (#seek .. " Gildies suchen eine Gruppe")
+        r.detail = Names(seek, 3) .. (#run > 0 and ("  ·  in Gruppe: " .. Names(run, 2)) or "")
     else
         r.prio = 35
-        r.title = #grp == 1 and (grp[1] .. " ist in einer Gruppe") or (#grp .. " Gildies sind in Gruppen")
-        r.detail = Names(grp, 3)
+        r.title = #run == 1 and (run[1] .. " ist in einer Gruppe") or (#run .. " Gildies sind in Gruppen")
+        r.detail = Names(run, 3)
     end
     return r
 end
@@ -858,19 +995,24 @@ function GG.StatusText()
     local H = ns.T.HEX
     if not GG.On() then return H.dim .. "Aus|r" end
     if not InGuild() then return H.dim .. "An – du bist in keiner Gilde|r" end
-    local lfg, grp = GG.List()
-    local now = (#lfg + #grp == 0) and "gerade sucht niemand und keiner ist in einer Gruppe"
-        or string.format("%d suchen, %d in Gruppe/Instanz", #lfg, #grp)
+    local form, seek, run = GG.List()
+    local now = (#form + #seek + #run == 0) and "gerade nichts los"
+        or string.format("%d bilden sich, %d suchen, %d in Gruppe", #form, #seek, #run)
     return string.format("%sAn|r%s – %s · %d online|r", H.ok, H.dim, now, GG.OnlineCount())
 end
 
 -- /crap gildies
 function GG.Slash()
     if not GG.On() then ns.Print("Aus – einschalten unter Cockpit › Features › Gilde.") return end
-    local lfg, grp = GG.List()
-    if #lfg + #grp == 0 then ns.Print("Gerade kein Gildie in der Gruppensuche oder in einer Gruppe (soweit CBAS es weiß).") return end
-    for _, k in ipairs(lfg) do ns.Print(NameLink(k) .. " – " .. (GG.Text(GG.Get(k), true) or "")) end
-    for _, k in ipairs(grp) do ns.Print(NameLink(k) .. " – " .. (GG.Text(GG.Get(k), true) or "")) end
+    local form, seek, run = GG.List()
+    if #form + #seek + #run == 0 then ns.Print("Gerade bildet sich keine Gruppe, keiner sucht und keiner ist in einer Gruppe (soweit CBAS es weiß).") return end
+    for _, l in ipairs({ form, seek, run }) do
+        for _, k in ipairs(l) do
+            local r = GG.Get(k)
+            local fit = GG.Fits(r)
+            ns.Print(NameLink(k) .. " – " .. (GG.Text(r, true) or "") .. (fit and (" |cff55dc78(du passt als " .. fit .. ")|r") or ""))
+        end
+    end
 end
 
 function GG.SetEnabled(v)

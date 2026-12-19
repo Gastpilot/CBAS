@@ -1382,8 +1382,21 @@ GILDENFENSTER ERWEITERT (seit 2.66.0, Schalter in Cockpit › Features)
   /crap gildenfenster öffnet J direkt im CBAS-Reiter.
 
 GILDIES IN GRUPPENSUCHE & GRUPPE (seit 2.84.0, Cockpit › Features › Gilde)
-- Zeigt, wer aus deiner Gilde sich in die Gruppensuche eingetragen hat oder
-  in einer Gruppe ist:
+- GRUPPEN IM AUFBAU stehen ganz oben (rosa Streifen, grün = du passt):
+    * erkannt an: LFM im Chat ("LFM Strat, brauchen noch Heal"), einem
+      Gruppeneintrag mit 2-4 Leuten in der Gruppensuche (fehlende Rollen aus
+      der Rollenverteilung: 1 Tank, 1 Heal, 3 DD) oder einem Gildie, der am
+      Instanzeingang wartet (OpenMap).
+    * "★ du passt": die Gruppe sucht eine Rolle, die du spielst (wie in der
+      Gruppensuche angehakt, sonst nach Klasse). Dann Chatzeile + Bereit-
+      schafts-Ton (Schalter "Ton, wenn du in eine Gruppe passt") und ein
+      grüner Hinweis oben in der Cockpit-Übersicht.
+    * Klick auf die Zeile schreibt eine Anfrage in die Eingabezeile ("Hi!
+      Noch Platz in deiner Gruppe? Ich komme gern als Heal mit (Strat).") -
+      abschicken mit Enter, CBAS schickt nie selbst.
+    * "LFG Strat, bin Heal" = sucht selbst eine Gruppe (steht darunter).
+- Zeigt außerdem, wer aus deiner Gilde eine Gruppe sucht oder schon in einer
+  Gruppe ist:
     * Öffnest du die Gruppensuche (Taste I oder LFGForever), steht rechts
       daneben ein kleines CBAS-Fenster "Gilde": wer sucht (mit Aktivität)
       und wer in einer Gruppe ist (Instanz, Größe). Linksklick = anflüstern

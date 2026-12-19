@@ -119,7 +119,26 @@ print("Chat-Treffer:", ev(GG+'.Text(%s.Get(%r), true)'%(GG,c)), "|", ev('PRINTS[
 assert ev(GG+'.Get(%r).lfg'%c) and "Stratholme" in ev(GG+'.Get(%r).what'%c)
 run(GG+'.OnChat("LFM Strat brauchen heal","Fremd-Treoninka","CHAT_MSG_CHANNEL")')
 assert ev(GG+'.Get(%r)'%K("Fremd-Treoninka")) is None     # kein Gildie
+# Gruppe bildet sich: LFM mit Rolle, du passt (Priester = Heal)
+assert ev(GG+'.Phase(%s.Get(%r))'%(GG,c))=="form" and ev(GG+'.Get(%r).need.heal'%c)
+lua.execute('UnitClass=function() return "Priester","PRIEST" end GetLFGRoles=nil SOUNDS=0 PlaySound=function() SOUNDS=SOUNDS+1 end')
+print("passt:", ev(GG+'.Fits(%s.Get(%r))'%(GG,c)), "| Text:", ev(GG+'.Text(%s.Get(%r), true)'%(GG,c)))
+assert ev(GG+'.Fits(%s.Get(%r))'%(GG,c))=="Heal"
+print("Anfrage:", ev(GG+'.AskText(%s.Get(%r))'%(GG,c)))
+assert "als Heal" in ev(GG+'.AskText(%s.Get(%r))'%(GG,c)) and "Stratholme" in ev(GG+'.AskText(%s.Get(%r))'%(GG,c))
 run(GG+'.Clear(%r)'%c)
+# neue Meldung mit Ton (andere Person: Bob)
+run(GG+'.Clear(%r)'%b)
+run(GG+'.OnChat("LFM BRD noch 1 Heal und 1 DD","Bob-Treoninka","CHAT_MSG_CHANNEL")')
+print("Meldung:", ev('PRINTS[#PRINTS]'), "| Ton:", ev('SOUNDS'))
+assert "bildet eine Gruppe" in ev('PRINTS[#PRINTS]') and "du passt als Heal" in ev('PRINTS[#PRINTS]') and ev('SOUNDS')==1
+f,sk,rn=ev(GG+'.List()'); assert list(f.values())==[b]
+print("Cockpit:", ev(GG+'.CockpitRow().title'), ev(GG+'.CockpitRow().prio'))
+assert "du passt als Heal" in ev(GG+'.CockpitRow().title') and ev(GG+'.CockpitRow().prio')==140
+# LFG allein = sucht (keine Gruppe im Aufbau)
+w,k2,nd=lua.eval(GG+'.ChatLFG')("LFG Strat, bin Heal")
+print("LFG allein:", w, k2); assert k2=="lfg"
+run(GG+'.Clear(%r)'%b)
 # DBM
 run(GG+'.OnDBM("\t5\tGCB\t1234\t9\t0\tRagnaros\tCleo","GUILD","Cleo-Treoninka")')
 print("DBM:", ev(GG+'.Text(%s.Get(%r), true)'%(GG,c)))
@@ -154,7 +173,7 @@ run(GG+'.ScanMap()')
 print("OpenMap zusammen:", ev(GG+'.Text(%s.Get(%r), true)'%(GG,b)), "| Quelle:", ev(GG+'.Sources(%s.Get(%r))'%(GG,b)))
 assert "vermutlich Gruppe mit Cleo" in ev(GG+'.Get(%r).what'%b) and ev(GG+'.Get(%r).near'%b)
 assert "Tanaris (50, 50)" in ev(GG+'.Text(%s.Get(%r), true)'%(GG,b))
-lfgL,grpL=ev(GG+'.List()')
+_f,_s,grpL=ev(GG+'.List()')
 print("Liste Gruppe:", list(grpL.values())); assert b in list(grpL.values())
 # auseinander -> weg
 om("Cleo-Treoninka","L1\t71\t0.9000\t0.9000\tWARRIOR\t52"); run(GG+'.ScanMap()')
@@ -195,9 +214,9 @@ run(GG+'.SetShare(true)')
 # --- Features-Karten in der Gruppe "Gilde"
 print("Features:", run('SlashCmdList["CBAS"]("features")'))
 run('for _,ch in ipairs(CBAS.Features.UI.chips) do if ch.group=="Gilde" then ch:GetScript("OnClick")(ch) end end')
-ids=[ev('CBAS.Features.UI.cards[%d].f and CBAS.Features.UI.cards[%d].f.id'%(i,i)) for i in range(1,6)]
+ids=[ev('CBAS.Features.UI.cards[%d].f and CBAS.Features.UI.cards[%d].f.id'%(i,i)) for i in range(1,7)]
 print("Gilde-Karten:", ids, "|", ev('CBAS.Features.UI.cards[3].status:GetText()'))
-assert ids==["guildPlus","guildShare","guildLFG","guildLFGChat","guildLFGShare"]
+assert ids==["guildPlus","guildShare","guildLFG","guildLFGChat","guildLFGSound","guildLFGShare"]
 assert ev('CBAS.Features.GROUPS[1]')=="Gilde"
 # ausschalten ueber die Karte
 run('local c=CBAS.Features.UI.cards[3] c.toggle:SetChecked(false) c.toggle:GetScript("OnClick")(c.toggle)')
