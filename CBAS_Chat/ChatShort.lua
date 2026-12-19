@@ -4,10 +4,13 @@
 --   [Schlachtzug] Name: ...        -> [R] Name: ...
 --   [Schlachtzugsleiter] Name: ... -> [RL] Name: ...
 --   Name flüstert: ...             -> [W] Name: ...
---   [1. Allgemein - Elwynnwald]    -> [1]
+--   [1. Allgemein - Elwynnwald]    -> [1. Allgemein]
 -- Feste Kanaele: Blizzards Formatstrings (CHAT_*_GET) bekommen kurze Fassungen - das ist nur Text,
 -- keine Funktion wird ersetzt. Nummerierte Kanaele: offizieller Nachrichten-Filter kuerzt den
 -- Kanalnamen (arg4). Gesperrte Texte (Instanz/Kampf) bleiben unveraendert.
+-- 2.84.1: Blizzard zerlegt arg4 mit match("(%d+. )(.*)") (ChatFrameUtil.ResolvePrefixedChannelName).
+-- Nur "5" oder "5 Name" ergab nil -> Lua-Fehler 'communityChannel' bei JEDER Kanalnachricht.
+-- Darum bleibt die Form "<Nummer>. <Name>" immer erhalten; gekuerzt wird nur der Zonen-Anhang.
 local ADDON = ...
 local ns = _G.CBAS
 
@@ -62,7 +65,8 @@ function CS.Restore()
     CS.applied = false
 end
 
--- Blizzards Standardkanaele: nur die Nummer. Eigene Kanaele: Nummer + Name, ohne Zonen-Anhang.
+-- Form "<Nummer>. <Name>" muss bleiben (Blizzard braucht sie), nur der Zonen-Anhang faellt weg.
+-- CS.STD bleibt fuer Erkennung/Tests erhalten.
 CS.STD = {
     ["allgemein"] = true, ["general"] = true, ["handel"] = true, ["trade"] = true,
     ["lokaleverteidigung"] = true, ["localdefense"] = true, ["weltverteidigung"] = true, ["worlddefense"] = true,
@@ -70,14 +74,28 @@ CS.STD = {
     ["neulingschat"] = true, ["newcomerchat"] = true, ["gildenrekrutierung"] = true, ["guildrecruitment"] = true,
 }
 
+-- Prueft, ob Blizzard den Text noch aufloesen kann (gleiches Muster wie ResolvePrefixedChannelName)
+function CS.Valid(s)
+    if type(s) ~= "string" then return false end
+    local prefix, rest = s:match("(%d+. )(.*)")
+    if not prefix or not rest then return false end
+    local R = ChatFrameUtil and ChatFrameUtil.ResolvePrefixedChannelName
+    if R then
+        local ok, res = pcall(R, s)
+        if not ok or type(res) ~= "string" then return false end
+    end
+    return true
+end
+
 function CS.ShortChannel(s)
     if type(s) ~= "string" then return nil end
     local num, name = s:match("^(%d+)%.%s*(.+)$")
     if not num then return nil end
     name = name:gsub("%s+%-%s+.*$", "")
-    local key = name:lower():gsub("[%s%-%(%)]", "")
-    if CS.STD[key] or key:find("^handel") or key:find("^trade") then return num end
-    return num .. " " .. name
+    if name == "" then return nil end
+    local short = num .. ". " .. name
+    if not CS.Valid(short) then return nil end
+    return short
 end
 
 local function ChannelFilter(_, _, msg, author, a3, a4, ...)
