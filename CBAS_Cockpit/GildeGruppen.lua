@@ -306,6 +306,7 @@ end
 
 local lastAsk = 0
 function GG.RequestRoster()
+    if InCombatLockdown and InCombatLockdown() then return end   -- seit 2.84.4: nie im Kampf
     if ns.GuildPlus and ns.GuildPlus.RequestRoster then pcall(ns.GuildPlus.RequestRoster) return end
     local now = GetTime and GetTime() or 0
     if now - lastAsk < 15 then return end

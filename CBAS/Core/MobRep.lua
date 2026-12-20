@@ -249,7 +249,7 @@ ev:SetScript("OnEvent", function(_, event, a1) if ns.Off(event) then return end
     elseif not Enabled() then
         return
     elseif event == "UNIT_HEALTH" then
-        if S(a1) == "target" then pcall(MR.CheckTarget) end
+        if S(a1) == "target" and not ns.Busy() then pcall(MR.CheckTarget) end   -- Raid: aus (feuert dauernd)
     elseif event == "PLAYER_TARGET_CHANGED" then
         -- schon totes Ziel anklicken (Pluendern) zaehlt nicht als Kill
         pcall(function()

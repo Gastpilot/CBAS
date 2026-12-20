@@ -1438,7 +1438,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2, a3, a4, a5) if ns.Off(event) 
     elseif event == "BOSS_KILL" then
         IN.OnEncounter(a1, a2, true)
     elseif event == "UNIT_HEALTH" then
-        if S(a1) ~= "target" or not IN.HereZone() then return end
+        if S(a1) ~= "target" or ns.Busy() or not IN.HereZone() then return end   -- Raid: aus (feuert dauernd)
         IN.See("target")
         IN.OnTargetDead()
     elseif event == "PLAYER_TARGET_CHANGED" then

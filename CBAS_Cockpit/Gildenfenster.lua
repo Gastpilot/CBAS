@@ -322,6 +322,7 @@ end
 -- Server um eine frische Gildenliste bitten (wie Blizzards Fenster; hoechstens alle 15 s)
 local lastAsk = 0
 function GP.RequestRoster()
+    if InCombatLockdown and InCombatLockdown() then return end   -- seit 2.84.4: nie im Kampf
     local now = GetTime and GetTime() or 0
     if now - lastAsk < 15 then return end
     lastAsk = now

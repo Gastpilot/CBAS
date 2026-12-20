@@ -202,7 +202,13 @@ function CH.Refresh()
     CH.f:Show()
     CH:Update()
 end
-FC.OnState = function() if C_Timer and C_Timer.After then ns.After("Fury-Coach", 0.1, CH.Refresh) else CH.Refresh() end end
+local refreshQueued = false   -- seit 2.84.4: im Raid kamen sonst ~13 Neuzeichnungen je Sekunde zusammen
+FC.OnState = function()
+    if not (C_Timer and C_Timer.After) then return CH.Refresh() end
+    if refreshQueued then return end
+    refreshQueued = true
+    ns.After("Fury-Coach", 0.1, function() refreshQueued = false; CH.Refresh() end)
+end
 
 function CH.Toggle()
     local d = FC.db()

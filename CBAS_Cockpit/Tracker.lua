@@ -761,9 +761,12 @@ ev:SetScript("OnEvent", function(self, event, a1, a2, ...) if ns.Off(event) then
         HookWho()
         if RequestRaidInfo then pcall(RequestRaidInfo) end
         for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "UPDATE_INSTANCE_INFO", "BOSS_KILL", "ENCOUNTER_END",
-            "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_DETAIL", "UNIT_SPELLCAST_SUCCEEDED", "SPELL_UPDATE_COOLDOWN", "QUEST_LOG_UPDATE", "GOSSIP_SHOW", "QUEST_GREETING" }) do
+            "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_DETAIL", "SPELL_UPDATE_COOLDOWN", "QUEST_LOG_UPDATE", "GOSSIP_SHOW", "QUEST_GREETING" }) do
             pcall(self.RegisterEvent, self, e)
         end
+        -- nur eigene Zauber (seit 2.84.4: vorher kamen im Raid alle Zauber aller 40 Spieler hier an)
+        if self.RegisterUnitEvent then pcall(self.RegisterUnitEvent, self, "UNIT_SPELLCAST_SUCCEEDED", "player")
+        else pcall(self.RegisterEvent, self, "UNIT_SPELLCAST_SUCCEEDED") end
         -- alte Charaktere (60 Tage nicht gesehen) aufraeumen
         local t = TR.db()
         for k, c in pairs(t.chars) do if (c.seen or 0) < time() - 60 * 86400 then t.chars[k] = nil end end
