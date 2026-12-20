@@ -11,6 +11,10 @@
 -- 2.84.1: Blizzard zerlegt arg4 mit match("(%d+. )(.*)") (ChatFrameUtil.ResolvePrefixedChannelName).
 -- Nur "5" oder "5 Name" ergab nil -> Lua-Fehler 'communityChannel' bei JEDER Kanalnachricht.
 -- Darum bleibt die Form "<Nummer>. <Name>" immer erhalten; gekuerzt wird nur der Zonen-Anhang.
+-- 2.84.2: In Instanzen kamen KEINE Chatnachrichten mehr an. Blizzard setzt dort gesperrte (secret) Texte
+-- in CHAT_*_GET ein; von CBAS geschriebene Strings sind "tainted" -> Nachricht wird verworfen.
+-- Darum schreibt CBAS die Formatstrings NIE mehr (CS.Apply ist leer). Nur noch der offizielle Filter
+-- fuer nummerierte Kanaele, und der laeuft in Instanzen nicht. Regel: keine Blizzard-Globals schreiben.
 local ADDON = ...
 local ns = _G.CBAS
 
@@ -48,13 +52,7 @@ CS.applied = false
 
 -- Nur schreiben, wo noetig (jedes Schreiben "verseucht" den String fuer Blizzards Code)
 function CS.Apply()
-    for k, v in pairs(CS.SHORT) do
-        local cur = _G[k]
-        if type(cur) == "string" and cur ~= v then
-            CS.orig[k] = cur
-            _G[k] = v
-        end
-    end
+    -- absichtlich leer (siehe 2.84.2): Schreiben von CHAT_*_GET bricht den Chat in Instanzen
     CS.applied = true
 end
 
@@ -100,6 +98,7 @@ end
 
 local function ChannelFilter(_, _, msg, author, a3, a4, ...)
     if ns.off or not CS.On() then return false end
+    if IsInInstance and IsInInstance() then return false end
     if type(a4) ~= "string" or (issecretvalue and issecretvalue(a4)) then return false end
     local ok, short = pcall(CS.ShortChannel, a4)
     if not ok or not short or short == a4 then return false end

@@ -3,7 +3,7 @@
 ## Notes: Raid: softres.it-Liste, Würfe, Beute, Consumables aller Mitspieler – gespeichert je Raid · Onyxia: Deep Breath auf der Minimap
 ## Notes-deDE: Raid: softres.it-Liste, Würfe, Beute, Consumables aller Mitspieler – gespeichert je Raid · Onyxia: Deep Breath auf der Minimap
 ## Author: Craphunt
-## Version: 2.84.1
+## Version: 2.84.2
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## OptionalDeps: CBAS_Geierwacht, CBAS_Klassen, CBAS_Cockpit

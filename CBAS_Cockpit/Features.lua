@@ -81,7 +81,7 @@ FE.LIST = {
       set = function(v) ns.ChatCopy.SetEnabled(v) end },
     { id = "chatShort", group = "Chat", new = true, need = "ChatShort",
       name = "Kurze Kanalnamen", icon = "Interface\\Icons\\INV_Misc_Note_02",
-      desc = "[R] statt [Schlachtzug], [RL], [G], [P], [W] Name: statt „flüstert:“, [1] statt [1. Allgemein - Zone]. Ausschalten wirkt ganz erst nach /reload.",
+      desc = "[1. Allgemein] statt [1. Allgemein - Zone] (außerhalb von Instanzen). Kürzel wie [R]/[W] gibt es nicht mehr – sie haben den Chat in Instanzen blockiert.",
       get = function() return S().chatShort ~= false end,
       set = function(v) ns.ChatShort.SetEnabled(v) end },
     { id = "chatFlags", group = "Chat", need = "ChatFlags",

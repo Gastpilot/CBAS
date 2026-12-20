@@ -1,4 +1,4 @@
-Craphunts Blacklisted Addon Suite (CBAS) 2.84.1 – Addon-Suite für WoW: Forever
+Craphunts Blacklisted Addon Suite (CBAS) 2.84.2 – Addon-Suite für WoW: Forever
 =====================================================
 
 MODULE (seit 2.61.0)
@@ -906,13 +906,11 @@ RUF IM MOB-TOOLTIP (neu seit 2.39.0)
   markiert). Leichtgewichtig: kein Kampflog, max. 3000 Mobs, 180 Tage.
 - An/aus: Einstellungen > Allgemein > "Ruf im Mob-Tooltip".
 
-KURZE KANALNAMEN (seit 2.83.0)
+KURZE KANALNAMEN (seit 2.83.0, seit 2.84.2 nur noch Zonen-Anhang)
   Cockpit > Features > Chat > "Kurze Kanalnamen" (Standard an):
-    [R] Schlachtzug   [RL] Schlachtzugsleiter   [RW] Schlachtzugswarnung
-    [P] Gruppe   [PL] Gruppenleiter   [I]/[IL] Instanz   [G] Gilde   [O] Offizier
-    [W] Name: = flüstert dir   [An] Name: = du flüsterst   [!] Name: = schreit
-    Name: = sagt   [1] statt [1. Allgemein - Zone] (eigene Kanäle: [5 Name])
-  Ausschalten stellt die Texte zurück; ganz sauber erst nach /reload.
+    [1. Allgemein] statt [1. Allgemein - Zone] (nur außerhalb von Instanzen).
+  Die Kürzel [R]/[P]/[W] usw. gibt es nicht mehr: Sie haben in Instanzen den Chat
+  komplett blockiert (Blizzard verwirft dort Nachrichten mit Addon-geänderten Texten).
 
 LÄNDERFLAGGEN IM CHAT
   [Gruppe] Name: <Flagge> ...  - vor dem Nachrichtentext (seit 2.34.1).

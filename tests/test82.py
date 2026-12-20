@@ -10,10 +10,10 @@ CHAT_FOO_UNBEKANNT=nil
 ''')
 run('CBAS.ChatShort.Update()')
 print("Raid:", ev('CHAT_RAID_GET'), "| RL:", ev('CHAT_RAID_LEADER_GET'), "| W:", ev('CHAT_WHISPER_GET'))
-assert ev('CHAT_RAID_GET')=="|Hchannel:RAID|h[R]|h %s: "
-assert ev('CHAT_RAID_LEADER_GET')=="|Hchannel:RAID|h[RL]|h %s: "
-assert ev('CHAT_WHISPER_GET')=="[W] %s: "
-assert ev('CHAT_GUILD_GET')=="|Hchannel:GUILD|h[G]|h %s: "
+# 2.84.2: Formatstrings werden nie mehr geschrieben (Taint -> kein Chat in Instanzen)
+assert ev('CHAT_RAID_GET')=="|Hchannel:RAID|h[Schlachtzug]|h %s: "
+assert ev('CHAT_WHISPER_GET')=="%s flüstert: "
+assert ev('CHAT_GUILD_GET')=="|Hchannel:GUILD|h[Gilde]|h %s: "
 assert ev('CHAT_BATTLEGROUND_GET') is None   # fehlt im Client -> nicht angelegt
 sc=lambda s: ev('CBAS.ChatShort.ShortChannel(...)', ) if False else lua.eval('CBAS.ChatShort.ShortChannel')(s)
 for a,b in [("1. Allgemein - Elwynnwald","1. Allgemein"),("2. Handel - Stadt","2. Handel"),("2. Handel (Dienste) - Stadt","2. Handel (Dienste)"),("4. SucheNachGruppe","4. SucheNachGruppe"),("5. lfgforever","5. lfgforever"),("Allgemein",None)]:
@@ -32,5 +32,8 @@ c=ev('(function() for _,c in ipairs(CBAS.Features.LIST) do if c.id=="chatShort" 
 print("Feature-Karte:", c); assert c
 run('CBAS.ChatShort.SetEnabled(false)'); assert ev('CHAT_RAID_GET')=="|Hchannel:RAID|h[Schlachtzug]|h %s: "
 assert ev('CHAT_WHISPER_GET')=="%s flüstert: "
-run('CBAS.ChatShort.SetEnabled(true)'); assert ev('CHAT_RAID_GET')=="|Hchannel:RAID|h[R]|h %s: "
+run('CBAS.ChatShort.SetEnabled(true)'); assert ev('CHAT_RAID_GET')=="|Hchannel:RAID|h[Schlachtzug]|h %s: "
+lua.execute('IsInInstance=function() return true, "party" end')
+assert f(None,"CHAT_MSG_CHANNEL","hi","Grim","","1. Allgemein - Elwynnwald","x") is False   # in Instanz nie anfassen
+lua.execute('IsInInstance=function() return false, "none" end')
 print("OK")
