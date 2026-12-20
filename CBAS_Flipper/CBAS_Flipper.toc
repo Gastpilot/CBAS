@@ -3,7 +3,7 @@
 ## Notes: Auktionshaus: Flips, Autopilot, Sniper, Preiswache, Gewinn, Kisten
 ## Notes-deDE: Auktionshaus: Flips, Autopilot, Sniper, Preiswache, Gewinn, Kisten
 ## Author: Craphunt
-## Version: 2.84.2
+## Version: 2.84.3
 ## Category: Craphunt
 ## Dependencies: CBAS
 ## OptionalDeps: Auctionator, TradeSkillMaster, CBAS_Cockpit

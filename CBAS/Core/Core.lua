@@ -2,7 +2,7 @@
 local ADDON, ns = ...
 _G.CBAS = ns
 
-ns.VERSION = "2.84.2"
+ns.VERSION = "2.84.3"
 local PREFIX = "|cff33ccffCBAS|r: "
 
 -- Cockpit (CBAS_Cockpit): Module melden hier ihre Hinweise an; fn() liefert { prio, state, cat, title, detail, target } oder nil
@@ -88,7 +88,9 @@ function ns.TimeFrame(frame, label)
             ns.perfOrig[w] = inner
             return w
         elseif kind == "OnUpdate" then
-            return ns.Measure(label, "laufend (OnUpdate)", fn)
+            -- Notschalter (BG/Dungeon): laufende Schleifen ruhen
+            local inner = fn
+            return ns.Measure(label, "laufend (OnUpdate)", function(...) if ns.off then return end return inner(...) end)
         end
         return fn
     end
@@ -107,7 +109,10 @@ end
 -- Zeitgeber mit Messung (CBAS ruft nur diese, nie C_Timer direkt)
 function ns.NewTicker(label, sec, fn, n)
     if not (C_Timer and C_Timer.NewTicker) then return nil end
-    return C_Timer.NewTicker(sec, ns.Measure(label, "Ticker " .. tostring(sec) .. " s", fn), n)
+    -- Notschalter (BG/Dungeon): Ticker ruhen – ausser dem BG-Alarm (ist nur ein Wecker)
+    local inner, guarded = fn, fn
+    if label ~= "BGAlarm" then guarded = function(...) if ns.off then return end return inner(...) end end
+    return C_Timer.NewTicker(sec, ns.Measure(label, "Ticker " .. tostring(sec) .. " s", guarded), n)
 end
 function ns.After(label, sec, fn)
     if not (C_Timer and C_Timer.After) then return end
@@ -189,11 +194,23 @@ function ns.InBG()
     inInst, kind = S(inInst), S(kind)
     return (inInst and (kind == "pvp" or kind == "arena")) and true or false
 end
+-- Dungeon (5er-Instanz) – seit 2.84.3 Notschalter, Standard an (Spieler 20.12.: Zauber
+-- kamen in Dungeons mit Addons ueber 5 s verzoegert an, die Freundin am selben Netz ohne CBAS nicht)
+function ns.InDungeon()
+    if not IsInInstance then return false end
+    local ok, inInst, kind = pcall(IsInInstance)
+    if not ok then return false end
+    inInst, kind = S(inInst), S(kind)
+    return (inInst and kind == "party") and true or false
+end
 function ns.UpdateBG()
     local was = ns.off
-    local bgOff = ns.db and ns.db.settings and ns.db.settings.bgOff
+    local st = ns.db and ns.db.settings
+    local bgOff = st and st.bgOff
+    local dunOff = not st or st.dungeonOff ~= false
     ns.inBGCached = ns.InBG()
-    ns.off = (bgOff and ns.inBGCached) and true or false
+    ns.inDungeonCached = ns.InDungeon()
+    ns.off = ((bgOff and ns.inBGCached) or (dunOff and ns.inDungeonCached)) and true or false
     if ns.off and not was then
         if ns.Suite and ns.Suite.HideAll then pcall(ns.Suite.HideAll, ns.Suite) end
         for _, name in ipairs({ "CBASTankHUD" }) do

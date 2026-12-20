@@ -124,6 +124,7 @@ end
 local SPEC_REFRESH = 2 * 3600
 function Insp:TryGroup()
     if not ns.db or not ns.db.settings.lootSpecInspect or not IsInGroup() then return end
+    if IsInInstance() then return end   -- in Instanzen nie inspizieren (alle 6 s pro Mitspieler)
     if InCombatLockdown() or (InspectFrame and InspectFrame:IsShown()) then return end
     if not (NotifyInspect and CanInspect and ns.Geier) then return end
     if GetTime() - self.last < 4 then return end
